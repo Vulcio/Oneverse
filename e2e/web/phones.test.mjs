@@ -1,6 +1,7 @@
 // A set's public page (issues #818, #933): one press on the set gives its link, which anyone opens on their
 // phone without an account. The whole set is there, in large words on each song's colour, light or dark; it's
-// scrolled by hand, and goes along with whoever presents until its reader scrolls. A quiz is played on it.
+// scrolled by hand, and goes along with whoever presents until its reader scrolls, with nothing past what they've
+// shown unless the link lets people read ahead. A quiz is played on it.
 import { chromium } from "playwright";
 import { SCREEN, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
@@ -128,8 +129,11 @@ try {
     if ((await line.innerText()) !== "That saved a wretch like me") throw new Error("another line");
     await until(() => inView(line), "it isn't in view");
     await until(async () => (await phone.getByText("Was blind, but now I see").evaluate((node) => Number(getComputedStyle(node).opacity))) < 0.7, "the others stand out as much");
+    if (await phone.getByTestId("meeting-slide").count()) throw new Error("the talk is there before it's presented");
+    await phone.getByTestId("meeting-rest").waitFor();
     await present(deckItem);
-    await until(() => inView(phone.getByTestId("meeting-slide")), "the slide isn't in view");
+    await until(async () => (await phone.getByTestId("meeting-slide").count()) === 1 && inView(phone.getByTestId("meeting-slide")), "the slide isn't in view");
+    if (await phone.getByTestId("meeting-quiz").count()) throw new Error("the quiz is named before it's reached");
   });
 
   await step("scrolled by hand, it lets go; one press, it's back to live", async () => {
@@ -138,9 +142,11 @@ try {
     await present(songItem, 0, { line: 0 });
     await phone.locator('[data-testid="meeting-words"] [aria-current="true"]').waitFor();
     await swipe(3000);
+    const held = await phone.evaluate(() => window.scrollY);
     await present(songItem, 1, { line: 0 });
+    await phone.locator('[aria-current="true"]:has-text("I once was lost")').waitFor();
     await phone.waitForTimeout(800);
-    if (await inView(phone.getByText("I once was lost"))) throw new Error("it was moved under the reader's hand");
+    if (Math.abs((await phone.evaluate(() => window.scrollY)) - held) > 2) throw new Error("it was moved under the reader's hand");
     await phone.getByTestId("meeting-along").click();
     await until(() => inView(phone.getByText("I once was lost")), "not back");
     await phone.getByTestId("meeting-along").waitFor({ state: "detached" });
@@ -151,6 +157,18 @@ try {
     await phone.getByRole("button", { name: `Talk ${stamp}` }).click();
     await until(() => inView(phone.getByTestId("meeting-slide")), "not there");
     await phone.getByTestId("meeting-along").click();
+  });
+
+  await step("people let read ahead: the rest is there; no longer, it isn't", async () => {
+    page = laptop;
+    const ahead = laptop.getByTestId("phones-read-ahead");
+    if (await ahead.isChecked()) throw new Error("let by default");
+    await ahead.check();
+    await phone.getByTestId("meeting-quiz").waitFor();
+    if (await phone.getByTestId("meeting-rest").count()) throw new Error("it says there's more");
+    await laptop.locator('[data-testid="phones-read-ahead"]:enabled').uncheck();
+    await phone.getByTestId("meeting-quiz").waitFor({ state: "detached" });
+    page = phone;
   });
 
   await step("light as the phone is, then dark, and larger, kept when it's opened again", async () => {
@@ -196,6 +214,7 @@ try {
     desk.send({ type: "end" });
     await kind("set");
     await phone.locator('[data-testid="meeting"][data-along="false"]').waitFor();
+    if ((await phone.getByTestId("meeting-item").count()) !== 3) throw new Error("not every item");
     if (await phone.locator('main [aria-current="true"]').count()) throw new Error("something still stands out");
     if (await phone.getByTestId("meeting-along").isVisible()) throw new Error("live, with nobody presenting");
   });

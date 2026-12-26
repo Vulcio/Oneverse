@@ -1,3 +1,4 @@
+import type { PhonePage } from "../phones/phones.service.js";
 import type { SongActivity, SyncScreenInfo, SyncServerMessage } from "@oneverse/core";
 import type { WebSocket } from "ws";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -67,7 +68,7 @@ export interface Connection {
   /** The quiz runs it follows (issue #700): a phone in one, or their presenter, told when they change. */
   quizRuns?: Set<string>;
   /** A phone following a set by its link (issue #818), with what it was last sent. */
-  phone?: { setId: string; code: string; page: string | null; at: string | null };
+  phone?: { setId: string; code: string; page: PhonePage | null; at: string | null };
 }
 
 /** The gateway, as its parts (a set's session, watched songs, co-editing) reach it: this instance's connections, and sending to one. */

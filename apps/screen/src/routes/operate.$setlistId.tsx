@@ -50,7 +50,7 @@ function OperatePage() {
       quizRuns: { load: () => apiClient.listSetQuizRuns(setlistId), move: (runId, data) => apiClient.moveQuizRun(runId, data), hide: (runId, data) => apiClient.hideQuizWord(runId, data), clock: (runId, data) => apiClient.quizRunClock(runId, data), joining: (runId, data) => apiClient.quizRunJoining(runId, data), removePlayer: (runId, participantId) => apiClient.removeQuizPlayer(runId, participantId) },
       listScreens: () => apiClient.listScreens(setlistId),
       screenLooks: () => apiClient.getSetScreenLooks(setlistId),
-      ...(features?.includes("phones") && { phones: { load: () => apiClient.getPhoneLink(setlistId), start: () => apiClient.startPhoneLink(setlistId), stop: () => apiClient.stopPhoneLink(setlistId) } }),
+      ...(features?.includes("phones") && { phones: { load: () => apiClient.getPhoneLink(setlistId), start: () => apiClient.startPhoneLink(setlistId), setReadAhead: (readAhead: boolean) => apiClient.updatePhoneLink(setlistId, { readAhead }), stop: () => apiClient.stopPhoneLink(setlistId) } }),
       borrowing: {
         list: () => apiClient.listBorrowableScreens(setlistId),
         borrow: (screenId: string, hours: number, takeOver: boolean) => apiClient.borrowScreen(screenId, { setlistId, hours: hours as 1 | 3 | 6 | 12, takeOver }),

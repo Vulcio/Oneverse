@@ -1,12 +1,13 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { phoneItems, phonePlace, QUIZ_RUN_CODE_ALPHABET, type PhoneCredits, type PhoneItem, type PhoneLink, type PhoneLinkOpened, type PhonePlace, type SyncPresenting, type SyncStage } from "@oneverse/core";
+import { phoneItems, phonePlace, phoneShownKey, QUIZ_RUN_CODE_ALPHABET, type PhoneCredits, type PhoneItem, type PhoneLink, type PhoneLinkOpened, type PhonePlace, type SyncPresenting, type SyncStage, type UpdatePhoneLinkRequest } from "@oneverse/core";
 import { createHash, randomInt } from "node:crypto";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
+import { redis } from "../jobs/redis.js";
 import { screenUrl } from "../common/utils/web-apps.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { ScreensService } from "../screens/screens.service.js";
 import { SetlistsService } from "../setlists/setlists.service.js";
-import { countFollowers, endPhoneLink } from "./phone-channel.js";
+import { countFollowers, endPhoneLink, PHONES_CHANNEL, readShown } from "./phone-channel.js";
 
 /** A set's copy is read again after this long, for what no announcement says (a presentation edited, someone's access). */
 const COPY_MS = 60_000;
@@ -14,7 +15,7 @@ const COPY_MS = 60_000;
 const FRESH_MS = 2_000;
 
 type Songs = Awaited<ReturnType<SetlistsService["offlineCopy"]>>["songs"];
-type SetCopy = { songs: Songs; credits: PhoneCredits; pages: Map<string, PhonePage> };
+type SetCopy = { readAhead: boolean; songs: Songs; credits: PhoneCredits; pages: Map<string, PhonePage> };
 
 /** A set as its page is sent it, written out once for everyone who has it open. */
 export interface PhonePage {
@@ -48,7 +49,7 @@ export class PhonesService {
   async get(user: AuthenticatedUser, setId: string): Promise<{ link: PhoneLink | null }> {
     await this.screens.assertCanWatch(user, setId);
     const link = await this.prisma.client.setPhoneLink.findUnique({ where: { setlistId: setId } });
-    return { link: link && (await present(setId, link.code)) };
+    return { link: link && (await present(link)) };
   }
 
   /** Turned on; already on, the same link, read from now on as whoever asks. */
@@ -58,8 +59,16 @@ export class PhonesService {
     const { count } = await this.prisma.client.setPhoneLink.createMany({ data: [{ setlistId: setId, code: newCode(), createdByUserId: user.id }], skipDuplicates: true });
     if (count === 0) await this.prisma.client.setPhoneLink.updateMany({ where: { setlistId: setId }, data: { createdByUserId: user.id } });
     this.forget(setId);
-    const { code } = await this.prisma.client.setPhoneLink.findUniqueOrThrow({ where: { setlistId: setId } });
-    return { link: await present(setId, code) };
+    return { link: await present(await this.prisma.client.setPhoneLink.findUniqueOrThrow({ where: { setlistId: setId } })) };
+  }
+
+  /** Whether people read ahead of what's presented (issue #937): its phones are told at once. */
+  async update(user: AuthenticatedUser, setId: string, { readAhead }: UpdatePhoneLinkRequest): Promise<{ link: PhoneLink }> {
+    await this.screens.assertCanWatch(user, setId);
+    const [link] = await this.prisma.client.setPhoneLink.updateManyAndReturn({ where: { setlistId: setId }, data: { readAhead } });
+    if (!link) throw new NotFoundException({ code: "PHONE_LINK_NOT_FOUND", message: "This set has no public link" });
+    await redis().publish(PHONES_CHANNEL, setId);
+    return { link: await present(link) };
   }
 
   async stop(user: AuthenticatedUser, setId: string): Promise<void> {
@@ -83,14 +92,20 @@ export class PhonesService {
     return (await this.prisma.client.setPhoneLink.findUnique({ where: { code: cleanCode(code) }, select: { setlistId: true } }))?.setlistId ?? null;
   }
 
-  /** A set's page, and where what's presented is on it. */
+  /** A set's page, and where what's presented is on it: while something is, only what's been presented so far, unless its link lets people read ahead. */
   async shown(setId: string, presenting: SyncPresenting | null, stage: SyncStage | null): Promise<{ page: PhonePage; at: PhonePlace }> {
     const cut = async () => {
       const copy = await this.copy(setId);
       if (!copy) return { page: EMPTY, at: {}, stale: false };
       const runs = presenting ? await this.prisma.client.quizRun.findMany({ where: { setlistId: setId, open: true }, select: { quizId: true, code: true } }) : [];
       const { at, stale } = phonePlace({ items: copy.songs, presenting, stage, quizCodes: Object.fromEntries(runs.map((run) => [run.quizId, run.code])) });
-      return { page: pageOf(copy, at), at, stale };
+      const opened = hiddenSlide(copy, at);
+      const whole = pageOf(copy, opened);
+      if (!presenting || copy.readAhead) return { page: whole, at, stale };
+      // Of slides that aren't those the presenter has, only the item is known.
+      const now = at.itemId ? [phoneShownKey(at.itemId, stale ? -1 : presenting.slide)] : [];
+      const page = pageOf(copy, opened, [...new Set([...(await readShown(setId)), ...now])].sort());
+      return { page, at: page.key === whole.key ? at : { ...at, rest: true as const }, stale };
     };
     const shown = await cut();
     if (!shown.stale || Date.now() - (this.copies.get(setId)?.at ?? 0) < FRESH_MS) return shown;
@@ -120,18 +135,23 @@ export class PhonesService {
     const reader = link && (await this.screens.reader(link.createdByUserId));
     if (!reader) return null;
     const { songs } = await this.setlists.offlineCopy(reader, setId, { withNotes: false, passages: "screen" });
-    return { songs, credits: await this.screens.credits(songs.flatMap((one) => (one.song ? [one.song.id] : []))), pages: new Map() };
+    return { readAhead: link.readAhead, songs, credits: await this.screens.credits(songs.flatMap((one) => (one.song ? [one.song.id] : []))), pages: new Map() };
   }
 }
 
-/** The set as the page shows it; again with a hidden slide while it's presented. */
-function pageOf(copy: SetCopy, at: PhonePlace): PhonePage {
-  const opened = at.slideId && copy.songs.some((one) => (one.deck ?? one.quiz)?.document.slides.some((slide) => slide.id === at.slideId && slide.hidden)) ? at.slideId : "";
-  const made = copy.pages.get(opened);
+/** The hidden slide being presented, if it's one. */
+function hiddenSlide(copy: SetCopy, at: PhonePlace): string | undefined {
+  return at.slideId && copy.songs.some((one) => (one.deck ?? one.quiz)?.document.slides.some((slide) => slide.id === at.slideId && slide.hidden)) ? at.slideId : undefined;
+}
+
+/** The set as the page shows it, with a hidden slide while it's presented; `shown`: only what's been presented. Written out once. */
+function pageOf(copy: SetCopy, openedSlide: string | undefined, shown?: string[]): PhonePage {
+  const which = JSON.stringify([openedSlide, shown]);
+  const made = copy.pages.get(which);
   if (made) return made;
-  const items = phoneItems(copy.songs, copy.credits, opened || undefined);
+  const items = phoneItems(copy.songs, copy.credits, { openedSlide, shown: shown && new Set(shown) });
   const page = { key: createHash("sha256").update(JSON.stringify(items)).digest("base64url"), items };
-  copy.pages.set(opened, page);
+  copy.pages.set(which, page);
   return page;
 }
 
@@ -144,7 +164,7 @@ function cleanCode(typed: string): string {
   return typed.replace(/[^a-z0-9]/gi, "").toUpperCase();
 }
 
-async function present(setId: string, code: string): Promise<PhoneLink> {
+async function present({ setlistId, code, readAhead }: { setlistId: string; code: string; readAhead: boolean }): Promise<PhoneLink> {
   const base = screenUrl()?.replace(/\/$/, "") ?? "";
-  return { url: `${base}/m/${code.toLowerCase().match(/.{1,4}/g)!.join("-")}`, followers: await countFollowers(setId) };
+  return { url: `${base}/m/${code.toLowerCase().match(/.{1,4}/g)!.join("-")}`, followers: await countFollowers(setlistId), readAhead };
 }

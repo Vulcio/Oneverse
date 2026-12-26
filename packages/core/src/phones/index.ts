@@ -2,7 +2,7 @@ import type { ArrangementDocumentV2 } from "../schemas/arrangement-document-v2.j
 import type { SongDocumentV2 } from "../schemas/song-document-v2.js";
 import type { SetlistSongView } from "../api-client/types/sets.js";
 import { passageCredit, passageTitle, setItemDeck, setItemDeckCut, setItemSlides, slideKey, type ScreenSlide } from "../screens/index.js";
-import { deckFileIds, publicDeckDocument, type DeckBrandView, type DeckDocument, type DeckFileView, type SetItemDeck } from "../slides/index.js";
+import { deckFileIds, publicDeckDocument, type DeckBrandView, type DeckDocument, type DeckFileView, type DeckSlide, type SetItemDeck } from "../slides/index.js";
 import { deckCalendarRefs, type DeckCalendars } from "../slides/calendar.js";
 import { deckPassageRefs, type DeckPassages } from "../slides/passages.js";
 import type { HtmlAct } from "../slides/html.js";
@@ -11,7 +11,8 @@ import { screenLayers, type SyncPresenting, type SyncStage } from "../sync/index
 
 // A set's public page (issues #818, #933): the whole set - its words, passages and slides - in the browser of whoever
 // has its link, with no account, following along when someone presents. Never its chords, its notes, anybody's name, a
-// hidden slide nobody opened, or what a quiz asks before it's played.
+// hidden slide nobody opened, or what a quiz asks before it's played. While someone presents, only what's been
+// presented so far (issue #937), unless its link lets people read ahead.
 
 /** How many phones follow one set at most. */
 export const PHONES_MAX = 1000;
@@ -48,6 +49,19 @@ export interface PhonePlace {
   pressed?: SyncPresenting["pressed"];
   /** The quiz being played, by its code: null while it starts. */
   quiz?: { code: string | null };
+  /** Someone presents, and there's more of the set than they've shown: it isn't on the page yet. */
+  rest?: true;
+}
+
+/** An item of the page as it changed: again, or a presentation with only what's new in it - it's shown a slide at a time. */
+export type PhoneItemChange =
+  | PhoneItem
+  | { id: string; kind: "more-slides"; order: string[]; slides: DeckSlide[]; files: DeckFileView[]; passages: DeckPassages; calendars: DeckCalendars };
+
+/** What changed on the page: its items' order, and those that are new or not as they were. */
+export interface PhoneChanges {
+  order: string[];
+  items: PhoneItemChange[];
 }
 
 /** A set's public link, as whoever may turn it on sees it. */
@@ -56,6 +70,8 @@ export interface PhoneLink {
   url: string;
   /** How many phones have it open now. */
   followers: number;
+  /** While someone presents, people read what's coming too; otherwise only what's been presented. */
+  readAhead: boolean;
 }
 
 /** What a link opens: the set's name. What's in it comes on /sync (`phone-watch`). */
@@ -79,12 +95,21 @@ function cutItem(view: SetItemRead): ScreenSlide[] {
   return setItemSlides({ chart, text: view.text, passage: view.passage, deck: setItemDeckCut(setItemDeck(view)) });
 }
 
-/** The set as its public page shows it. `openedSlide`: a hidden slide someone presents, shown while they do. */
-export function phoneItems(items: readonly SetItemRead[], credits: PhoneCredits, openedSlide?: string): PhoneItem[] {
-  return items.map((view): PhoneItem => {
+/** One of an item's slides, as what's been presented is remembered. */
+export const phoneShownKey = (itemId: string, slide: number) => `${itemId} ${slide}`;
+
+/**
+ * The set as its public page shows it. `openedSlide`: a hidden slide someone
+ * presents, shown while they do. `shown`: the slides presented so far
+ * (phoneShownKey), when the page has only those: a presentation slide by
+ * slide, anything else in full once it's come on, to be sung or read along.
+ */
+export function phoneItems(items: readonly SetItemRead[], credits: PhoneCredits, { openedSlide, shown }: { openedSlide?: string; shown?: ReadonlySet<string> } = {}): PhoneItem[] {
+  const reached = shown && new Set([...shown].map((key) => key.slice(0, key.lastIndexOf(" "))));
+  return items.filter((view) => !reached || reached.has(view.item.id)).map((view): PhoneItem => {
     const { id } = view.item;
     const deck = setItemDeck(view);
-    if (deck) return deckItem(id, deck, openedSlide);
+    if (deck) return deckItem(id, deck, openedSlide, shown && new Set(cutItem(view).flatMap((slide, index) => (slide.deck && shown.has(phoneShownKey(id, index)) ? [slide.deck.slideId] : []))));
     const song = view.song ? credits[view.song.id] : undefined;
     const credit = view.passage ? [passageCredit(view.passage)] : song ? [song.writers.join(", "), song.copyright, song.ccli && `CCLI ${song.ccli}`] : [];
     return {
@@ -97,11 +122,11 @@ export function phoneItems(items: readonly SetItemRead[], credits: PhoneCredits,
   });
 }
 
-function deckItem(id: string, deck: SetItemDeck, openedSlide?: string): PhoneItem {
+function deckItem(id: string, deck: SetItemDeck, openedSlide?: string, shown?: ReadonlySet<string>): PhoneItem {
   // What a quiz asks is seen once it's played, on its own page.
   const slides = deck.document.slides.filter((slide) => !slide.quiz).map((slide) => (slide.id === openedSlide ? { ...slide, hidden: false } : slide));
   if (slides.length === 0) return { id, kind: "quiz", title: deck.name };
-  const document = publicDeckDocument({ ...deck.document, slides });
+  const document = publicDeckDocument({ ...deck.document, slides: shown ? slides.filter((slide) => shown.has(slide.id)) : slides });
   const used = new Set(deckFileIds(document));
   const pick = <T,>(refs: { key: string }[], from: Record<string, T> | undefined) => Object.fromEntries(refs.flatMap(({ key }) => (from?.[key] ? [[key, from[key]]] : []))) as Record<string, T>;
   return {
@@ -150,4 +175,56 @@ export function phonePlace({
     at: { itemId, slideId, ...(step !== undefined && { step }), ...(presenting.acts?.length && { acts: presenting.acts }), ...(presenting.pressed && { pressed: presenting.pressed }) },
     stale,
   };
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const newIn = <T,>(from: Record<string, T>, before: Record<string, T>) => Object.fromEntries(Object.entries(from).filter(([key, value]) => !same(value, before[key]))) as Record<string, T>;
+
+/** What a page that shows `before` needs to show `after`: a presentation going on sends its next slide, not all of them again. */
+export function phoneChanges(before: readonly PhoneItem[], after: readonly PhoneItem[]): PhoneChanges {
+  const had = new Map(before.map((item) => [item.id, item]));
+  const items = after.flatMap((item): PhoneItemChange[] => {
+    const old = had.get(item.id);
+    if (old && same(old, item)) return [];
+    if (old?.kind !== "slides" || item.kind !== "slides") return [item];
+    const rest = ({ document, title, brand }: typeof item) => [title, brand, { ...document, slides: [] }];
+    if (!same(rest(old), rest(item))) return [item];
+    const slides = new Map(old.document.slides.map((slide) => [slide.id, slide]));
+    const files = new Map(old.files.map((file) => [file.id, file]));
+    return [
+      {
+        id: item.id,
+        kind: "more-slides",
+        order: item.document.slides.map((slide) => slide.id),
+        slides: item.document.slides.filter((slide) => !same(slide, slides.get(slide.id))),
+        files: item.files.filter((file) => !same(file, files.get(file.id))),
+        passages: newIn(item.passages, old.passages),
+        calendars: newIn(item.calendars, old.calendars),
+      },
+    ];
+  });
+  return { order: after.map((item) => item.id), items };
+}
+
+/** The page with what changed on it (phoneChanges); an item that didn't is the same object. */
+export function withPhoneChanges(before: readonly PhoneItem[], { order, items }: PhoneChanges): PhoneItem[] {
+  const now = new Map(before.map((item) => [item.id, item]));
+  for (const change of items) {
+    if (change.kind !== "more-slides") {
+      now.set(change.id, change);
+      continue;
+    }
+    const old = now.get(change.id);
+    if (old?.kind !== "slides") continue;
+    const slides = new Map([...old.document.slides, ...change.slides].map((slide) => [slide.id, slide]));
+    const files = new Map([...old.files, ...change.files].map((file) => [file.id, file]));
+    now.set(change.id, {
+      ...old,
+      document: { ...old.document, slides: change.order.flatMap((id) => slides.get(id) ?? []) },
+      files: [...files.values()],
+      passages: { ...old.passages, ...change.passages },
+      calendars: { ...old.calendars, ...change.calendars },
+    });
+  }
+  return order.flatMap((id) => now.get(id) ?? []);
 }

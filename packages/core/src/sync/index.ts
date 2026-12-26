@@ -7,7 +7,7 @@ import type { LiveCommandOp, LiveSessionState } from "../live/index.js";
 import type { LiveHandback } from "../live/engine.js";
 import type { DeckPress } from "../slides/animations.js";
 import type { HtmlAct } from "../slides/html.js";
-import type { PhoneItem, PhonePlace } from "../phones/index.js";
+import type { PhoneChanges, PhoneItem, PhonePlace } from "../phones/index.js";
 
 /**
  * Sync play (issue #13): the messages between a device and the API's
@@ -686,8 +686,8 @@ export type SyncServerMessage =
   | { type: "notes"; songVersionId: string }
   /** A quiz's run it watches changed (issue #700): read it again (`GET /quiz-runs/:id`). Carries nothing else. */
   | { type: "quiz"; runId: string }
-  /** To a set's public page (issue #818): the set, left out while only the place on it changed; `ended` once its link was turned off. */
-  | { type: "phone"; items?: PhoneItem[]; at: PhonePlace; ended?: true }
+  /** To a set's public page (issue #818): the set, or what changed in it since (withPhoneChanges), neither while only the place on it did; `ended` once its link was turned off. */
+  | { type: "phone"; items?: PhoneItem[]; changes?: PhoneChanges; at: PhonePlace; ended?: true }
   /** `stale` (issue #305): a present command based on what the screens no longer show; the session that follows has what they show now. */
   /** A command (issue #247) applied: the session's revision after it. Sent again, not applied twice, for a command sent again. */
   | { type: "ack"; id: string; rev: number }

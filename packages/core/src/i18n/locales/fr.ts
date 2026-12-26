@@ -496,6 +496,8 @@ const fr: Messages = {
     phones: {
       title: "Lien public",
       description: "Quiconque a ce lien lit tout le déroulé sur son téléphone, sans compte : paroles, passages et diapositives. Quand vous présentez, il suit.",
+      readAhead: "Laisser lire la suite",
+      readAheadHint: "Pendant que vous présentez, on voit aussi ce qui vient. Sinon, seulement ce que vous avez déjà montré.",
       scan: "Le code QR de ce lien",
       address: "Adresse",
       copy: "Copier le lien",
@@ -521,6 +523,7 @@ const fr: Messages = {
       untitled: "Sans titre",
       quiz: "Le quiz s'ouvre ici quand il commence.",
       along: "Revenir au direct",
+      rest: "La suite apparaît ici au fil de la présentation.",
       contents: "Ce que contient le déroulé",
       soundOn: "Activer le son",
       soundOff: "Couper le son",

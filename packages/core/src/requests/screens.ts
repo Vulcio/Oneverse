@@ -239,3 +239,9 @@ export const DateScreensQuerySchema = z.strictObject({
   eventId: z.string().min(1).max(40),
   date: requestDate,
 });
+
+/** PATCH /setlists/:id/phones (issue #937): whether people read ahead of what's presented, on a set's public link. */
+export const UpdatePhoneLinkSchema = z.strictObject({
+  readAhead: z.boolean(),
+});
+export type UpdatePhoneLinkRequest = z.input<typeof UpdatePhoneLinkSchema>;

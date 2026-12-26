@@ -1741,6 +1741,8 @@ model SetPhoneLink {
   setlistId       String   @id
   /// Long enough not to be guessed (`newCode()` in phones.service.ts).
   code            String   @unique
+  /// While someone presents, what's coming is on the page too (issue #937).
+  readAhead       Boolean  @default(false)
   createdByUserId String
   createdAt       DateTime @default(now())
 
