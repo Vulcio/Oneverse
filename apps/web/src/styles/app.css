@@ -95,23 +95,72 @@
 }
 
 
-/* The intro being picked on the chart (components/intro-picker.tsx): chords to tap, with a finger's room around them, and the ones it has. */
-[data-intro-picking] [data-line-id] {
-  cursor: pointer;
+/* Part of the chart selected as text (lib/chart-selection.ts, issue #974): the words highlighted, their chords strongest,
+   and a handle at each end, as a phone's: a bar with a dot, with a finger's room outside the selection. */
+[data-selecting] {
+  cursor: text;
+  /* Over what pinching to zoom sets on the chart (lib/pinch-zoom.tsx), which leaves sideways to the page. */
+  touch-action: pan-y !important;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-[data-intro-picking] [data-chord-ref] {
-  position: relative;
-  border-radius: 0.25rem;
+[data-selecting] button {
+  cursor: text;
 }
-[data-intro-picking] [data-chord-ref]::after {
-  content: "";
-  position: absolute;
-  inset: -0.35em -0.3em;
+[data-selecting] [data-cell][data-chosen] {
+  background: color-mix(in oklab, var(--color-primary) 22%, transparent);
 }
-[data-intro-picking] [data-chord-ref][data-intro] {
+[data-selecting] [data-chord-ref][data-chosen] {
   color: var(--color-primary-foreground);
   background: var(--color-primary);
-  box-shadow: 0 0 0 0.15em var(--color-primary);
+  border-radius: 0.2em;
+  box-shadow: 0 0 0 0.12em var(--color-primary);
+}
+.sv-select-handle {
+  position: absolute;
+  width: 0;
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+}
+.sv-select-handle::before {
+  content: "";
+  position: absolute;
+  inset-block: -1rem;
+  width: 2.75rem;
+}
+.sv-select-handle[data-end="from"]::before {
+  right: -0.4rem;
+}
+.sv-select-handle[data-end="to"]::before {
+  left: -0.4rem;
+}
+.sv-select-handle::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: -1px;
+  width: 2px;
+  background: var(--color-primary);
+}
+.sv-select-handle > span {
+  position: absolute;
+  left: -0.4375rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 9999px;
+  background: var(--color-primary);
+}
+.sv-select-handle[data-end="from"] > span {
+  top: -0.75rem;
+}
+.sv-select-handle[data-end="to"] > span {
+  bottom: -0.75rem;
+}
+.sv-select-handle:focus-visible > span {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 40%, transparent);
 }
 
 /* The structured song editor (components/song-editor/structured): chords

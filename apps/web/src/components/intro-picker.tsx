@@ -1,16 +1,18 @@
 import { hasIntro, introChords, introPickOf, MAX_INTRO_TIMES, moveIntroEnds, withIntro, type IntroPick, type RenderedChart, type SongDocumentV2 } from "@oneverse/core";
 import { Button } from "@oneverse/ui/components/button";
-import { ChevronLeft, ChevronRight, Minus, Pencil, Plus, X } from "lucide-react";
+import { Minus, Pencil, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
+import { useChartSelection } from "#/lib/chart-selection";
 
 /**
  * The song's intro, picked on its chart (issue #968) by whoever can edit it:
- * a tap on its first chord or line, another on its last, and any tap after
- * moves the nearer end. What's picked is lit on the chart and written out
- * here; saved, it's a section at the top of the song, there to be changed the
- * same way.
+ * the words it's played over selected as text is (issue #974), dragged across
+ * or by the handles at both ends. A word goes with the chord sounding on it,
+ * so what's highlighted is what's played; its chords are written out here,
+ * and saved, they're a section at the top of the song, there to be changed
+ * the same way.
  */
 export function IntroPicker({
   songVersionId,
@@ -56,58 +58,39 @@ export function IntroPicker({
     setPick(null);
     onPicking(false);
   }
+  const panel = useRef<HTMLDivElement>(null);
   // Another view, or the page left: no longer picking.
   const closing = useRef(onPicking);
   closing.current = onPicking;
   useEffect(() => () => closing.current(false), []);
 
-  function take(tapped: Pick<IntroPick, "from" | "to">) {
-    setState("");
-    const over = proposed.current;
-    proposed.current = false;
-    setPick((before) => before && { ...before, ...moveIntroEnds(ids, over ? null : before, tapped) });
-  }
-  const taking = useRef(take);
-  taking.current = take;
-  const lineOfRef = useRef(lineOf);
-  lineOfRef.current = lineOf;
-
-  // The chart's taps are the picker's while it's open: no diagram, no note.
+  // Opened: brought up under the page's header, so the chart has the rest of the screen.
   useEffect(() => {
-    const element = area.current;
-    if (!picking || !element) return;
-    const onClick = (event: MouseEvent) => {
-      const target = event.target as Element | null;
-      const chordId = target?.closest<HTMLElement>("[data-chord-ref]")?.dataset.chordRef;
-      const lineId = target?.closest<HTMLElement>("[data-line-id]")?.dataset.lineId;
-      const tapped = chordId && ids.includes(chordId) ? { from: chordId, to: chordId } : lineId ? lineOfRef.current(lineId) : null;
-      event.preventDefault();
-      event.stopPropagation();
-      if (tapped) taking.current(tapped);
-    };
-    element.addEventListener("click", onClick, { capture: true });
-    element.setAttribute("data-intro-picking", "");
-    return () => {
-      element.removeEventListener("click", onClick, { capture: true });
-      element.removeAttribute("data-intro-picking");
-    };
-  }, [picking, ids]);
+    if (picking) panel.current?.parentElement?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [picking]);
 
   const from = pick ? ids.indexOf(pick.from) : -1;
   const to = pick ? ids.indexOf(pick.to) : -1;
   const chosen = useMemo(() => (from >= 0 ? ids.slice(from, to + 1) : []), [ids, from, to]);
-  // Lit on the chart, the first time each is sung; drawn again after every render, as the chart may have been.
-  useEffect(() => {
-    const element = area.current;
-    if (!element) return;
-    const lit = new Set(picking ? chosen : []);
-    const lines = new Map<string, Element | null>();
-    for (const chord of element.querySelectorAll<HTMLElement>("[data-chord-ref]")) {
-      const id = chord.dataset.chordRef!;
-      const line = chord.closest("[data-line-id]");
-      if (!lines.has(id)) lines.set(id, line);
-      chord.toggleAttribute("data-intro", lit.has(id) && lines.get(id) === line);
-    }
+  const selection = useChartSelection({
+    area,
+    enabled: picking && !!pick,
+    song,
+    chordIds: ids,
+    from,
+    to,
+    top: () => panel.current?.getBoundingClientRect().bottom ?? 0,
+    onSelect: (first, last) => {
+      setState("");
+      proposed.current = false;
+      setPick((before) => before && { ...before, from: ids[first]!, to: ids[last]! });
+    },
+    onTap: (first, last) => {
+      setState("");
+      const over = proposed.current;
+      proposed.current = false;
+      setPick((before) => before && { ...before, ...moveIntroEnds(ids, over ? null : before, { from: ids[first]!, to: ids[last]! }) });
+    },
   });
 
   const names = useMemo(() => {
@@ -146,13 +129,11 @@ export function IntroPicker({
     );
   }
 
-  const nudge = (end: "from" | "to", by: 1 | -1) => {
-    proposed.current = false;
-    setPick({ ...pick, [end]: ids[(end === "from" ? from : to) + by]! });
-  };
   const busy = state === "saving";
+  const nameAt = (index: number) => names.get(ids[index]!) ?? "";
   return (
-    <div className="sticky top-14 z-20 flex flex-col gap-3 rounded-lg border bg-background p-3 shadow-md" role="group" aria-label={t("intro.title")} data-testid="intro-picker" data-from={from} data-to={to}>
+    <>
+    <div ref={panel} className="sticky top-14 z-20 flex flex-col gap-3 rounded-lg border bg-background p-3 shadow-md" role="group" aria-label={t("intro.title")} data-testid="intro-picker" data-from={from} data-to={to}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-medium">{t("intro.title")}</p>
@@ -167,8 +148,6 @@ export function IntroPicker({
         {pick.times > 1 ? <span className="ml-2 text-muted-foreground">×{pick.times}</span> : null}
       </p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Stepper label={t("intro.start")} back={{ label: t("intro.startEarlier"), onClick: () => nudge("from", -1), disabled: from <= 0 }} on={{ label: t("intro.startLater"), onClick: () => nudge("from", 1), disabled: from >= to }} icons={[<ChevronLeft key="b" />, <ChevronRight key="o" />]} testId="intro-start" />
-        <Stepper label={t("intro.end")} back={{ label: t("intro.endEarlier"), onClick: () => nudge("to", -1), disabled: to <= from }} on={{ label: t("intro.endLater"), onClick: () => nudge("to", 1), disabled: to >= ids.length - 1 }} icons={[<ChevronLeft key="b" />, <ChevronRight key="o" />]} testId="intro-end" />
         <Stepper
           label={t("intro.times", { count: pick.times })}
           back={{ label: t("intro.fewer"), onClick: () => setPick({ ...pick, times: pick.times - 1 }), disabled: pick.times <= 1 }}
@@ -193,12 +172,22 @@ export function IntroPicker({
         </p>
       ) : null}
     </div>
+      {/* The selection's two ends, over the chart: out to the page's edges, where a handle at the end of a line hangs over. */}
+      <div ref={selection.layer} className="pointer-events-none absolute -inset-x-(--gutter) inset-y-0 z-10 overflow-x-clip">
+        <button type="button" {...selection.handle("from")} role="slider" aria-label={t("intro.start")} aria-valuemin={0} aria-valuemax={ids.length - 1} aria-valuenow={from} aria-valuetext={nameAt(from)} className="sv-select-handle" data-end="from" data-testid="intro-handle-from">
+          <span aria-hidden />
+        </button>
+        <button type="button" {...selection.handle("to")} role="slider" aria-label={t("intro.end")} aria-valuemin={0} aria-valuemax={ids.length - 1} aria-valuenow={to} aria-valuetext={nameAt(to)} className="sv-select-handle" data-end="to" data-testid="intro-handle-to">
+          <span aria-hidden />
+        </button>
+      </div>
+    </>
   );
 }
 
 type Step = { label: string; onClick: () => void; disabled: boolean };
 
-/** One thing moved a step either way: an end by a chord, or how many times. */
+/** How many times it's played, one less or one more. */
 function Stepper({ label, back, on, icons, testId }: { label: string; back: Step; on: Step; icons: [ReactNode, ReactNode]; testId: string }) {
   const button = (step: Step, icon: ReactNode, id: string) => (
     <Button type="button" variant="outline" size="icon" className="pointer-coarse:size-11" onClick={step.onClick} disabled={step.disabled} aria-label={step.label} title={step.label} data-testid={`${testId}-${id}`}>

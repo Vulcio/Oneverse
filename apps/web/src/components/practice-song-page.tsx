@@ -343,7 +343,7 @@ export function PracticeSongPage({
 
       {/* The bars (issue #238): the chords in bars and beats, with the metronome, kept in view as the page scrolls - under the header (h-14), never behind it. */}
       {/* Not over the chord grid (issue #408): it shows the same bars. */}
-      {barsRow ? <BarsRow songId={version.id} chart={chart} document={version.documentJson} chordColors={display.chordColors} metronome={false} className={cn("sticky top-14 z-20 -mx-4 rounded-none sm:mx-0 sm:rounded-lg sm:border", recordingTake && "max-sm:hidden")} /> : null}
+      {barsRow && !pickingIntro ? <BarsRow songId={version.id} chart={chart} document={version.documentJson} chordColors={display.chordColors} metronome={false} className={cn("sticky top-14 z-20 -mx-4 rounded-none sm:mx-0 sm:rounded-lg sm:border", recordingTake && "max-sm:hidden")} /> : null}
 
       {/* The metronome's beat as the player chose (issue #443): beat blocks, the count big, or the background in columns. */}
       <SongBeatDisplay songId={version.id} chart={chart} document={version.documentJson} settings={display.metronome} />
@@ -364,8 +364,8 @@ export function PracticeSongPage({
           </div>
         }
         drums={<DrumsView songId={version.id} chart={chart} document={version.documentJson} settings={display} />}
-        // Autoscroll, over the chart, the grid or the PDF; the tracks have their own playhead.
-        overlay={<PracticeAutoscroll key={version.id} songVersionId={version.id} chart={chart} document={version.documentJson} area={reading} songTempo={written.tempo} />}
+        // Autoscroll, over the chart, the grid or the PDF; the tracks have their own playhead. Not over an intro being picked.
+        overlay={pickingIntro ? undefined : <PracticeAutoscroll key={version.id} songVersionId={version.id} chart={chart} document={version.documentJson} area={reading} songTempo={written.tempo} />}
         display={{ mode: "PRACTICE", settings: display }}
         // Its parts as lanes, as in a DAW (issue #374), when it has stems.
         tracks={hasTracks ? <TracksView songVersionId={version.id} chart={chart} document={version.documentJson} attachments={attachments} cueSections={cueSections.sections} /> : undefined}
@@ -395,11 +395,11 @@ export function PracticeSongPage({
         }
       >
         {/* No box around it (the page's beat shows through behind it). */}
-        <div className="flex flex-col gap-3">
+        <div className="relative flex scroll-mt-16 flex-col gap-3">
             {notes.top}
             {version.canEdit ? <IntroPicker key={version.id} songVersionId={version.id} document={version.documentJson} chart={chart} area={chartArea} picking={pickingIntro} onPicking={setPickingIntro} onSaved={() => router.invalidate()} /> : null}
             <Scaled ref={chartRef} by={display.textSize} data-testid="practice-chart">
-              <ChartWithDiagrams chart={chart} emptyText={t("sets.noChart")} {...chartDisplayProps(display)} currentPass={currentPass} player={player} songVersionId={version.id} notes={notes.layer} />
+              <ChartWithDiagrams chart={chart} emptyText={t("sets.noChart")} {...chartDisplayProps(display)} {...(pickingIntro ? { hideChords: false } : null)} currentPass={currentPass} player={player} songVersionId={version.id} notes={pickingIntro ? undefined : notes.layer} />
             </Scaled>
         </div>
       </ChartOrPdf>

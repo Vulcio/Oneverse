@@ -434,7 +434,7 @@ function ChartLine({
                 </span>
               ) : null;
               return (
-                <span key={c} className="inline-flex flex-col justify-end" style={width ? { minWidth: `calc(${Math.round(width * 100) / 100}ch * var(--chord-scale, 1))` } : undefined}>
+                <span key={c} data-cell={at} className="inline-flex flex-col justify-end" style={width ? { minWidth: `calc(${Math.round(width * 100) / 100}ch * var(--chord-scale, 1))` } : undefined}>
                   {second?.position === "above" ? (secondEl ?? <span className="leading-none"> </span>) : null}
                   <span className={rowClass(main, mainRow.shapes)} style={{ fontSize: mainRow.size }} data-chord={cell.chord ?? undefined}>
                     {second?.position === "left" && secondEl ? secondEl : null}
