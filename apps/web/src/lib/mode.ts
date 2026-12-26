@@ -11,7 +11,9 @@ import { useSyncExternalStore } from "react";
  * edits.
  */
 export type AppMode = "edit" | "practice" | "live";
-export type Theme = "light" | "dark";
+type Theme = "light" | "dark";
+/** Edit and Practice's theme as picked, "device" following it. */
+export type ThemeChoice = Theme | "device";
 
 const MODE_KEY = "songverse.mode";
 // Edit and Practice's theme, when the player picked one; unset follows the device.
@@ -43,17 +45,23 @@ function applyMode() {
 
 export const MODE_SCRIPT = `(${applyMode.toString()})()`;
 
-type Snapshot = { mode: AppMode; theme: Theme };
-const SERVER: Snapshot = { mode: "edit", theme: "light" };
+type Snapshot = { mode: AppMode; choice: ThemeChoice };
+const SERVER: Snapshot = { mode: "edit", choice: "device" };
 let current: Snapshot | null = null;
 const listeners = new Set<() => void>();
 
-// Read back from <html>, which applyMode() has just set.
+// The mode read back from <html>, which applyMode() has just set; the choice from what's stored.
 function snapshot(): Snapshot {
   if (!current) {
     const root = document.documentElement;
     const mode = root.dataset.mode === "live" ? "live" : root.dataset.mode === "practice" ? "practice" : "edit";
-    current = { mode, theme: root.classList.contains("dark") ? "dark" : "light" };
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem(THEME_KEY);
+    } catch {
+      // Storage blocked: the device's.
+    }
+    current = { mode, choice: stored === "light" || stored === "dark" ? stored : "device" };
   }
   return current;
 }
@@ -94,20 +102,13 @@ export function setMode(mode: AppMode) {
   changed();
 }
 
-/** Edit and Practice's theme. The device's own setting goes back to following the device. */
-export function setTheme(theme: Theme) {
-  const device: Theme = window.matchMedia(DARK_QUERY).matches ? "dark" : "light";
-  store(THEME_KEY, theme === device ? null : theme);
-  changed();
-}
-
-/** The account's light or dark (issue #540), shown on this device: "device" follows it. */
-export function setThemeChoice(choice: Theme | "device") {
+/** Edit and Practice's theme, picked here or on the account (issue #540): "device" follows it. */
+export function setThemeChoice(choice: ThemeChoice) {
   store(THEME_KEY, choice === "device" ? null : choice);
   changed();
 }
 
-/** The current mode and theme (Live's is always dark); Edit, light, while rendering on the server. */
+/** The current mode, and the theme picked for Edit and Practice (Live is always dark); Edit, the device's, while rendering on the server. */
 export function useMode(): Snapshot {
   return useSyncExternalStore(subscribe, snapshot, () => SERVER);
 }

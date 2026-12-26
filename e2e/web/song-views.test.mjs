@@ -172,9 +172,9 @@ await step("Artists: a grid of round pictures, the name and the number of songs 
 
 await step("no breadcrumb; the theme is in the account menu", async () => {
   if (await page.getByRole("navigation", { name: "breadcrumb" }).count()) throw new Error("a breadcrumb");
-  if (await page.locator("header").getByRole("button", { name: /Light theme|Dark theme/ }).count()) throw new Error("a theme button in the header");
+  if (await page.locator("header").getByTestId("theme-switch").count()) throw new Error("a theme button in the header");
   await page.getByTestId("account-menu").click();
-  await page.getByRole("menu").getByRole("button", { name: /Light theme|Dark theme/ }).waitFor();
+  await page.getByRole("menu").getByTestId("theme-switch").waitFor();
   await page.keyboard.press("Escape");
 });
 

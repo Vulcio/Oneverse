@@ -1869,7 +1869,7 @@ const en = {
     // A set's, songs and texts alike (issue #305).
     itemCount_one: "{{count}} item",
     itemCount_other: "{{count}} items",
-    new: "New",
+    closeSidebar: "Close the sidebar",
     panel: "{{section}} list",
     rail: "Apps and sections",
     libraryHome: "Overview",
@@ -7206,8 +7206,7 @@ const en = {
     edit: "Edit",
     practice: "Practice",
     live: "Live",
-    darkTheme: "Dark theme",
-    lightTheme: "Light theme",
+    liveStaysDark: "Live is always dark. Your choice shows in Edit and Practice.",
   },
   live: {
     controls: "Controls",

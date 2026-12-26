@@ -1867,7 +1867,7 @@ const fr: Messages = {
     // A set's, songs and texts alike (issue #305).
     itemCount_one: "{{count}} élément",
     itemCount_other: "{{count}} éléments",
-    new: "Nouveau",
+    closeSidebar: "Fermer la barre latérale",
     panel: "Liste : {{section}}",
     rail: "Applications et rubriques",
     libraryHome: "Aperçu",
@@ -7205,8 +7205,7 @@ const fr: Messages = {
     edit: "Édition",
     practice: "Session",
     live: "Live",
-    darkTheme: "Thème sombre",
-    lightTheme: "Thème clair",
+    liveStaysDark: "Le mode Live est toujours sombre. Votre choix s'applique en Édition et en Session.",
   },
   live: {
     controls: "Commandes",

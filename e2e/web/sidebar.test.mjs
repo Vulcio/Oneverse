@@ -183,6 +183,44 @@ await step("collapsed, remembered: the panel hides, the rail stays, named; the h
   await until("expanded");
 });
 
+await step("each list starts with what adds to it; its close button hides the panel, the rail opens it again (issue #960)", async () => {
+  await page.goto(`${WEB}/library`);
+  await page.waitForLoadState("networkidle");
+  await panel().getByRole("link", { name: "Add a song", exact: true }).click();
+  await page.waitForURL(`${WEB}/library/new`);
+  for (const [path, label, to] of [["sets", "New set", "/sets/new"], ["songbooks", "Create songbook", "/songbooks/new"], ["teams", "New team", "/teams/new"]]) {
+    await page.goto(`${WEB}/${path}`);
+    if ((await panel().getByRole("link", { name: label, exact: true }).getAttribute("href")) !== to) throw new Error(label);
+    await panel().getByTestId("sidebar-close").waitFor();
+  }
+  // In a set too, beside the way back.
+  await page.goto(`${WEB}/sets/${set.id}`);
+  await page.waitForLoadState("networkidle");
+  await panel().getByRole("button", { name: "Close the sidebar" }).click();
+  await until("collapsed");
+  await railLink(page, "Library").click();
+  await until("expanded");
+  // On a phone it closes the menu, which leaves room beside it to tap too.
+  const phone = await page.context().browser().newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true });
+  try {
+    const p = await phone.newPage();
+    await signIn(p, me);
+    const open = () => p.getByRole("button", { name: "Toggle Sidebar" }).tap();
+    await open();
+    await p.getByTestId("sidebar-close").tap();
+    await p.getByTestId("sidebar-panel").waitFor({ state: "detached" });
+    await open();
+    await p.getByTestId("sidebar-panel").waitFor();
+    await p.waitForFunction(() => Math.abs(document.querySelector('[data-slot="sidebar"]').getBoundingClientRect().left) < 1);
+    const box = await p.locator('[data-slot="sidebar"]').boundingBox();
+    if (390 - (box.x + box.width) < 64) throw new Error(`${390 - box.x - box.width}px beside the menu`);
+    await p.touchscreen.tap(365, 400);
+    await p.getByTestId("sidebar-panel").waitFor({ state: "detached" });
+  } finally {
+    await phone.close();
+  }
+});
+
 await step("Tools: a panel of pages; one pinned goes on the rail under its group, marked on its page, and comes off from its menu (issue #672)", async () => {
   await page.goto(`${WEB}/library`);
   await page.waitForLoadState("networkidle");

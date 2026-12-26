@@ -3,11 +3,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AuthPage } from "@oneverse/app/components/auth-page";
 import { LocaleProvider } from "@oneverse/app/components/locale-provider";
 import { SpeakerPage } from "@oneverse/app/components/speaker-page";
-import { ThemeSwitch } from "@oneverse/app/components/theme-switch";
 import { loadLocale } from "@oneverse/app/i18n";
 import { getSession, getVisitorLocale } from "@oneverse/app/server-auth";
 import { lazy } from "react";
 import { SongverseBrand } from "#/components/brand";
+import { SongverseThemeSwitch } from "#/components/theme-choice";
 import { apiClient } from "#/lib/api-client";
 
 // The slides' parts, read only by those who look at theirs (issue #835).
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/speaker/$token")({
     const { token } = Route.useParams();
     return (
       <LocaleProvider locale={locale}>
-        <AuthPage brand={<SongverseBrand />} actions={<ThemeSwitch />}>
+        <AuthPage brand={<SongverseBrand />} actions={<SongverseThemeSwitch />}>
           <SpeakerPage key={token} token={token} initial={page} api={apiClient} SlidesView={SpeakerSlidesDialog} />
         </AuthPage>
       </LocaleProvider>
