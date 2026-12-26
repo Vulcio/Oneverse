@@ -1288,7 +1288,7 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
     }
   }
 
-  // Moved by its handle (issue #199): shown at once, saved, and Live's previous and next follow.
+  // Moved by its handle (issue #199), in every mode: shown at once, saved, and what's before and after a song follows.
   async function reorder(moved: SetlistDetail, ids: string[]) {
     const before = set;
     setSet(moved);
@@ -1439,7 +1439,7 @@ function SetSegmentEntry({ place, segment }: { place: number; segment: SetSegmen
 /** The details' columns (issue #199): as wide as their longest value, so they line up. */
 const DETAIL_WIDTHS: Record<Exclude<SetListDetailValue, "TRANSITION">, string> = { KEY: "w-7", TEMPO: "w-7", TIME_SIGNATURE: "w-7", LENGTH: "w-9" };
 
-/** A song of the set in the sidebar: in Live, the one playing marked, the ones played quieter; moved by its handle by who can change the set. */
+/** A song of the set in the sidebar, the same in every mode: moved by its handle, and what happens after it chosen, by who can change the set; in Live, the one playing marked. */
 function SetSongEntry({
   place,
   set,
@@ -1467,10 +1467,8 @@ function SetSongEntry({
 }) {
   const { t } = useTranslation();
   const { mode } = useMode();
-  // Moved here in Live (issue #199); elsewhere the set's page has its own list to reorder.
   const editable = canEditSetItem(set, item);
-  const movable = editable && mode === "live";
-  const { ref, handle, dragging } = useReorderRow({ id: item.id, index: place, movable });
+  const { ref, handle, dragging } = useReorderRow({ id: item.id, index: place, movable: editable });
   const song = item.song;
   const title = setItemTitle(item, t);
   const baseKey = song?.key && item.arrangement ? (transposeKey(song.key, item.arrangement.transposeSteps) ?? song.key) : (song?.key ?? null);
@@ -1486,7 +1484,7 @@ function SetSongEntry({
           </span>
         ))}
         {details.includes("TRANSITION") ? (
-          editable && mode === "live" ? (
+          editable ? (
             <TransitionPicker kind={item.transition} onChange={onTransition} className="size-6 rounded-md" />
           ) : (
             <span className="flex size-6 items-center justify-center text-muted-foreground">
@@ -1506,7 +1504,7 @@ function SetSongEntry({
       now={now ? t("sets.now") : null}
       detail={song ? [item.arrangement?.name, transposeLabel(baseKey, item.transposeSteps, t)].filter(Boolean).join(" · ") : null}
       sortable={
-        movable
+        editable
           ? {
               ref,
               dragging,

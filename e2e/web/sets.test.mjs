@@ -77,7 +77,7 @@ await step("set a custom key (shows the resulting key)", async () => {
 const said = () => page.locator('[id^="dnd-kit-announcement"]').allInnerTexts().then((all) => all.join(" ").trim());
 
 await step("reorder with the keyboard, its title and place said", async () => {
-  const handle = page.getByRole("button", { name: `Drag to reorder Holy Holy ${tag}` });
+  const handle = page.getByTestId("set-song-list").getByRole("button", { name: `Drag to reorder Holy Holy ${tag}` });
   await handle.focus();
   // dnd-kit measures between key presses, so give it a moment each time.
   const count = await rows().count();
@@ -98,7 +98,7 @@ await step("reorder with the keyboard, its title and place said", async () => {
 
 await step("reorder by dragging with the mouse", async () => {
   // Holy Holy is first after the keyboard step; drag Amazing Grace (now second) to the bottom.
-  const from = await page.getByRole("button", { name: `Drag to reorder Amazing Grace ${tag}` }).boundingBox();
+  const from = await page.getByTestId("set-song-list").getByRole("button", { name: `Drag to reorder Amazing Grace ${tag}` }).boundingBox();
   const to = await rows().nth(2).boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
@@ -159,7 +159,7 @@ await step("in Live, the sidebar's list says the title and place too, and Escape
     await signIn(page, leader);
     await page.goto(new URL(href.replace("/songs/", "/live/"), WEB).href);
     await page.waitForLoadState("networkidle");
-    await page.getByRole("button", { name: `Drag to reorder Holy Holy ${tag}` }).first().focus();
+    await page.getByTestId("sidebar-set-song").getByRole("button", { name: `Drag to reorder Holy Holy ${tag}` }).focus();
     for (const [key, words] of [["Space", `Holy Holy ${tag} picked up, 1 of`], ["ArrowDown", `Holy Holy ${tag}, now 2 of`], ["ArrowUp", `Holy Holy ${tag}, now 1 of`], ["ArrowDown", `Holy Holy ${tag}, now 2 of`], ["Escape", `Holy Holy ${tag} left where it was, 1 of`]]) {
       await page.keyboard.press(key);
       await page.waitForTimeout(250);

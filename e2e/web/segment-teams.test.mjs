@@ -88,7 +88,7 @@ try {
     const said = () => page.locator('[id^="dnd-kit-announcement"]').allInnerTexts().then((all) => all.join(" ").trim());
     await page.goto(`${WEB}/sets/${set.id}`);
     await page.waitForLoadState("networkidle");
-    await page.getByRole("button", { name: "Drag to reorder Lunch" }).focus();
+    await page.getByTestId("set-song-list").getByRole("button", { name: "Drag to reorder Lunch" }).focus();
     for (const [key, words] of [["Space", "Lunch picked up, 4 of 8"], ["ArrowUp", "It can't go there"], ["Space", "Lunch left where it was, 4 of 8"]]) {
       await page.keyboard.press(key);
       await page.waitForTimeout(250);

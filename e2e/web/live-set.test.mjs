@@ -114,6 +114,48 @@ try {
     if (!(await entries().nth(2).textContent()).includes(`Encore ${stamp}`)) throw new Error(await entries().nth(2).textContent());
   });
 
+  await step("the same in Edit and in Practice: moved from the sidebar, the page following (#976)", async () => {
+    const back = page.url();
+    const was = await order();
+    const nudge = async (from, key) => {
+      await entries().nth(from).getByTestId("sidebar-drag-handle").focus();
+      for (const press of ["Space", key, "Space"]) {
+        await page.keyboard.press(press);
+        await page.waitForTimeout(200);
+      }
+    };
+    const until = async (names) => {
+      for (let i = 0; i < 20 && JSON.stringify(await order()) !== JSON.stringify(names); i++) await page.waitForTimeout(250);
+      if (JSON.stringify(await order()) !== JSON.stringify(names)) throw new Error(JSON.stringify(await order()));
+    };
+    // Edit, on the set's page: its own list follows.
+    await page.evaluate(() => localStorage.setItem("songverse.mode", "edit"));
+    await page.goto(`${WEB}/sets/${set.id}`);
+    await page.waitForLoadState("networkidle");
+    await nudge(4, "ArrowUp");
+    const moved = [...was.slice(0, 3), was[4], was[3]];
+    await until(moved);
+    await page.waitForFunction(
+      (name) => {
+        const rows = [...document.querySelectorAll('[data-testid="set-song-row"]')].map((row) => row.textContent);
+        return rows.findIndex((row) => row.includes(name[0])) < rows.findIndex((row) => row.includes(name[1]));
+      },
+      [`${was[4]} ${stamp}`, `${was[3]} ${stamp}`],
+      { timeout: 5000 },
+    );
+    // Practice, on a song's page: put back, what happens after a song there to choose too.
+    await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
+    await page.goto(`${WEB}/sets/${set.id}/songs/${openerItem}`);
+    await page.waitForLoadState("networkidle");
+    await entries().nth(0).getByTestId("set-transition-picker").waitFor();
+    await nudge(3, "ArrowDown");
+    await until(was);
+    if (!page.url().includes(`/songs/${openerItem}`)) throw new Error(page.url());
+    await page.evaluate(() => localStorage.setItem("songverse.mode", "live"));
+    await page.goto(back);
+    await page.getByTestId("live-view").waitFor();
+  });
+
   await step("Live says what happens after the song, before its end", async () => {
     await page.goto(`${WEB}/sets/${set.id}/live/${openerItem}`);
     await page.getByTestId("live-view").waitFor();

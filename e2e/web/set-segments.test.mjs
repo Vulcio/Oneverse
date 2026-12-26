@@ -39,7 +39,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   const rows = () => page.getByTestId("set-segment-row");
   const drag = async (name, over) => {
-    const from = await page.getByRole("button", { name: `Drag to reorder ${name}` }).first().boundingBox();
+    const from = await page.getByTestId("set-song-list").getByRole("button", { name: `Drag to reorder ${name}` }).first().boundingBox();
     const to = await over.boundingBox();
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();

@@ -79,6 +79,7 @@ What changed in each version, newest first. When your server is updated, its adm
 - Autoscroll moves smoothly, on into the next song when they follow on, and lets go while you scroll by hand. In Live and Practice, the song's time is beside it: tap it to change how long the page takes, and save it to the song if you like. See [Playing a set live](/sets/#playing-a-set-live).
 - Transpose a song in Practice: **−** and **+** are on either side of its key, and the stems follow. It's your key for practising, the song keeps its own; in a set, **Use in the set** gives it to everyone. See [The library](/library/).
 - The screen stays on while a song or a set is open, in every mode, and on the Metronome and the Tuner; on an iPad it could go to sleep mid-song.
+- A set's songs are dragged into another order from the sidebar in Edit and Practice too, not only in Live, and what happens after each is chosen there. See [Sets](/sets/).
 - Autoscroll ends with the song's end at the bottom of the screen, instead of scrolling further. See [Sets](/sets/).
 - More of Live in Practice, on your songs and in sets: **A−** and **A+** by the chart, autoscroll with its time on a slider, and the sections bar over the chart. A song without a tempo lets you pick one, and its time signature, from the metronome. **Add an intro** makes one from the words you select on the chart, as text: it plays their chords. See [The library](/library/).
 - The text size works on an iPad in Practice and Live, as it does everywhere else.
