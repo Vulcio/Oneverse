@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { z } from "zod";
-import { AnswerEventDateSchema, AssignPartSchema, AVAILABILITY_ANSWERS, CreateAwaySchema, CreateTeamEventSchema, eventDatePath, INSTRUMENTS, RespondAssignmentSchema, UpdateTeamEventDateSchema, UpdateTeamEventSchema, VolunteerSchema } from "@oneverse/core";
+import { AnswerEventDateSchema, AssignPartSchema, AVAILABILITY_ANSWERS, CreateAwaySchema, CreateTeamEventSchema, eventDatePath, RespondAssignmentSchema, UpdateTeamEventDateSchema, UpdateTeamEventSchema, VolunteerSchema } from "@oneverse/core";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -10,23 +10,12 @@ import { LineupService } from "../team-events/lineup.service.js";
 import { TeamEventsService } from "../team-events/team-events.service.js";
 import { AGENT_WRITE_SCOPE } from "../auth/oauth-clients.js";
 import type { AgentCaller } from "./mcp-tools.js";
-import { DAY_MS, REMOVES, WRITES, dateText, isoDate, toolMaker } from "./tool-kit.js";
+import { DAY_MS, REMOVES, WRITES, dateText, id, isoDate, partList, toolMaker } from "./tool-kit.js";
 
-const id = (what: string) => z.string().trim().min(1).max(100).describe(what);
 const eventDate = {
   eventId: id("The event's id, from get_calendar"),
   date: dateText("date").describe("The date, YYYY-MM-DD"),
 };
-const partList = z
-  .array(
-    z.strictObject({
-      part: z.string().trim().min(1).max(64).optional().describe(`An instrument (${INSTRUMENTS.join(", ")}) or one of the team's own instruments, by its key`),
-      position: z.string().trim().min(1).max(64).optional().describe("One of the team's positions, by its id"),
-      name: z.string().trim().min(1).max(60).optional().describe("Or any name: Sound, Welcome"),
-      count: z.number().int().min(1).max(20).describe("How many people"),
-    }),
-  )
-  .max(30);
 
 /**
  * Oneverse Plan's tools (issue #751, step 4): a team's calendar as its
