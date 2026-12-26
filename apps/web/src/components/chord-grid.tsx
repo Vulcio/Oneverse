@@ -1,3 +1,4 @@
+import { useScale } from "@oneverse/ui/components/scaled";
 import {
   barAt,
   barBeatPlaces,
@@ -61,7 +62,7 @@ type PickedBeat = { bar: number; beat: number };
 /** How far a pointer moves before a press on a chord is a drag (px). */
 const DRAG_FROM = 6;
 
-/** The narrowest a beat's block gets when the grid picks its bars a row (px, before the chart's zoom): a chord name and a word fit. */
+/** The narrowest a beat's block gets when the grid picks its bars a row (px, before the chart's text size): a chord name and a word fit. */
 const MIN_BEAT_WIDTH = 40;
 
 /**
@@ -237,18 +238,19 @@ export function ChordGrid({
   }, [draft]);
   const lyricsChoice = useGridLyrics();
   const lyrics: GridLyrics = editing ? "bars" : lyricsChoice;
-  // The grid's width, for the bars a row that fit (issue #408): in its own pixels, before the chart's zoom.
+  // The grid's width, for the bars a row that fit (issue #408): at its usual size, before the chart's text size.
+  const scale = useScale();
   const area = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
     const element = area.current;
     if (!element) return;
-    const measure = () => setWidth(element.clientWidth);
+    const measure = () => setWidth(element.clientWidth / scale);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [scale]);
 
   // The section a bar is in, and its rhythm as edited so far.
   const rhythmOf = (bar: ChartBar) => rhythmOfSection(bar.sectionId);
@@ -670,7 +672,7 @@ export function ChordGrid({
     return (
       <p className="mb-1 flex items-center gap-2 font-sans text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         {step ? (
-          <span className={cn("rounded-sm px-1 text-[10px] leading-4 font-bold text-white normal-case", GROUP_COLORS[step.group])}>
+          <span className={cn("rounded-sm px-1 text-[length:calc(10px*var(--scale,1))] leading-4 font-bold text-white normal-case", GROUP_COLORS[step.group])}>
             {t(`live.short.${step.type}`)}
             {step.number ?? ""}
           </span>
@@ -1205,7 +1207,7 @@ function GridBar({
           : undefined
       }
     >
-      <span className="absolute top-0 left-1 text-[10px] leading-3.5 text-muted-foreground tabular-nums">
+      <span className="absolute top-0 left-1 text-[length:calc(10px*var(--scale,1))] leading-3.5 text-muted-foreground tabular-nums">
         {bar.index + 1}
       </span>
       <div className={cn("flex items-center", editing ? "h-11" : "h-8")}>
@@ -1243,7 +1245,7 @@ function GridBar({
                       onSlot(at);
                     }}
                   >
-                    {here.length > 0 ? here.map(chordLabel) : <span className="text-[10px] text-muted-foreground/40">{half === 1 ? beat + 1 : "+"}</span>}
+                    {here.length > 0 ? here.map(chordLabel) : <span className="text-[length:calc(10px*var(--scale,1))] text-muted-foreground/40">{half === 1 ? beat + 1 : "+"}</span>}
                   </div>
                 );
               })}
@@ -1450,7 +1452,7 @@ function BarWords({
         role="button"
         tabIndex={0}
         className={cn(
-          "mr-px inline-block cursor-grab touch-none rounded-sm px-0.5 align-super text-[9px] leading-3 font-semibold tabular-nums select-none",
+          "mr-px inline-block cursor-grab touch-none rounded-sm px-0.5 align-super text-[length:calc(9px*var(--scale,1))] leading-3 font-semibold tabular-nums select-none",
           place ? (place.placed ? "bg-primary/80 text-primary-foreground" : "bg-muted-foreground/20 text-foreground") : "border border-dashed border-muted-foreground/50 text-muted-foreground",
           beat === 0 && "rounded-l-none border-l-2 border-foreground/70",
           pickedBeat === beat + 1 && "ring-2 ring-primary",

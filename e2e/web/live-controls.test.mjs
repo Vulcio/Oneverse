@@ -94,7 +94,7 @@ try {
     if ((await page.getByTestId("live-key").evaluate((el) => el.tagName)) !== "SPAN") throw new Error("the key still transposes");
     if (await page.getByTestId("live-structure").count()) throw new Error("the structure bar is shown");
     await controls().getByRole("button", { name: "Bigger text" }).waitFor();
-    await controls().getByRole("button", { name: "Start scrolling" }).waitFor();
+    await controls().getByRole("button", { name: "Start autoscroll" }).waitFor();
   });
 
   await step("the next song from the floating buttons", async () => {

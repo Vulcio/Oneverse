@@ -1,4 +1,5 @@
-import { barSeconds, chartBars, chartNotation, cueSectionsOf, structureOf, getLanguageDisplayName, metronomeForSong, playsFiles, renderChart, type PlaybackSource, type Attachment, type CapoDisplayModeValue, type ChordDiagramsValue, type DiagramPlayer, type ChordNotationValue, type LiveViewValue, type SavedDisplaySettings, type SongVersionDetail } from "@oneverse/core";
+import { Scaled } from "@oneverse/ui/components/scaled";
+import { barSeconds, chartBars, chartSeconds, chartNotation, cueSectionsOf, structureOf, getLanguageDisplayName, metronomeForSong, playsFiles, renderChart, type PlaybackSource, type Attachment, type CapoDisplayModeValue, type ChordDiagramsValue, type DiagramPlayer, type ChordNotationValue, type LiveViewValue, type SavedDisplaySettings, type SongVersionDetail } from "@oneverse/core";
 import { CapoBadge } from "#/components/capo-badge";
 import { Link, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
 import { PresenceChip } from "#/components/presence";
@@ -42,7 +43,9 @@ import { useSungLine } from "#/lib/sung-line";
 import { TracksView } from "#/components/tracks-view";
 import { useStems } from "#/lib/stem-engine";
 import { stemsOf } from "#/lib/stem-files";
-import { songLengthText, useAutoscroll } from "#/lib/autoscroll";
+import { useAutoscroll } from "#/lib/autoscroll";
+import { SongTimeButton } from "#/components/song-time";
+import { useSongTimes } from "#/lib/song-times";
 import { useBarsClock } from "#/lib/bars-clock";
 import { FloatingAutoscroll } from "#/components/autoscroll-control";
 import { useRecordingTake } from "#/lib/recording-lock";
@@ -176,18 +179,17 @@ export function PracticeSongPage({
   useSungLine(chartArea, version.id, chart, version.documentJson);
   // Autoscroll (issue #414): the song's bars in its duration - at their own tempo, the same share of it - or with the music while it plays.
   const bars = useMemo(() => chartBars(chart, version.documentJson), [chart, version.documentJson]);
-  const songDuration = version.documentJson.defaults.durationSeconds ?? null;
+  const songTime = useSongTimes()(version.id, version.documentJson.defaults.durationSeconds);
+  const songDuration = songTime.seconds;
   const duration = songDuration && practiceTempo && written.tempo ? (songDuration * written.tempo) / practiceTempo : songDuration;
   const barTimes = useMemo(() => barSeconds(chart, bars, duration), [chart, bars, duration]);
   const music = useBarsClock(version.id, bars);
   const [autoscrolling, setAutoscrolling] = useState(false);
-  const [autoscrollSpeed, setAutoscrollSpeed] = useState(1);
   useEffect(() => setAutoscrolling(false), [version.id]);
   useAutoscroll({
     scroller: () => document.scrollingElement as HTMLElement | null,
     songs: () => [{ element: reading.current, bars, seconds: barTimes }],
     playing: autoscrolling,
-    speed: autoscrollSpeed,
     music: music.position ? { song: 0, position: music.position } : null,
     // A third of the way down what the header (h-14) and the docked player leave.
     readingLine: () => {
@@ -214,7 +216,7 @@ export function PracticeSongPage({
     [chartZoomRef],
   );
 
-  const length = songLengthText(written, songDuration, version.documentJson);
+  const guessedSeconds = useMemo(() => chartSeconds(written, null, version.documentJson), [written, version.documentJson]);
   const details = [...references, chart.key].filter(Boolean);
   const recordingTake = useRecordingTake();
 
@@ -281,11 +283,7 @@ export function PracticeSongPage({
         <div className={cn("flex flex-wrap items-center gap-2", recordingTake && "max-sm:hidden")} data-testid="practice-pills">
           {details.length > 0 ? <span className={PILL}>{details.join(" · ")}</span> : null}
           {/* How long it lasts, or "~" the guess autoscroll goes by (issue #414). */}
-          {length ? (
-            <span className={cn(PILL, "text-muted-foreground tabular-nums")} title={songDuration ? undefined : t("live.lengthGuessed")} data-testid="practice-length">
-              {length}
-            </span>
-          ) : null}
+          <SongTimeButton songVersionId={version.id} time={songTime} guessed={guessedSeconds} className={cn(PILL, "text-muted-foreground tabular-nums hover:text-foreground")} side="bottom" testId="practice-length" />
           {/* The metronome, the tempo and the time signature, one pill: the page's only metronome (issue #390). */}
           <span className={cn(PILL, "gap-0 overflow-hidden p-0")}>
             <PracticeMetronome songId={version.id} chart={chart} source={playback.source} />
@@ -331,18 +329,17 @@ export function PracticeSongPage({
             playing={autoscrolling}
             onToggle={() => setAutoscrolling(!autoscrolling)}
             onHide={() => setAutoscrolling(false)}
-            speed={autoscrollSpeed}
-            onSpeed={setAutoscrollSpeed}
             disabled={bars.length === 0}
             following={!!music.position}
+            time={(className) => <SongTimeButton songVersionId={version.id} time={songTime} guessed={guessedSeconds} className={className} testId="practice-autoscroll-time" />}
           />
         }
         // Its parts as lanes, as in a DAW (issue #374), when it has stems.
         tracks={hasTracks ? <TracksView songVersionId={version.id} chart={chart} document={version.documentJson} attachments={attachments} cueSections={cueSections.sections} /> : undefined}
         grid={
           <>
-            {/* What the grid keeps in view as it scrolls goes under the page's header (h-14) and over the docked player, in the zoomed grid's own pixels. */}
-            <div ref={gridZoom.ref} style={{ zoom: display.textSize, ["--grid-sticky-top" as string]: `calc(3.5rem / ${display.textSize})`, ["--grid-sticky-bottom" as string]: `calc(var(--stem-dock-height, 0px) / ${display.textSize})` }}>
+            {/* What the grid keeps in view as it scrolls goes under the page's header (h-14) and over the docked player. */}
+            <Scaled ref={gridZoom.ref} by={display.textSize} style={{ ["--grid-sticky-top" as string]: "3.5rem", ["--grid-sticky-bottom" as string]: "var(--stem-dock-height, 0px)" }}>
               <ChordGrid
                 songId={version.id}
                 chart={chart}
@@ -360,17 +357,16 @@ export function PracticeSongPage({
                     : undefined
                 }
               />
-            </div>
+            </Scaled>
           </>
         }
       >
         {/* No box around it (the page's beat shows through behind it). */}
         <div className="flex flex-col gap-3">
-            {/* Zoom, not font size: the chart's own sizes keep their proportions. */}
             {notes.top}
-            <div ref={chartRef} style={{ zoom: display.textSize }} data-testid="practice-chart">
+            <Scaled ref={chartRef} by={display.textSize} data-testid="practice-chart">
               <ChartWithDiagrams chart={chart} emptyText={t("sets.noChart")} {...chartDisplayProps(display)} currentPass={currentPass} player={player} songVersionId={version.id} notes={notes.layer} />
-            </div>
+            </Scaled>
         </div>
       </ChartOrPdf>
       </div>

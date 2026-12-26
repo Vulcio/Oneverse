@@ -71,7 +71,7 @@ const looks = {};
 // The light or dark theme: in the account menu at the bottom of the sidebar (issue #67).
 const theme = async (name) => {
   await page.getByTestId("account-menu").click();
-  await page.getByRole("button", { name }).click();
+  await page.getByRole("menu").getByTestId(`theme-${name}`).click();
   await page.keyboard.press("Escape");
 };
 
@@ -86,16 +86,16 @@ await step("Edit to start with, following the device (light), switch at the top 
   looks.editLight = state;
 });
 
-await step("the account menu's moon makes Edit dark, remembered; the sun follows the device again", async () => {
-  if (await page.locator("header").getByRole("button", { name: /Light theme|Dark theme/ }).count()) throw new Error("a theme button in the header");
-  await theme("Dark theme");
+await step("the account menu makes Edit dark, remembered; or as the device is again", async () => {
+  if (await page.locator("header").getByTestId("theme-switch").count()) throw new Error("a theme button in the header");
+  await theme("dark");
   let state = await html();
   if (!state.dark) throw new Error("not dark");
   looks.editDark = state;
   await page.reload();
   await page.waitForLoadState("networkidle");
   if (!(await html()).dark) throw new Error("light again after reloading");
-  await theme("Light theme");
+  await theme("device");
   state = await html();
   const stored = await page.evaluate(() => localStorage.getItem("songverse.theme"));
   if (state.dark || stored !== null) throw new Error(`dark: ${state.dark}, stored theme: ${stored}`);
@@ -106,17 +106,17 @@ await step("Practice has its own look, light and dark, and a set's songs open as
   let state = await html();
   if (state.mode !== "practice" || state.dark) throw new Error(JSON.stringify(state));
   if (state.primary === looks.editLight.primary) throw new Error("the same colours as Edit");
-  await theme("Dark theme");
+  await theme("dark");
   state = await html();
   if (!state.dark) throw new Error("not dark");
   looks.practiceDark = state;
   await page.getByTestId("set-song-row").getByRole("link", { name: `Opener ${stamp}` }).click();
   await page.waitForURL(`**/sets/${set.id}/songs/${firstItem.id}`);
   await page.getByText("My view").waitFor();
-  await theme("Light theme");
+  await theme("device");
 });
 
-await step("Live on a set opens its first song full screen, dark, with no theme button", async () => {
+await step("Live on a set opens its first song full screen, dark", async () => {
   await page.goto(`${WEB}/sets/${set.id}`);
   await page.waitForLoadState("networkidle");
   // The mode switch goes there: no Live button of the page's own (issue #939).
@@ -130,7 +130,13 @@ await step("Live on a set opens its first song full screen, dark, with no theme 
   if ((await brightness()) > 60) throw new Error(`background brightness ${await brightness()}`);
   // Live's dark isn't Edit's or Practice's.
   if (new Set([state.background, looks.editDark.background, looks.practiceDark.background]).size !== 3) throw new Error("dark themes not all different");
-  if (await page.getByRole("button", { name: /Light theme|Dark theme/ }).count()) throw new Error("Live has a theme button");
+  // Its account menu still has the switch, for Edit and Practice, and says why Live doesn't change (issue #960).
+  await page.getByTestId("account-menu").click();
+  await page.getByRole("menu").getByTestId("theme-light").click();
+  await page.getByTestId("theme-live-note").getByText("Live is always dark.").waitFor();
+  if ((await page.getByTestId("theme-light").getAttribute("aria-checked")) !== "true" || !(await html()).dark) throw new Error("Light not picked, or Live not dark");
+  await page.getByTestId("theme-device").click();
+  await page.keyboard.press("Escape");
   // Beside it, the sidebar with the set's songs, this one marked (issue #154); no site header.
   const list = page.getByTestId("sidebar-panel-list");
   await list.getByRole("link", { name: new RegExp(`Closer ${stamp}`) }).waitFor();
@@ -153,17 +159,20 @@ await step("the chart is big: bigger text, smaller text", async () => {
   await page.getByRole("button", { name: "Smaller text" }).click();
 });
 
-await step("autoscroll: Space starts and pauses it, faster nudges it", async () => {
+await step("autoscroll: Space starts and pauses it, in the time beside it", async () => {
   const scrollTop = () => page.getByTestId("live-scroll").evaluate((el) => el.scrollTop);
-  await page.getByRole("button", { name: "Faster" }).click();
-  await page.getByTestId("live-speed").getByText("110%").waitFor();
+  await page.getByTestId("live-song-time").click();
+  await page.getByRole("button", { name: "Longer" }).click();
+  await page.getByTestId("live-song-time").getByText(/^\d+:\d[05]$/).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("song-time").waitFor({ state: "detached" });
   await page.locator("body").click({ position: { x: 640, y: 400 } });
   await page.keyboard.press("Space");
-  await page.getByRole("button", { name: "Pause scrolling" }).waitFor();
+  await page.getByRole("button", { name: "Pause autoscroll" }).waitFor();
   await page.waitForTimeout(1500);
   if ((await scrollTop()) <= 0) throw new Error("didn't scroll");
   await page.keyboard.press("Space");
-  await page.getByRole("button", { name: "Start scrolling" }).waitFor();
+  await page.getByRole("button", { name: "Start autoscroll" }).waitFor();
   const paused = await scrollTop();
   await page.waitForTimeout(500);
   if ((await scrollTop()) !== paused) throw new Error("still scrolling after pausing");

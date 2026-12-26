@@ -1,9 +1,10 @@
+import { Scaled } from "@oneverse/ui/components/scaled";
 import { useWakeLock } from "@oneverse/screen/lib/wake-lock";
 import { lyricSlideLines, lyricSlides, prettyChord, barSeconds, chartBars, chartSeconds, type ControlsPositionValue, type LiveControlValue, degreeChords, transposeChord, transposeKey, structureOf, type DiagramPlayer, type EffectiveDisplaySettings, type RenderedChart, type SetTransitionView, type SongDocumentV2, type SetlistItemText, type SetItemPassage, type SetItemDeck } from "@oneverse/core";
 import { TextItemSlides } from "#/components/set-text-item";
 import { PassageReading } from "#/components/set-passage-item";
 import { DeckItemSlides } from "#/components/set-deck-item";
-import { AArrowDown, AArrowUp, ArrowLeft, ChevronDown, ChevronUp, Search, Settings2, ChevronLeft, ChevronRight, Expand, Minus, Plus, Rabbit, Shrink, Turtle } from "lucide-react";
+import { AArrowDown, AArrowUp, ArrowLeft, ChevronDown, ChevronUp, Search, Settings2, ChevronLeft, ChevronRight, Expand, Minus, Plus, Shrink } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type TouchEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -45,10 +46,11 @@ import { dialogOpen } from "@oneverse/ui/lib/open-dialog";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useBarsClock } from "#/lib/bars-clock";
 import { songLengthText, useAutoscroll } from "#/lib/autoscroll";
-import { AUTOSCROLL_SPEEDS, AutoscrollIcon } from "#/components/autoscroll-control";
+import { AutoscrollControl } from "#/components/autoscroll-control";
+import { SongTimeButton } from "#/components/song-time";
+import { useSongTimes } from "#/lib/song-times";
 import { passSelector } from "@oneverse/screen/components/song-chart";
 
-const SPEEDS = AUTOSCROLL_SPEEDS;
 
 /** What the Live view shows: a song of a set, or one pulled up on its own (issue #48). */
 export interface LiveSong {
@@ -157,7 +159,6 @@ export function LiveView({
   };
   const song = songs[at]!;
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(1);
   // On the Words view (issue #416), the words' own size: what the A- and A+ buttons change.
   const onWords = !!song.reading?.words && !song.reading?.shown;
   const textSize = onWords ? display.words.size : display.textSize;
@@ -178,7 +179,10 @@ export function LiveView({
   const bars = useMemo(() => (chart ? chartBars(chart, song.notes?.document) : []), [chart, song.notes?.document]);
   const clock = useBarsClock(song.id, bars);
   const music = useMemo(() => (chart && bars.length > 0 ? { bars, position: clock.position } : null), [chart, bars, clock.position]);
-  const secondsOf = (i: number) => (charts[i] ? chartSeconds(charts[i]!, songs[i]!.durationSeconds, songs[i]!.notes?.document) : 0);
+  // The time each takes: the player's on this device, else the song's own (issue #963); none, its tempo's.
+  const songTimes = useSongTimes();
+  const timeOf = (i: number) => songTimes(songs[i]!.songVersionId, songs[i]!.durationSeconds);
+  const secondsOf = (i: number) => (charts[i] ? chartSeconds(charts[i]!, timeOf(i).seconds, songs[i]!.notes?.document) : 0);
   const seconds = secondsOf(at);
   const anySeconds = charts.some((_, i) => secondsOf(i) > 0);
 
@@ -187,9 +191,6 @@ export function LiveView({
     const next = stepChartSizes(display, onWords, step);
     if (next) changeDisplaySettings("LIVE", next.change);
     return next?.size ?? null;
-  }
-  function changeSpeed(step: 1 | -1) {
-    setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, SPEEDS.indexOf(speed) + step))]!);
   }
 
   // Another page (the next, a swipe away): from its top, its first song, at its own pace, autoscroll off.
@@ -200,7 +201,6 @@ export function LiveView({
   start.current = startAt;
   useEffect(() => {
     setPlaying(false);
-    setSpeed(1);
     setExtra({});
     const startIndex = Math.max(0, latest.current.findIndex((one) => one.id === start.current));
     setIndex(startIndex);
@@ -259,15 +259,14 @@ export function LiveView({
       charts.map((one, i) => {
         if (!one) return { bars: [], seconds: [] };
         const bars = chartBars(one, songs[i]!.notes?.document);
-        return { bars, seconds: barSeconds(one, bars, songs[i]!.durationSeconds) };
+        return { bars, seconds: barSeconds(one, bars, timeOf(i).seconds) };
       }),
-    [charts, songs],
+    [charts, songs, songTimes],
   );
   useAutoscroll({
     scroller: () => scroller.current,
     songs: () => paced.map((one, i) => ({ ...one, element: sections.current[i] ?? null })),
     playing: playing && anySeconds,
-    speed,
     music: clock.position ? { song: at, position: clock.position } : null,
     readingLine: (element) => element.clientHeight / 3,
     onEnd: () => setPlaying(false),
@@ -454,28 +453,20 @@ export function LiveView({
   // Where the controls are, and which show (issue #224); a PDF's page has its own.
   const layout = display.controls;
   const shows = (control: LiveControlValue) => !display.hiddenControls.includes(control);
-  const autoscroll = (
-    <div className="flex items-center gap-1" role="group" aria-label={t("live.autoscroll")}>
-      <IconButton label={t("live.slower")} onClick={() => changeSpeed(-1)} disabled={!chart || speed === SPEEDS[0]}>
-        <Turtle />
-      </IconButton>
-      <button
-        type="button"
-        onClick={() => setPlaying(!playing)}
-        disabled={!chart || seconds <= 0}
-        aria-label={playing ? t("live.pause") : t("live.play")}
-        aria-pressed={playing}
-        className="flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50 [&_svg]:size-4"
-      >
-        <AutoscrollIcon playing={playing} />
-        <span className="tabular-nums" data-testid="live-speed">
-          {Math.round(speed * 100)}%
-        </span>
-      </button>
-      <IconButton label={t("live.faster")} onClick={() => changeSpeed(1)} disabled={!chart || speed === SPEEDS.at(-1)}>
-        <Rabbit />
-      </IconButton>
-    </div>
+  const autoscroll = (look: { stacked?: boolean; className?: string }) => (
+    <AutoscrollControl
+      {...look}
+      playing={playing}
+      onToggle={() => setPlaying(!playing)}
+      disabled={!chart || seconds <= 0}
+      following={!!clock.position}
+      time={
+        chart && song.songVersionId
+          ? (className) => <SongTimeButton key={song.id} songVersionId={song.songVersionId!} time={timeOf(at)} guessed={chartSeconds(chart, null, song.notes?.document)} className={className} testId="live-song-time" />
+          : undefined
+      }
+      testId="live-autoscroll"
+    />
   );
   const textSizes = (
     <>
@@ -563,6 +554,7 @@ export function LiveView({
               }}
               song={one}
               chart={charts[i] ?? null}
+              durationSeconds={timeOf(i).seconds}
               current={i === at}
               stacked={songs.length > 1}
               followed={i < songs.length - 1}
@@ -603,7 +595,7 @@ export function LiveView({
               <ChevronLeft />
             </IconButton>
           ) : null}
-          {shows("autoscroll") ? autoscroll : null}
+          {shows("autoscroll") ? autoscroll({}) : null}
           {shows("textSize") ? <div className="hidden items-center gap-1 sm:flex">{textSizes}</div> : null}
           <p className="hidden flex-1 text-center text-xs text-muted-foreground lg:block">{inSet ? t("live.keys") : t("live.keysAlone")}</p>
           {shows("songs") && inSet ? (
@@ -630,22 +622,7 @@ export function LiveView({
               <ChevronLeft />
             </FloatingButton>
           ) : null}
-          {shows("autoscroll") ? (
-            <>
-              <FloatingButton label={t("live.slower")} onClick={() => changeSpeed(-1)} disabled={!chart || speed === SPEEDS[0]}>
-                <Turtle />
-              </FloatingButton>
-              <FloatingButton label={playing ? t("live.pause") : t("live.play")} onClick={() => setPlaying(!playing)} disabled={!chart || seconds <= 0} pressed={playing} primary>
-                <AutoscrollIcon playing={playing} />
-                <span className="sr-only" data-testid="live-speed">
-                  {Math.round(speed * 100)}%
-                </span>
-              </FloatingButton>
-              <FloatingButton label={t("live.faster")} onClick={() => changeSpeed(1)} disabled={!chart || speed === SPEEDS.at(-1)}>
-                <Rabbit />
-              </FloatingButton>
-            </>
-          ) : null}
+          {shows("autoscroll") ? autoscroll({ stacked: layout !== "hidden" && display.controlsPosition === "right", className: "min-h-12.5 bg-card/90 shadow-lg backdrop-blur" }) : null}
           {shows("textSize") ? (
             <>
               <FloatingButton label={t("live.smaller")} onClick={() => changeTextSize(-1)} disabled={!!pdf || stepTextSize(textSize, -1) === textSize}>
@@ -697,6 +674,7 @@ function LiveSongSection({
   ref,
   song,
   chart,
+  durationSeconds,
   current,
   stacked,
   followed,
@@ -709,6 +687,8 @@ function LiveSongSection({
   ref: (element: HTMLElement | null) => void;
   song: LiveSong;
   chart: RenderedChart | null;
+  /** How long it takes (issue #963); null: worked out from its tempo. */
+  durationSeconds: number | null;
   current: boolean;
   stacked: boolean;
   /** The next song is stacked under it: the transition goes between them. */
@@ -729,15 +709,15 @@ function LiveSongSection({
     ...song.references,
     chart?.tempo ? tempoText(chart.tempo, chart.tempoUnit, chart.timeSignature) : null,
     // How long it lasts, or the guess autoscroll goes by (issue #414).
-    chart ? songLengthText(chart, song.durationSeconds, song.notes?.document) : null,
+    chart ? songLengthText(chart, durationSeconds, song.notes?.document) : null,
     song.arrangementName,
   ].filter(Boolean);
   const id = (name: string) => (current ? name : undefined);
   return (
     <section ref={ref} className="flex flex-col" data-testid="live-song" data-item={song.id} data-current={current ? "" : undefined}>
-      {/* Zoom, not font size: the chart's own sizes (chords, headings, notes) keep their proportions. */}
-      {/* A PDF isn't zoomed: its pages fit the width (on a phone, edge to edge). */}
-      <div className="flex flex-col gap-4" style={pdf ? undefined : { zoom: display.textSize }}>
+      {/* The text size takes the chart's own sizes (chords, headings, notes) with it. */}
+      {/* A PDF isn't scaled: its pages fit the width (on a phone, edge to edge). */}
+      <Scaled by={pdf ? 1 : display.textSize} className="flex flex-col gap-4">
         {/* With a PDF on a phone, the PDF's own title does: the whole screen for its pages. */}
         <div className={cn("flex items-start justify-between gap-4", pdf && "max-sm:hidden")} data-testid={id("live-song-top")}>
           <div className="min-w-0">
@@ -778,7 +758,7 @@ function LiveSongSection({
           <DrumsView songId={song.id} chart={chart} document={song.notes?.document} settings={display} live />
         ) : chart && song.reading?.words ? (
           // Its words laid out for singers (issue #416), at their own size.
-          <WordsView songId={song.id} chart={chart} document={song.notes?.document} settings={display.words} currentPass={currentPass} zoom={display.textSize} live emptyText={t("sets.noChart")} />
+          <WordsView songId={song.id} chart={chart} document={song.notes?.document} settings={display.words} currentPass={currentPass} live emptyText={t("sets.noChart")} />
         ) : chart && song.notes ? (
           <LiveChartWithNotes song={song} notes={song.notes} chart={chart} display={display} currentPass={currentPass} />
         ) : chart ? (
@@ -793,7 +773,7 @@ function LiveSongSection({
           <p className="text-muted-foreground">{t("sets.hiddenSong")}</p>
         )}
         {song.nextLabel !== null && !followed ? <p className="mt-8 border-t pt-4 text-sm font-medium text-muted-foreground">{song.nextLabel}</p> : null}
-      </div>
+      </Scaled>
       {transition ? <TransitionBlock song={song} transition={transition} between={followed} display={display} /> : null}
     </section>
   );

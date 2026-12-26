@@ -57,7 +57,7 @@ await step("Text: font, spacing and size change the chart at once", async () => 
   await panel().getByTestId("display-size").getByText("100%").waitFor();
   await panel().getByTestId("display-bigger").click();
   await panel().getByTestId("display-size").getByText("125%").waitFor();
-  const zoom = await chart().evaluate((el) => el.closest("[style*=zoom]")?.style.zoom);
+  const zoom = await chart().evaluate((el) => el.closest("[data-scale]")?.parentElement?.closest("[data-scale]")?.dataset.scale ?? el.closest("[data-scale]")?.dataset.scale);
   if (zoom !== "1.25") throw new Error(`zoom ${zoom}`);
 });
 

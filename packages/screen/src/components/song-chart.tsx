@@ -150,9 +150,9 @@ export function SongChart({
         !rows && chart.capoShapes && "[&_[data-chord]]:italic",
         flowed ? "gap-x-12 [column-rule:1px_solid_var(--color-border)] [&>[data-pass]]:mb-5 [&>[data-pass]]:break-inside-avoid" : "flex flex-col gap-5",
       )}
-      // Auto: as many columns of at least 24rem as fit; 2 or 3: up to that many, never narrower than 18rem (a phone keeps one).
+      // Auto: as many columns of at least 24rem as fit; 2 or 3: up to that many, never narrower than 18rem (a phone keeps one) - at the text size (`Scaled`).
       style={{
-        ...(flowed && { columns: columns === "auto" ? "24rem" : `${columns} 18rem` }),
+        ...(flowed && { columns: columns === "auto" ? "calc(24rem * var(--scale, 1))" : `${columns} calc(18rem * var(--scale, 1))` }),
         ...(chordScale !== 1 && ({ "--chord-scale": chordScale } as CSSProperties)),
         // Notes (issue #264): their colour for what they mark, room for the margin's.
         ...(notes?.markColor && ({ "--note-mark": notes.markColor } as CSSProperties)),

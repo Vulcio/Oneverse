@@ -1,3 +1,4 @@
+import { Scaled } from "@oneverse/ui/components/scaled";
 import { chartNotation, cueSectionsOf, inlineSafeType, keptFile, renderChart, type Attachment } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
 import { FileText, Mic } from "lucide-react";
@@ -115,9 +116,9 @@ export function OfflineSongPage({ song }: { song: OfflineSong }) {
       {/* No box around the chart (issue #504), as on the song's own page. */}
       <div>
         {notes.top}
-        <div ref={chartArea} style={{ zoom: display.textSize }}>
+        <Scaled ref={chartArea} by={display.textSize}>
           <ChartWithDiagrams chart={chart} {...chartDisplayProps(display)} player={player} songVersionId={song.songVersionId} notes={notes.layer} />
-        </div>
+        </Scaled>
         {notes.dialogs}
       </div>
 

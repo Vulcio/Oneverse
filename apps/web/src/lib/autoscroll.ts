@@ -1,15 +1,18 @@
-import { barsLength, chartSeconds, formatDuration, positionAtSeconds, scrollStops, secondsAtPosition, type ChartBar, type RenderedChart, type ScrollStop, type SongDocumentV2 } from "@oneverse/core";
+import { chartSeconds, formatDuration, positionAtSeconds, scrollPath, scrollStops, secondsAtPosition, type ChartBar, type PathPoint, type RenderedChart, type SongDocumentV2 } from "@oneverse/core";
 import { useEffect, useRef } from "react";
 import { passSelector } from "@oneverse/screen/components/song-chart";
 
 /**
  * Autoscroll (issue #414), in Live and in Practice: the page moves through a
- * song as it's played - each line in its time, as the song's bars say
- * (`barSeconds`, stretched to its duration when it has one) - keeping the
- * line due now about a third of the way down the screen. An intro or an
- * instrumental holds its place as long as it lasts; a short line goes by
- * quickly. While the song's stems, its recording or its metronome play, it
- * follows them instead of its own clock.
+ * song as it's played, in its time - its duration, or what its bars and tempo
+ * make - keeping the line due now about a third of the way down the screen.
+ * An intro or an instrumental takes its own time; the page slows down for it
+ * and picks up again gently, and goes on into the next song the same way
+ * (`scrollPath`, issue #963). While the song's stems, its recording or its
+ * metronome play, it follows them instead of its own clock.
+ *
+ * Anything that would make the page jump (the text size, a new time, the
+ * music moved) is caught up with smoothly instead.
  *
  * Scrolled by hand (issue #508), it lets go: while a finger, a trackpad, a
  * wheel, the keys or the scrollbar move the page, and while it glides on
@@ -34,7 +37,6 @@ export interface AutoscrollOptions {
   /** The songs, top to bottom, on into the next. */
   songs: () => AutoscrollSong[];
   playing: boolean;
-  speed: number;
   /** The music playing one of the songs: the song's index, and where it is, in beats from its start. Followed rather than the clock. */
   music: { song: number; position: () => number } | null;
   /** Where the line due now is kept, in pixels from the top of what's seen. */
@@ -49,58 +51,85 @@ interface Clock {
   beat: number;
 }
 
-interface Anchor {
-  song: number;
-  beat: number;
-  /** Where on the page (in the scroller's content) it is. */
-  y: number;
-}
-
-/** How long a jump (a page laid out again, the music jumping) takes to catch up, in ms. */
-const EASE_MS = 200;
+/** How fast the page catches up with a jump, per second: within a pixel or so of it in about a second. */
+const CATCH_UP = 5;
+/** The same, coming back to the music from further down or up. */
+const RETURN = 3;
+/** Further than this from where it was going, in pixels, is a jump: caught up with, not made at once. */
+const JUMP = 1;
 /** How long the page must be still, after a hand scroll and its glide, before autoscroll takes it back, in ms. */
 const SETTLE_MS = 250;
-/** How long autoscroll takes to get back to its speed after a hand scroll, in ms. */
-const RAMP_MS = 1500;
 /** Read ahead by hand while the music plays: how long before the page comes back to the music, in ms. */
 const LOOK_AHEAD_MS = 3000;
-/** How long coming back to the music takes, in ms. */
-const RETURN_MS = 600;
 /** How much of the screen's height, at its top and bottom, doesn't count as the line played being seen. */
 const SEEN_MARGIN = 0.05;
 /** How often the lines are measured again, in ms (text size, columns, a window resized). */
 const MEASURE_MS = 500;
+/** This close to a song's top, in pixels, the page is at its start. */
+const AT_TOP = 24;
 
 export function useAutoscroll(options: AutoscrollOptions): void {
   const latest = useRef(options);
   latest.current = options;
+  // Where it was paused: started again there, it carries on rather than starting the line (or a long intro) again.
+  const paused = useRef<{ clock: Clock; position: number; head: HTMLElement | null } | null>(null);
   const { playing } = options;
   useEffect(() => {
     if (!playing) return;
     const scroller = latest.current.scroller();
     if (!scroller) return;
-    let anchors: Anchor[] = [];
+    // The browser keeping a line in place as the page changes above it would look like a hand scrolling.
+    const anchoring = scroller.style.overflowAnchor;
+    scroller.style.overflowAnchor = "none";
+    // The song it was started from: the page is at its top as it starts, whatever the reading line says.
+    let from = 0;
+    let points: PathPoint[] = [];
+    let path = scrollPath(points);
+    let starts: number[] = [];
+    let timed: (readonly number[])[] = [];
     let measuredAt = -Infinity;
-    let stops = new WeakMap<readonly ChartBar[], ScrollStop[]>();
-    const stopsOf = (bars: readonly ChartBar[]) => {
-      let found = stops.get(bars);
-      if (!found) stops.set(bars, (found = scrollStops(bars)));
-      return found;
+    const measure = (songs: readonly AutoscrollSong[]) => {
+      timed = songs.map((song) => song.seconds);
+      starts = songStarts(songs, from);
+      const next = pathPoints(scroller, songs, from, starts, latest.current.readingLine(scroller));
+      if (next.length === points.length && next.every((point, i) => Math.abs(point.y - points[i]!.y) < 0.5 && Math.abs(point.t - points[i]!.t) < 0.001)) return;
+      points = next;
+      path = scrollPath(points);
     };
-    const measure = () => {
-      anchors = measureAnchors(scroller, latest.current.songs(), latest.current.readingLine(scroller), stopsOf);
+    const timeOf = (songs: readonly AutoscrollSong[], clock: Clock) => {
+      const song = songs[clock.song];
+      return song ? (starts[clock.song] ?? 0) + secondsAtPosition(song.bars, song.seconds, clock.beat) : path.duration;
     };
-    measure();
+    const clockOf = (songs: readonly AutoscrollSong[], time: number): Clock => {
+      let song = from;
+      while (song < songs.length - 1 && starts[song + 1]! <= time) song++;
+      const one = songs[song];
+      return { song, beat: one ? positionAtSeconds(one.bars, one.seconds, time - starts[song]!) : 0 };
+    };
+    /** The song the page is at the top of, or else the moment the page is at. */
+    const clockHere = (songs: readonly AutoscrollSong[], at: number): Clock => {
+      const top = songs.findIndex((song, index) => index > 0 && song.element && Math.abs(topOf(scroller, song.element) - at) <= AT_TOP);
+      from = Math.max(0, top);
+      points = [];
+      measure(songs);
+      return top > 0 ? { song: top, beat: 0 } : clockOf(songs, path.timeAt(at + latest.current.readingLine(scroller)));
+    };
     let position = scroller.scrollTop;
-    let clock = clockAt(anchors, position + latest.current.readingLine(scroller));
+    const opening = latest.current.songs();
+    let clock = clockHere(opening, position);
+    const before = paused.current;
+    if (before && before.head === (opening[0]?.element ?? null) && before.clock.song >= from && Math.abs(before.position - position) <= 2) clock = before.clock;
     let last = performance.now();
+    // Where it's going (the path, on the screen), and how far off it the page still is.
+    let goal = NaN;
+    let pace = 0;
+    let off = 0;
+    let offSpeed = 0;
     // A hand on the page: a finger moving it, the scrollbar held, or the page moved by something
     // other than autoscroll (a wheel, a trackpad, the keys, a glide after a flick) not long ago.
     let dragging = false;
     let handAt = -Infinity;
     let handled = false;
-    // Back from a hand scroll: when, for the ease back to speed.
-    let backAt = -Infinity;
     // Following the music: where the line played sits, moved by a hand (pixels below the reading line), for that song.
     let nudge = { song: -1, by: 0 };
     // Read ahead while the music plays: when the page goes back to it (0: not reading ahead).
@@ -108,7 +137,7 @@ export function useAutoscroll(options: AutoscrollOptions): void {
     let returning = false;
     const target = page(scroller) ? window : scroller;
     const onScroll = () => {
-      if (Math.abs(scroller.scrollTop - Math.round(position)) > 2) handAt = performance.now();
+      if (Math.abs(scroller.scrollTop - position) > 2) handAt = performance.now();
     };
     const onTouchMove = () => {
       dragging = true;
@@ -134,12 +163,12 @@ export function useAutoscroll(options: AutoscrollOptions): void {
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
     window.addEventListener("pointerup", onRelease, { passive: true });
     let frame = requestAnimationFrame(function step(now) {
-      const { songs: songsOf, speed, music, readingLine, onEnd } = latest.current;
+      const { songs: songsOf, music, readingLine, onEnd } = latest.current;
       const songs = songsOf();
-      const elapsed = Math.min(now - last, 250);
+      const elapsed = Math.max(0, Math.min(now - last, 250)) / 1000;
       last = now;
-      if (now - measuredAt > MEASURE_MS) {
-        measure();
+      if (now - measuredAt > MEASURE_MS || songs.length !== timed.length || songs.some((song, i) => song.seconds !== timed[i])) {
+        measure(songs);
         measuredAt = now;
       }
       const line = readingLine(scroller);
@@ -157,15 +186,15 @@ export function useAutoscroll(options: AutoscrollOptions): void {
         // Let go: carry on from here.
         handled = false;
         position = scroller.scrollTop;
-        backAt = now;
+        goal = NaN;
         if (played) {
-          const y = yAt(anchors, played) - position;
+          const y = path.yAt(timeOf(songs, played)) - position;
           const seen = y >= scroller.clientHeight * SEEN_MARGIN && y <= scroller.clientHeight * (1 - SEEN_MARGIN);
           if (seen) {
             nudge = { song: played.song, by: y - line };
             returnAt = 0;
           } else returnAt = now + LOOK_AHEAD_MS;
-        } else clock = clockAt(anchors, position + line);
+        } else clock = clockHere(songs, position);
       }
       if (played) {
         if (now < returnAt) {
@@ -177,28 +206,53 @@ export function useAutoscroll(options: AutoscrollOptions): void {
           returnAt = 0;
           returning = true;
         }
+        // The music is in a song before the one it was started from: the whole page counts.
+        if (played.song < from) {
+          from = 0;
+          measure(songs);
+        }
         clock = played;
-      } else if (!following) {
-        // Back to speed gently after a hand scroll.
-        const ramp = Math.min(1, (now - backAt) / RAMP_MS);
-        clock = advance(clock, songs, (elapsed * speed * ramp) / 1000);
-      }
+      } else if (!following) clock = clockOf(songs, timeOf(songs, clock) + elapsed);
       if (played && nudge.song !== played.song) nudge = { song: played.song, by: 0 };
-      const at = line + (played ? nudge.by : 0);
+      const time = timeOf(songs, clock);
       const distance = scroller.scrollHeight - scroller.clientHeight;
-      const goal = Math.max(0, Math.min(distance, yAt(anchors, clock) - at));
-      position += (goal - position) * Math.min(1, elapsed / (returning ? RETURN_MS : EASE_MS));
-      if (Math.abs(goal - position) < 0.5) {
-        position = goal;
+      const wanted = path.yAt(time) - line - (played ? nudge.by : 0);
+      const next = Math.max(0, Math.min(distance, wanted));
+      const speed = next === wanted ? path.speedAt(time) : 0;
+      if (Number.isNaN(goal)) {
+        // Starting: from where the page is, picking up speed.
+        off = position - next;
+        offSpeed = -speed;
+      } else {
+        const expected = goal + pace * elapsed;
+        if (Math.abs(next - expected) > JUMP) {
+          off += expected - next;
+          offSpeed += pace - speed;
+        }
+      }
+      goal = next;
+      pace = speed;
+      // The rest of the way, slowing down as it gets there (a critically damped spring).
+      const rate = returning ? RETURN : CATCH_UP;
+      const pull = offSpeed + rate * off;
+      const decay = Math.exp(-rate * elapsed);
+      off = (off + pull * elapsed) * decay;
+      offSpeed = (offSpeed - rate * pull * elapsed) * decay;
+      if (Math.abs(off) < 0.5 && Math.abs(offSpeed) < 1) {
+        off = 0;
+        offSpeed = 0;
         returning = false;
       }
+      position = Math.max(0, Math.min(distance, goal + off));
       scroller.scrollTop = position;
-      const ended = !following && clock.song >= songs.length - 1 && clock.beat >= barsLength(songs[clock.song]?.bars ?? []) && position === goal;
+      const ended = !following && time >= path.duration && off === 0;
       if (ended) onEnd();
       else frame = requestAnimationFrame(step);
     });
     return () => {
       cancelAnimationFrame(frame);
+      paused.current = { clock, position, head: latest.current.songs()[0]?.element ?? null };
+      scroller.style.overflowAnchor = anchoring;
       target.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("touchmove", onTouchMove);
@@ -206,7 +260,6 @@ export function useAutoscroll(options: AutoscrollOptions): void {
       window.removeEventListener("touchcancel", onRelease);
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerup", onRelease);
-      stops = new WeakMap();
     };
   }, [playing]);
 }
@@ -216,48 +269,53 @@ function page(scroller: HTMLElement): boolean {
   return scroller === document.scrollingElement;
 }
 
-/** The clock moved on by `seconds` of the song: on into the next past its end. */
-function advance(clock: Clock, songs: readonly AutoscrollSong[], seconds: number): Clock {
-  let { song, beat } = clock;
-  let left = seconds;
-  for (;;) {
-    const one = songs[song];
-    if (!one) return { song, beat };
-    const total = one.seconds.reduce((sum, length) => sum + length, 0);
-    const at = secondsAtPosition(one.bars, one.seconds, beat) + left;
-    if (at < total || song >= songs.length - 1) return { song, beat: positionAtSeconds(one.bars, one.seconds, at) };
-    left = at - total;
-    song += 1;
-    beat = 0;
-  }
+/** Where on the page (in the scroller's content) a place on the screen is. */
+function onPage(scroller: HTMLElement, screenY: number): number {
+  return screenY - (page(scroller) ? 0 : scroller.getBoundingClientRect().top) + scroller.scrollTop;
+}
+
+/** Where the page is with a song at its top, a little room above it. */
+function topOf(scroller: HTMLElement, element: HTMLElement): number {
+  return onPage(scroller, element.getBoundingClientRect().top) - 8;
+}
+
+/** When each song starts, in seconds from the start of the one at `from`. */
+function songStarts(songs: readonly AutoscrollSong[], from: number): number[] {
+  let start = 0;
+  return songs.map((song, index) => {
+    const at = start;
+    if (index >= from) start += song.seconds.reduce((sum, length) => sum + length, 0);
+    return at;
+  });
 }
 
 /**
- * Where each song's lines are on the page, in beats and pixels, top to
- * bottom: a line's bars at the line, bars without words at their pass, the
- * song's end at the bottom of its chart. Never higher than the one before
- * (columns), and never before the song's top is at the top of what's seen,
- * so starting at a song's top starts at its first beat.
+ * Where the lines are on the page and when each is due, top to bottom, from
+ * the song at `from`: a line's bars at the line, bars without words at their
+ * pass. Never higher than the one before (columns), nor than the reading line
+ * with that song's top at the top of what's seen (it starts there), nor lower
+ * than the page can bring to the reading line. A song ends as the next one
+ * starts; the last, at the bottom of its chart.
  */
-function measureAnchors(scroller: HTMLElement, songs: readonly AutoscrollSong[], line: number, stopsOf: (bars: readonly ChartBar[]) => ScrollStop[]): Anchor[] {
-  const viewTop = page(scroller) ? 0 : scroller.getBoundingClientRect().top;
-  const yOf = (box: DOMRect) => box.top - viewTop + scroller.scrollTop;
-  const anchors: Anchor[] = [];
-  let floor = -Infinity;
+function pathPoints(scroller: HTMLElement, songs: readonly AutoscrollSong[], from: number, starts: readonly number[], line: number): PathPoint[] {
+  const lowest = scroller.scrollHeight - scroller.clientHeight + line;
+  const head = songs[from]?.element;
+  let floor = from > 0 && head ? topOf(scroller, head) + line : line;
+  // It starts with the page as it is, the first line wherever that puts it, rather than rushing it up to the reading line.
+  const points: PathPoint[] = [{ t: 0, y: floor }];
+  const add = (t: number, y: number) => {
+    if (t <= 0) return;
+    floor = Math.max(floor, Math.min(lowest, y));
+    points.push({ t, y: floor });
+  };
   songs.forEach((song, index) => {
     const element = song.element;
-    if (!element) return;
+    if (index < from || !element) return;
+    const start = starts[index]!;
     const box = element.getBoundingClientRect();
-    // The first song from the page's top; one stacked under another from its own, a little above it.
-    const top = index === 0 ? 0 : yOf(box) - 8;
-    floor = Math.max(floor, top + line);
-    const add = (beat: number, y: number) => {
-      floor = Math.max(floor, y);
-      anchors.push({ song: index, beat, y: floor });
-    };
     const seen = new Set<string>();
     let found = 0;
-    for (const stop of stopsOf(song.bars)) {
+    for (const stop of scrollStops(song.bars)) {
       const pass = element.querySelector<HTMLElement>(passSelector(stop.passId));
       const firstOfPass = !seen.has(stop.passId);
       seen.add(stop.passId);
@@ -265,44 +323,13 @@ function measureAnchors(scroller: HTMLElement, songs: readonly AutoscrollSong[],
       // A line not shown (a chord grid, say): its pass, for the pass's first bars.
       const target = lineElement ?? (firstOfPass || !stop.lineId ? pass : null);
       if (!target || target.getClientRects().length === 0) continue;
-      add(stop.start, yOf(target.getBoundingClientRect()));
+      add(start + secondsAtPosition(song.bars, song.seconds, stop.start), onPage(scroller, target.getBoundingClientRect().top));
       found += 1;
     }
-    if (found === 0) add(0, yOf(box));
-    add(barsLength(song.bars), yOf(box) + box.height);
+    if (found === 0) add(start, onPage(scroller, box.top));
+    if (index === songs.length - 1) add(start + song.seconds.reduce((sum, length) => sum + length, 0), onPage(scroller, box.bottom));
   });
-  return anchors;
-}
-
-/** Where the page is for the clock: between the lines it's between. */
-function yAt(anchors: readonly Anchor[], clock: Clock): number {
-  let before: Anchor | null = null;
-  for (const anchor of anchors) {
-    if (anchor.song < clock.song || (anchor.song === clock.song && anchor.beat <= clock.beat)) {
-      before = anchor;
-      continue;
-    }
-    if (!before || before.song !== anchor.song || anchor.beat === before.beat) return before && before.song === clock.song ? before.y : anchor.y;
-    return before.y + ((clock.beat - before.beat) / (anchor.beat - before.beat)) * (anchor.y - before.y);
-  }
-  return before?.y ?? 0;
-}
-
-/** The clock for a place on the page: `yAt` the other way round, the earliest beat where the page stands still. */
-function clockAt(anchors: readonly Anchor[], y: number): Clock {
-  const first = anchors[0];
-  if (!first || y <= first.y) return { song: first?.song ?? 0, beat: 0 };
-  for (let index = 0; index < anchors.length - 1; index++) {
-    const from = anchors[index]!;
-    const to = anchors[index + 1]!;
-    if (y >= to.y && !(y === to.y && to.song === from.song && to.y === from.y)) continue;
-    // Between two songs: the first one's end.
-    if (to.song !== from.song) return { song: from.song, beat: from.beat };
-    if (to.y === from.y) return { song: from.song, beat: from.beat };
-    return { song: from.song, beat: from.beat + ((y - from.y) / (to.y - from.y)) * (to.beat - from.beat) };
-  }
-  const end = anchors.at(-1)!;
-  return { song: end.song, beat: end.beat };
+  return points;
 }
 
 /**

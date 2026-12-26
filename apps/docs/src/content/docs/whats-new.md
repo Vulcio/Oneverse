@@ -13,6 +13,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Finding your way
 
+- Songverse's sidebar has a **×** to close it, on a phone too, where it now leaves more of the page beside it. **Add a song**, **New set**, **Create songbook** and **New team** are the first line of their lists. Light or dark is the same switch as in the other apps, in your account menu, and stays there in Live, which is always dark. See [Finding your way around](/getting-started/#finding-your-way-around).
 - Songverse has its own right-click menu, on songs, sets, what's in a set and songbooks, in lists, on cards and in the sidebar: open in a new tab, star, add to a set, reorder, remove or delete without opening the page first. Press and hold on a touch screen. See [Right-click menus](/getting-started/#right-click-menus).
 - The same sidebar in Oneverse, Oneverse Plan, Songverse, Slides and Screen, each in its own colour, so you always know which app you're in. The app's logo at its top opens the others, and pages use the whole width of the screen (see [Switching apps](/getting-started/#switching-apps)).
 - The rail keeps its names by grouping: **Library** (Songbooks in its panel), **Sets**, **My calendar**, **Community** (Teams, Organisations, People), **Tools** (Metronome, Tuner, Bible), **Screens** (the Operator), then **Review** and **Admin** for those who have them. Pin what you use most beside its group, from the group's panel; with a mouse, resting on a rail item shows its panel. **Help** is in your account menu (see [Finding your way around](/getting-started/#finding-your-way-around)).
@@ -75,7 +76,8 @@ What changed in each version, newest first. When your server is updated, its adm
 
 - Pinch to zoom charts in Practice and Live, words and chords together.
 - Song views without a box around them; the sections bar folds repeats (Intro ×4) and counts them.
-- Autoscroll lets go while you scroll by hand, then eases back in.
+- Autoscroll moves smoothly, on into the next song when they follow on, and lets go while you scroll by hand. In Live and Practice, the song's time is beside it: tap it to change how long the page takes, and save it to the song if you like. See [Playing a set live](/sets/#playing-a-set-live).
+- The text size works on an iPad in Practice and Live, as it does everywhere else.
 - Recording on a phone: a slim bar while recording, Follow on or off, nothing else playing.
 - What plays first loads first, and audio stays ready when you switch songs.
 - Looks for the chart in Live: Plain, Blocks, Rail, High contrast, chosen by each player.

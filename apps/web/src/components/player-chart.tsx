@@ -1,3 +1,4 @@
+import { Scaled } from "@oneverse/ui/components/scaled";
 import { chartBars, chartNotation, renderChart, structureOf, type ChartPreferences, type RenderedChart, type ChordNotationValue, type CapoDisplayModeValue, type SetlistSongView } from "@oneverse/core";
 import { EyeOff, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -149,9 +150,9 @@ export function PlayerChart({ view, openNoteId, grid = false, words = false, dru
       <SongBeatDisplay songId={song.id} chart={chart} document={song.document} settings={display.metronome} />
       <SongGroove songId={song.id} chart={chart} document={song.document} />
       {drums ? <DrumsView songId={song.id} chart={chart} document={song.document} settings={display} /> : null}
-      <div ref={chartArea} style={{ zoom: display.textSize }} hidden={drums}>
+      <Scaled ref={chartArea} by={display.textSize} hidden={drums}>
         {drums ? null : words ? (
-          <WordsView songId={song.id} chart={chart} document={song.document} settings={display.words} currentPass={currentPass} zoom={display.textSize} emptyText={t("sets.noChart")} />
+          <WordsView songId={song.id} chart={chart} document={song.document} settings={display.words} currentPass={currentPass} emptyText={t("sets.noChart")} />
         ) : grid ? (
           <ChordGrid songId={song.id} chart={chart} document={song.document} chordColors={display.chordColors} barsPerRow={display.gridBarsPerRow} emptyText={t("sets.noChart")} />
         ) : (
@@ -166,7 +167,7 @@ export function PlayerChart({ view, openNoteId, grid = false, words = false, dru
             onChordClick={hiding ? (id) => savePreferences({ ...preferences, hiddenChordIds: [...new Set([...preferences.hiddenChordIds, id])] }) : undefined}
           />
         )}
-      </div>
+      </Scaled>
       {notes.dialogs}
     </div>
   );
