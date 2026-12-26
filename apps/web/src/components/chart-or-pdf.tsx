@@ -1,12 +1,12 @@
 import type { Attachment, ChartPreferences, LiveViewValue } from "@oneverse/core";
 import { AudioLines, ChevronDown, Drum, FileText, LayoutGrid, MicVocal, Music, type LucideIcon } from "lucide-react";
-import { useRouteContext } from "@tanstack/react-router";
 import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@oneverse/ui/components/card";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { apiClient } from "#/lib/api-client";
+import { useBarsOpen } from "#/lib/bars-open";
 import { loadPdfjs, pdfjsWasmUrl } from "#/lib/pdfjs";
 import { fileLoader, songFiles } from "#/lib/song-files";
 import { cn } from "@oneverse/ui/lib/utils";
@@ -84,8 +84,7 @@ export function useReadingView(songVersionId: string, attachments: Attachment[] 
   const pdfs = pdfsOf(attachments ?? listed?.attachments ?? []);
   const offline = !attachments && !!listed?.offline;
 
-  const { session } = useRouteContext({ from: "/_protected" });
-  const gridOpen = !!session.features?.includes("gridView");
+  const gridOpen = useBarsOpen();
   const [choice, setChoice] = useState<ViewChoice | null>(store.initial ?? null);
   // Chosen here before the saved choice arrived: that one's older.
   const chosen = useRef(false);

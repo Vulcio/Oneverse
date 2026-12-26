@@ -42,6 +42,8 @@ En jouant avec d'autres, le métronome du meneur peut être celui de chacun, en 
 
 ## Mesures
 
+Tant qu'un administrateur n'a pas ouvert **Mesures et temps** à tout le monde dans [Administration](/fr/admin/#fonctionnalités), seuls les administrateurs globaux voient la ligne des mesures, la grille en mesures et les mesures de l'éditeur.
+
 En haut d'un chant, en Session et en Live, la **ligne des mesures** place les accords du chant en mesures et en temps, avec le métronome :
 
 ![La ligne des mesures en Session, le clic lancé](../../../assets/screenshots/fr/bars.jpg)
@@ -59,7 +61,7 @@ La partition suit aussi, en Session et sur la page d'un chant dans un déroulé 
 
 ## Grille en mesures
 
-**Grille** / **Mesures** au-dessus d'un chant (en Session, sur sa page dans un déroulé et dans l'en-tête du Live) lit le chant en mesures plutôt que sa grille : les mêmes mesures, disposées comme sur une grille de jazz. (Tant qu'un administrateur ne l'a pas ouverte à tout le monde dans [Administration](/fr/admin/#fonctionnalités), sous **Vue Mesures**, seuls les administrateurs globaux la voient, avec le mode **Mesures** de l'éditeur.)
+**Grille** / **Mesures** au-dessus d'un chant (en Session, sur sa page dans un déroulé et dans l'en-tête du Live) lit le chant en mesures plutôt que sa grille : les mêmes mesures, disposées comme sur une grille de jazz.
 
 ![Les mesures en Session, le clic lancé](../../../assets/screenshots/fr/chord-grid.jpg)
 

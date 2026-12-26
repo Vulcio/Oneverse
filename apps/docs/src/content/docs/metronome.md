@@ -42,6 +42,8 @@ Playing with others, the leader's metronome can be everyone's, in time: see [Pla
 
 ## Bars
 
+Until an admin opens **Bars and beats** to everyone in [Admin](/admin/#features), only global admins see the bars row, the chord grid, and the Editor's bars.
+
 At the top of a song in Practice and in Live, the **bars row** puts the song's chords in bars and beats, with the metronome:
 
 ![The bars row in Practice, the click playing](../../assets/screenshots/en/bars.jpg)
@@ -59,7 +61,7 @@ The chart follows along too, in Practice and on a song's page in a set: while th
 
 ## Chord grid
 
-**Chart** / **Grid** above a song (in Practice, on its page in a set, and in Live's header) reads the song as a chord grid instead of its chart: the same bars, laid out like a lead sheet. (Until an admin opens it to everyone in [Admin](/admin/#features), as **Grid view**, only global admins see it, and the Editor's **Bars** mode with it.)
+**Chart** / **Grid** above a song (in Practice, on its page in a set, and in Live's header) reads the song as a chord grid instead of its chart: the same bars, laid out like a lead sheet.
 
 ![The chord grid in Practice, the click playing](../../assets/screenshots/en/chord-grid.jpg)
 

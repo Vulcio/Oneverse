@@ -47,6 +47,7 @@ import { stemsOf } from "#/lib/stem-files";
 import { useAutoscroll } from "#/lib/autoscroll";
 import { SongTimeButton } from "#/components/song-time";
 import { useSongTimes } from "#/lib/song-times";
+import { useBarsOpen } from "#/lib/bars-open";
 import { useBarsClock } from "#/lib/bars-clock";
 import { FloatingAutoscroll } from "#/components/autoscroll-control";
 import { useRecordingTake } from "#/lib/recording-lock";
@@ -97,6 +98,7 @@ export function PracticeSongPage({
   const display = useDisplaySettings("PRACTICE", { account: { chordNotation: notation, capoDisplayMode: capoDisplay, chordDiagrams: diagrams, chordColors: colors }, saved: displaySettings });
   // A chord grid on screen (issue #408): the bars row stays out of its way.
   const gridOnScreen = !!useGridControls();
+  const barsOpen = useBarsOpen();
   // The Words view (issue #416): no bars row over it either, its words are all there is.
   const wordsOnScreen = useWordsOnScreen();
   const drumsOnScreen = useDrumsOnScreen();
@@ -334,7 +336,7 @@ export function PracticeSongPage({
 
       {/* The bars (issue #238): the chords in bars and beats, with the metronome, kept in view as the page scrolls - under the header (h-14), never behind it. */}
       {/* Not over the chord grid (issue #408): it shows the same bars. */}
-      {display.bars && !gridOnScreen && !wordsOnScreen && !drumsOnScreen ? <BarsRow songId={version.id} chart={chart} document={version.documentJson} chordColors={display.chordColors} metronome={false} className={cn("sticky top-14 z-20 -mx-4 rounded-none sm:mx-0 sm:rounded-lg sm:border", recordingTake && "max-sm:hidden")} /> : null}
+      {barsOpen && display.bars && !gridOnScreen && !wordsOnScreen && !drumsOnScreen ? <BarsRow songId={version.id} chart={chart} document={version.documentJson} chordColors={display.chordColors} metronome={false} className={cn("sticky top-14 z-20 -mx-4 rounded-none sm:mx-0 sm:rounded-lg sm:border", recordingTake && "max-sm:hidden")} /> : null}
 
       {/* The metronome's beat as the player chose (issue #443): beat blocks, the count big, or the background in columns. */}
       <SongBeatDisplay songId={version.id} chart={chart} document={version.documentJson} settings={display.metronome} />

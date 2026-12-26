@@ -26,7 +26,6 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection, type EditorState } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { ChevronLeft, ChevronRight, FileUp, Minus, Plus, Redo2, StickyNote, SeparatorVertical, Trash2, Undo2 } from "lucide-react";
-import { useRouteContext } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChordGrid } from "#/components/chord-grid";
@@ -44,6 +43,7 @@ import { ChordBar } from "./chord-bar";
 import { ChordCheckNotice, ChordChecksCard } from "./chord-checks";
 import { useChordChecks } from "#/lib/chord-checks";
 import { useDismissed } from "./dismiss";
+import { useBarsOpen } from "#/lib/bars-open";
 import { BarPopover, BarsMenu, NewBarLine } from "./bar-tools";
 import { GrooveButton } from "./groove-tools";
 import { SectionInserter } from "./section-inserter";
@@ -169,6 +169,7 @@ function EditorBody({
   room,
   me,
 }: EditorProps & { room: SharedSong | null; me?: { name: string; color: string } }) {
+  const barsOpen = useBarsOpen();
   const { t } = useTranslation();
   const [mode, setMode] = useState<EditorMode>(readOnly ? "preview" : "visual");
   const [editTick, setEditTick] = useState(0);
@@ -460,12 +461,12 @@ function EditorBody({
         {/* Room under the chart for the chord bar, where there is one. */}
         <div className={cn("relative min-w-0 pb-28 lg:pointer-fine:pb-0", mode !== "visual" && "hidden")} data-editor-container="" data-font={display.font}>
           <SongOrderActionsContext.Provider value={orderActions}>
-            <EditorContent editor={editor} className="sv-editor" />
+            <EditorContent editor={editor} className={cn("sv-editor", !barsOpen && "sv-no-bars")} />
           </SongOrderActionsContext.Provider>
           {/* A section at the end; between two, the "+" in the gap (issue #250). */}
           {editor ? <SectionInserter editor={editor} at={() => endOfOrder(editor)} testId="section-insert-end" /> : null}
           {editor ? <ChordPopover editor={editor} songKey={songKey} editTick={editTick} checks={chordChecks.chords} /> : null}
-          {editor ? <BarPopover editor={editor} /> : null}
+          {editor && barsOpen ? <BarPopover editor={editor} /> : null}
           <p className="mt-4 text-xs text-muted-foreground">{t("structuredEditor.hints")}</p>
         </div>
         {mode === "visual" && editor ? <Palette editor={editor} songKey={songKey} sections={sections} /> : null}
@@ -601,9 +602,9 @@ function Toolbar({
   onFactChange: (field: keyof SongFacts, value: string) => void;
   onReplaceChart?: () => void;
 }) {
-  const { session } = useRouteContext({ from: "/_protected" });
-  // The Bars mode goes with the Grid view (Admin > Features, `gridView`).
-  const modes = session.features?.includes("gridView") ? MODES : MODES.filter((option) => option !== "bars");
+  // The Bars mode and the bar lines go with the Grid view.
+  const barsOpen = useBarsOpen();
+  const modes = barsOpen ? MODES : MODES.filter((option) => option !== "bars");
   const { t } = useTranslation();
   const can = useEditorState({
     editor,
@@ -656,9 +657,11 @@ function Toolbar({
         <ToolButton label={t("structuredEditor.noteLine")} disabled={!visual} onClick={() => editor && toggleNoteLine(editor.view)}>
           <StickyNote />
         </ToolButton>
-        <BarsMenu editor={editor} disabled={!visual}>
-          <SeparatorVertical />
-        </BarsMenu>
+        {barsOpen ? (
+          <BarsMenu editor={editor} disabled={!visual}>
+            <SeparatorVertical />
+          </BarsMenu>
+        ) : null}
         <GrooveButton editor={editor} disabled={!visual} timeSignature={facts.timeSignature} tempo={facts.tempo} />
         {onReplaceChart ? (
           <ToolButton label={t("structuredEditor.replace")} onClick={onReplaceChart} testId="editor-replace">
@@ -779,6 +782,7 @@ function chordsUsed(sections: SectionV2[]): string[] {
 
 function Palette({ editor, songKey, sections }: { editor: Editor; songKey: string; sections: SectionV2[] }) {
   const { t } = useTranslation();
+  const barsOpen = useBarsOpen();
   const [other, setOther] = useState("");
   const inKey = diatonicChords(songKey);
   const used = chordsUsed(sections);
@@ -842,13 +846,15 @@ function Palette({ editor, songKey, sections }: { editor: Editor; songKey: strin
         </div>
         <p className="text-xs text-muted-foreground">{t("structuredEditor.chordHint")}</p>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <h3 className={heading}>{t("structuredEditor.bars.title")}</h3>
-        <div className={row}>
-          <NewBarLine editor={editor} />
+      {barsOpen ? (
+        <div className="flex flex-col gap-1.5">
+          <h3 className={heading}>{t("structuredEditor.bars.title")}</h3>
+          <div className={row}>
+            <NewBarLine editor={editor} />
+          </div>
+          <p className="text-xs text-muted-foreground">{t("structuredEditor.bars.paletteHint")}</p>
         </div>
-        <p className="text-xs text-muted-foreground">{t("structuredEditor.bars.paletteHint")}</p>
-      </div>
+      ) : null}
     </aside>
   );
 }

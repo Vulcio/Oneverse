@@ -1,5 +1,4 @@
 import { Scaled } from "@oneverse/ui/components/scaled";
-import { useWakeLock } from "@oneverse/screen/lib/wake-lock";
 import { lyricSlideLines, lyricSlides, prettyChord, barSeconds, chartBars, chartSeconds, type ControlsPositionValue, type LiveControlValue, degreeChords, transposeChord, transposeKey, structureOf, type DiagramPlayer, type EffectiveDisplaySettings, type RenderedChart, type SetTransitionView, type SongDocumentV2, type SetlistItemText, type SetItemPassage, type SetItemDeck } from "@oneverse/core";
 import { TextItemSlides } from "#/components/set-text-item";
 import { PassageReading } from "#/components/set-passage-item";
@@ -44,6 +43,7 @@ import { chartDisplayProps, changeDisplaySettings, stepChartSizes, stepTextSize 
 import { PinchZoomLabel, usePinchZoom } from "#/lib/pinch-zoom";
 import { dialogOpen } from "@oneverse/ui/lib/open-dialog";
 import { cn } from "@oneverse/ui/lib/utils";
+import { useBarsOpen } from "#/lib/bars-open";
 import { useBarsClock } from "#/lib/bars-clock";
 import { songLengthText, useAutoscroll } from "#/lib/autoscroll";
 import { AutoscrollControl } from "#/components/autoscroll-control";
@@ -163,7 +163,7 @@ export function LiveView({
   const onWords = !!song.reading?.words && !song.reading?.shown;
   const textSize = onWords ? display.words.size : display.textSize;
   const fullScreen = useFullScreen();
-  useWakeLock();
+  const barsOpen = useBarsOpen();
 
   // (Functions new on each render: kept in a ref.)
   const latest = useRef(songs);
@@ -536,7 +536,7 @@ export function LiveView({
       </header>
 
       {/* The bars (issue #238): the chords in bars and beats, with the metronome, following the music. */}
-      {chart && !pdf && display.bars && !gridOnScreen && !wordsOnScreen && !drumsOnScreen ? <BarsRow songId={song.id} chart={chart} document={song.notes?.document} chordColors={display.chordColors} /> : null}
+      {chart && !pdf && barsOpen && display.bars && !gridOnScreen && !wordsOnScreen && !drumsOnScreen ? <BarsRow songId={song.id} chart={chart} document={song.notes?.document} chordColors={display.chordColors} /> : null}
       {/* The metronome's beat as the player chose (issue #443). */}
       {chart && !pdf ? <SongBeatDisplay songId={song.id} chart={chart} document={song.notes?.document} settings={display.metronome} /> : null}
       <SongGroove songId={song.id} chart={chart} document={song.notes?.document} />

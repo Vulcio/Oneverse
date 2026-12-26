@@ -327,6 +327,13 @@
 .sv-editor p[data-sv-line]:has(.sv-beat) {
   padding-bottom: 1em;
 }
+/* Not open to this person (lib/bars-open.ts): the bar lines and beats stay in the song, unseen. */
+.sv-no-bars :is(.sv-bar, .sv-beat) {
+  display: none;
+}
+.sv-editor.sv-no-bars p[data-sv-line]:has(.sv-beat) {
+  padding-bottom: 0;
+}
 .sv-beat-dot::before {
   content: attr(data-n);
 }

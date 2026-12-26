@@ -68,6 +68,7 @@ import { ButtonGroup } from "@oneverse/ui/components/button-group";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from "@oneverse/ui/components/drawer";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@oneverse/ui/components/select";
 import { useMediaQuery } from "@oneverse/ui/hooks/use-media-query";
+import { useBarsOpen } from "#/lib/bars-open";
 import { useSidePanelRoom } from "#/lib/side-panel";
 import { changeDiagramPlayer, changeDisplaySettings, stepTextSize } from "#/lib/display-settings";
 import { TuningPicker } from "#/components/tuning-picker";
@@ -128,6 +129,7 @@ export function DisplayPanel({
   const { t } = useTranslation();
   const [kept, setSection] = useState<Section>(keptSection);
   const grid = useGridControls();
+  const barsOpen = useBarsOpen();
   const words = useWordsOnScreen();
   const drums = useDrumsOnScreen();
   const sections = sectionsFor(mode, tracks, !!grid, words, drums);
@@ -331,17 +333,19 @@ export function DisplayPanel({
                   ]}
                 />
               </Row>
-              <Row label={t("display.bars")}>
-                <Choices
-                  value={settings.bars ? "shown" : "hidden"}
-                  onChange={(value) => change({ bars: value === "shown" })}
-                  name="bars"
-                  options={[
-                    { value: "shown", label: t("display.barsShown"), content: <Eye /> },
-                    { value: "hidden", label: t("display.barsHidden"), content: <EyeOff /> },
-                  ]}
-                />
-              </Row>
+              {barsOpen ? (
+                <Row label={t("display.bars")}>
+                  <Choices
+                    value={settings.bars ? "shown" : "hidden"}
+                    onChange={(value) => change({ bars: value === "shown" })}
+                    name="bars"
+                    options={[
+                      { value: "shown", label: t("display.barsShown"), content: <Eye /> },
+                      { value: "hidden", label: t("display.barsHidden"), content: <EyeOff /> },
+                    ]}
+                  />
+                </Row>
+              ) : null}
             </SectionBlock>
           ) : null}
           {shown("metronome") ? (
