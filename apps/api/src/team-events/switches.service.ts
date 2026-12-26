@@ -1,6 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { addDays, coversPart, effectiveAnswer, eventDatePath, eventDates, LEAD, leadingWaits, localDate, partKey, type EventPart, type OfferSwitchRequest, type PlaceSwitch, type SwitchOption, type SwitchPlace } from "@oneverse/core";
-import { Prisma } from "@oneverse/db";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -15,7 +14,6 @@ const RETURN_DAYS = 26 * 7;
 
 /** A place with its event, as a switch reads it. */
 const withEvent = { event: { include: { ...withDates, team: { select: { name: true } } } } } as const;
-type PlaceRow = Prisma.TeamEventAssignmentGetPayload<{ include: typeof withEvent }>;
 
 /** A place as the two people of a switch see it; null when its date is over, cancelled, or no longer asks for its part. */
 export function switchPlace(row: { id: string; eventId: string; date: Date; partKey: string; event: EventRow }, now = new Date()): SwitchPlace | null {
