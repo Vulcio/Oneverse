@@ -58,7 +58,7 @@ The AI apps (Claude, ChatGPT, Codex…) you let use your Oneverse, with the addr
 Everything you're told shows under the bell at the top of every page (see [Notifications](/teams/#notifications)): the bell always shows everything. **Settings** > **Notifications** chooses what also reaches you by **Push** (your devices) and by **Email**, in sections:
 
 - **Dates you're on** - a date cancelled, changed or moved, the day before, its set ready.
-- **Line-ups and answers** - you're put on a part or taken off, asked for your answers, someone needs a replacement or takes your place.
+- **Line-ups and answers** - you're put on a part or taken off, asked for your answers, someone needs a replacement, takes your place or offers a switch, a team has an empty place you could take.
 - **Teams you run** (only if you're an admin of a team or organisation) - who declined, offered, joined or asked, and bookings.
 - **Songs and sets** - songs and songbooks shared with you, replies to your notes, your suggestions and catalogue submissions reviewed, a part recorded in your multitrack.
 - **People and teams** - a request to connect, your role in a team.

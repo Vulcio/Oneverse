@@ -72,7 +72,7 @@ export class LineupService {
   }
 
   /** A part as a notification names it: its instrument or role key, else its own name (a team's, or a custom instrument's). */
-  private async partData(event: EventRow & { team?: { name: string } }, key: string): Promise<Pick<NotificationData, "part" | "partName">> {
+  async partData(event: EventRow & { team?: { name: string } }, key: string): Promise<Pick<NotificationData, "part" | "partName">> {
     // A team's leading place (issue #605): by the team's name.
     if (key === LEAD) return { partName: event.team?.name ?? (await this.prisma.client.team.findUnique({ where: { id: event.teamId }, select: { name: true } }))?.name ?? "" };
     // Its parts, or one a date asks for besides (issue #549).
@@ -188,6 +188,8 @@ export class LineupService {
       where: { id: row.id },
       data: { status: dto.status, note: dto.note === undefined ? undefined : dto.note, respondedAt: new Date() },
     });
+    // Declined, there's nothing left to switch (issue #950): theirs, or in return for another's.
+    if (dto.status === "DECLINED") await this.prisma.client.placeSwitch.deleteMany({ where: { OR: [{ assignmentId: row.id }, { forAssignmentId: row.id }] } });
     if (dto.status === "ACCEPTED") {
       await this.prisma.client.teamEventAnswer.upsert({
         where: { eventId_date_userId: { eventId, date: day(date), userId } },
@@ -209,7 +211,7 @@ export class LineupService {
   }
 
   /** One's own place on a coming date, not declined: the one to swap. */
-  private async ownPlace(teamId: string, eventId: string, date: string, assignmentId: string, userId: string) {
+  async ownPlace(teamId: string, eventId: string, date: string, assignmentId: string, userId: string) {
     const row = await this.prisma.client.teamEventAssignment.findFirst({ where: { id: assignmentId, eventId, date: day(date), userId, event: { teamId } } });
     if (!row || row.status === "DECLINED") throw new NotFoundException("Not on the line-up");
     return row;
@@ -220,7 +222,7 @@ export class LineupService {
    * play its part, not on it already, not unavailable or away that date nor
    * on a team that clashes (issue #949), with their answers.
    */
-  private async swapCandidatesFor(teamId: string, eventId: string, date: string, part: EventPart, userId: string) {
+  async swapCandidatesFor(teamId: string, eventId: string, date: string, part: EventPart, userId: string) {
     const [members, answers, away, lineup, clashOf] = await Promise.all([
       this.prisma.client.teamMembership.findMany({ where: { teamId }, select: { userId: true, positionIds: true, user: { select: { instruments: true, techRoles: true } } } }),
       this.prisma.client.teamEventAnswer.findMany({ where: { eventId, date: day(date) }, select: { userId: true, answer: true } }),
@@ -505,7 +507,7 @@ export class LineupService {
     return this.access.runsTeam(user, teamId);
   }
 
-  private async tellAdmins(teamId: string, event: EventWithTeam, date: string, key: string, kind: "VOLUNTEERED" | "OFFER_TO_CONFIRM" | "VOLUNTEER_WITHDREW", by: string, except: string) {
+  async tellAdmins(teamId: string, event: EventWithTeam, date: string, key: string, kind: "VOLUNTEERED" | "OFFER_TO_CONFIRM" | "VOLUNTEER_WITHDREW", by: string, except: string) {
     const admins = (await this.access.teamAdminIds(teamId)).map((userId) => ({ userId }));
     const data = { event: titleOn(event, date), date, team: event.team.name, by, ...(await this.partData(event, key)) };
     await this.notifications.notify(admins.map(({ userId: admin }) => ({ userId: admin, kind, data, url: eventDatePath(event.id, date), teamId })), except);

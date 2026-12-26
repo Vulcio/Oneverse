@@ -1,9 +1,9 @@
 import type { ManageRegistrationRequest, RegisterRequest, RegistrationFormRequest, UpdateRegistrationRequest } from "../../requests/registrations.js";
 import type { AskBookingRequest, CreateLocationRequest, CreateResourceRequest, CreateRoomRequest, UpdateLocationRequest, UpdateResourceRequest, UpdateRoomRequest } from "../../requests/locations.js";
-import type { AnswerEventDateRequest, AssignPartRequest, EventFilesQuery, CreateAnswerRequestRequest, RequestSwapRequest, RespondAssignmentRequest, CreateTeamEventRequest, UpdateTeamEventDateRequest, MoveEventDateRequest, SetTeamEventDateAsksRequest, SetTeamEventDateTeamRequest, UpdateTeamEventRequest, CreateTeamEventTypeRequest, UpdateTeamEventTypeRequest, CreateOrganizationEventRequest, UpdateOrganizationEventRequest, PlanRehearsalRequest, UpdateRehearsalRequest, UpdateTeamCalendarRequest } from "../../requests/events.js";
+import type { AnswerEventDateRequest, AssignPartRequest, EventFilesQuery, CreateAnswerRequestRequest, RequestSwapRequest, OfferSwitchRequest, RespondAssignmentRequest, CreateTeamEventRequest, UpdateTeamEventDateRequest, MoveEventDateRequest, SetTeamEventDateAsksRequest, SetTeamEventDateTeamRequest, UpdateTeamEventRequest, CreateTeamEventTypeRequest, UpdateTeamEventTypeRequest, CreateOrganizationEventRequest, UpdateOrganizationEventRequest, PlanRehearsalRequest, UpdateRehearsalRequest, UpdateTeamCalendarRequest } from "../../requests/events.js";
 import type { AssignmentStatus, EventPart } from "../../calendar/index.js";
 import type { AddSeriesDatesRequest, CreateSeriesRequest, DecideSeriesRequestRequest, RequestSeriesRequest, SetDateSeriesRequest, UpdateSeriesRequest } from "../../requests/series.js";
-import type { DateRehearsals, EventFiles, SpeakerLink, SpeakerSlides, SpeakerUploadPage, LineupPlace, MemberEventAnswer, MyEventAnswer, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, TeamAnswerRequest, TeamCalendarSettings, TeamEvent, TeamEventDateSummary, TeamEventType } from "../types/events.js";
+import type { SwitchOption, DateRehearsals, EventFiles, SpeakerLink, SpeakerSlides, SpeakerUploadPage, LineupPlace, MemberEventAnswer, MyEventAnswer, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, TeamAnswerRequest, TeamCalendarSettings, TeamEvent, TeamEventDateSummary, TeamEventType } from "../types/events.js";
 import type { Booking, BookingRequest, EventLocation, Resource } from "../types/places.js";
 import type { EventRegistration, MyRegistration, PublicRegistrationPage, RegistrationEntry, RegistrationForm, RegistrationList } from "../types/registrations.js";
 import type { EventPicture } from "../../slides/calendar.js";
@@ -176,6 +176,15 @@ export function planningEndpoints({ request, baseUrl, getToken, failed }: Endpoi
       request<void>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/swap`, { method: "DELETE" }),
     takeTeamEventSwap: (teamId: string, eventId: string, date: string, assignmentId: string) =>
       request<{ id: string; userId: string; partKey: string; status: AssignmentStatus }>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/take`, { method: "POST" }),
+    /** Who could take one's place (issue #950), and what they could give in return. */
+    listTeamEventSwitchOptions: (teamId: string, eventId: string, date: string, assignmentId: string) =>
+      request<SwitchOption[]>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/switch-options`),
+    offerTeamEventSwitch: (teamId: string, eventId: string, date: string, assignmentId: string, data: OfferSwitchRequest) =>
+      request<{ id: string }>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/switch`, { method: "POST", body: JSON.stringify(data) }),
+    cancelTeamEventSwitch: (teamId: string, eventId: string, date: string, assignmentId: string) =>
+      request<void>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/switch`, { method: "DELETE" }),
+    answerTeamEventSwitch: (teamId: string, eventId: string, date: string, assignmentId: string, accept: boolean) =>
+      request<void>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/switch`, { method: "PUT", body: JSON.stringify({ accept }) }),
     listTeamAnswerRequests: (teamId: string) => request<TeamAnswerRequest[]>(`/teams/${teamId}/answer-requests`),
     askTeamForAnswers: (teamId: string, data: CreateAnswerRequestRequest) =>
       request<TeamAnswerRequest & { notified: number }>(`/teams/${teamId}/answer-requests`, { method: "POST", body: JSON.stringify(data) }),

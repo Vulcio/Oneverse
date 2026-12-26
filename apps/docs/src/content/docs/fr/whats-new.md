@@ -32,6 +32,11 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 - Sur l'événement d'une organisation et ses types, dites dans quelles équipes personne ne sert à la fois le même jour, comme la louange et les enfants. On ne peut pas rejoindre la seconde, et un administrateur peut toujours y ajouter quelqu'un à la main (voir [Équipes incompatibles](/fr/teams/#équipes-incompatibles)).
 
+### Places libres et échanges
+
+- **Demander pour les places libres** : les administrateurs d'une équipe l'activent, et les personnes qui pourraient en prendre une reçoivent une demande à l'avance, une à la fois, puis toutes les 5 derniers jours. Les administrateurs reçoivent une liste par semaine de ce qui manque encore (voir [Places libres](/fr/teams/#places-libres)).
+- **Échanger avec quelqu'un** : proposez votre place à une personne, contre une de ses dates ou sans rien en échange. Vous êtes seuls à le voir tant qu'elle n'a pas accepté (voir [Équipe du jour](/fr/teams/#équipe-du-jour)).
+
 ### Annonces
 
 - Les nouvelles des administrateurs de votre serveur - une nouvelle version, de nouvelles fonctionnalités - et des administrateurs de vos organisations et équipes arrivent maintenant avec vos notifications : sous la cloche et sur vos appareils. Choisissez comment elles vous parviennent dans les [réglages de notifications](/fr/account/#notifications) de votre compte.

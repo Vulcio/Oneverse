@@ -460,6 +460,8 @@ model User {
   answerRequestsMade           TeamAnswerRequest[]   @relation("AnswerRequestsMade")
   assignments                  TeamEventAssignment[] @relation("Assignments")
   assignmentsMade              TeamEventAssignment[] @relation("AssignmentsMade")
+  switchesOffered              PlaceSwitch[]         @relation("SwitchesOffered")
+  placeAsks                    PlaceAsk[]
   // How each kind of notification reaches them (issue #236): push, email; quiet hours.
   notificationSettings         Json?
   screenWidgetDefaults         ScreenWidgetDefault[]
@@ -805,6 +807,10 @@ model Team {
   // Whether it rehearses (issue #635): its dates' leaders plan rehearsals, shown on its calendars.
   // Off, its rehearsals are kept but neither shown nor planned.
   rehearsals             Boolean                 @default(false)
+  // How many weeks before a date people are asked about its empty places (issue #950); null: they aren't.
+  // Its admins get one list a week of what's still empty: when it last went.
+  askAheadWeeks          Int?
+  emptyPlacesListAt      DateTime?
   // The organisation it's part of (issue #241), or none: a team of its own,
   // as in Songverse alone. Its members are the organisation's members too.
   organizationId         String?
@@ -1835,6 +1841,7 @@ model TeamEvent {
   dates               TeamEventDate[]
   answers             TeamEventAnswer[]
   reminders           TeamEventReminder[]
+  placeAsks           PlaceAsk[]
   lineup              TeamEventAssignment[]
   files               TeamEventFile[]
   rehearsalFor        TeamEvent?            @relation("Rehearsals", fields: [rehearsalForId], references: [id], onDelete: Cascade)
@@ -2321,9 +2328,48 @@ model TeamEventAssignment {
   // A speaker without an account sends files through a link (issue #526).
   uploadLink TeamEventUploadLink?
   files      TeamEventFile[]
+  // Offered to one person (issue #950), and offers of another's place for this one.
+  switch     PlaceSwitch?         @relation("SwitchPlace")
+  switchFor  PlaceSwitch[]        @relation("SwitchFor")
 
   @@unique([eventId, date, partKey, userId])
   @@index([userId, date])
+}
+
+// Someone offering their place to one person (issue #950), for that person's own place on another date or for
+// nothing in return. Only the two of them see it; answered, taken back or its places gone, it's deleted.
+model PlaceSwitch {
+  id              String   @id @default(cuid())
+  assignmentId    String   @unique
+  toUserId        String
+  forAssignmentId String?
+  note            String?
+  createdAt       DateTime @default(now())
+
+  assignment    TeamEventAssignment  @relation("SwitchPlace", fields: [assignmentId], references: [id], onDelete: Cascade)
+  forAssignment TeamEventAssignment? @relation("SwitchFor", fields: [forAssignmentId], references: [id], onDelete: Cascade)
+  toUser        User                 @relation("SwitchesOffered", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@index([toUserId])
+  @@index([forAssignmentId])
+}
+
+// Someone asked to take an empty place of a date (issue #950), by its part's key: once in their turn, and once
+// more with everyone (everyoneAt) as the date comes near. Gone once the place is filled, so an emptied one is asked about again.
+model PlaceAsk {
+  id         String    @id @default(cuid())
+  eventId    String
+  date       DateTime  @db.Date
+  partKey    String
+  userId     String
+  askedAt    DateTime  @default(now())
+  everyoneAt DateTime?
+
+  event TeamEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, date, partKey, userId])
+  @@index([userId])
 }
 
 // The link a speaker without an account sends files with (issue #526): one for

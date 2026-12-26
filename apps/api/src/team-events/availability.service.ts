@@ -5,6 +5,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import type { AnswerEventDateDto, CreateAwayDto } from "./dto/team-events.dto.js";
 import { JoinsService } from "./joins.service.js";
 import { placesElsewhere, type LineupConflict } from "./lineup.service.js";
+import { switchesOn } from "./switches.service.js";
 import { signedUpFor, signupKey } from "./signups.js";
 import { changesOf, dateText, day, partsOf, refuseWhenFull, teamOn, rehearsalDatesOf, SHOWN_REHEARSALS, seriesTag, timingOf, withDates, type EventRow, type EventWithTeam, type RehearsalOf } from "./team-events.service.js";
 import { withGroupsAbove } from "./groups-above.js";
@@ -110,6 +111,8 @@ export class AvailabilityService {
     const clashOf = await teamClashesOn(this.prisma.client, dates, isAdmin ? undefined : [viewerId]);
     const onLineup = (row: { eventId: string; date: Date; userId: string | null }) => clashOf(row.eventId, dateText(row.date), row.userId);
     const clashName = await clashNames(this.access, viewerId, isAdmin ? lineupRows.flatMap((row) => onLineup(row)?.teamId ?? []) : []);
+    // Places offered to one person (issue #950): the viewer's own, and those offered to them.
+    const switches = await switchesOn(this.prisma.client, viewerId, lineupRows.map((row) => row.id));
     const byDate = new Map<string, typeof answers>();
     for (const answer of answers) {
       const k = key(answer.eventId, dateText(answer.date));
@@ -175,6 +178,7 @@ export class AvailabilityService {
           swap: row.swapRequestedAt && row.status !== "DECLINED" ? { requestedAt: row.swapRequestedAt.toISOString(), note: row.swapNote } : null,
           // Those who answered If needed first, until it's offered to everyone (issue #240).
           canTake: !clash && !!row.swapRequestedAt && row.status !== "DECLINED" && !mine && !onIt && !!part && !!viewer && coversPart(viewer, part) && (!!row.swapWidenedAt || myAnswer.answer === "IF_NEEDED"),
+          ...(row.status !== "DECLINED" && switches.has(row.id) && { switch: switches.get(row.id) }),
         };
       });
       // Issue #528: the required parts still to fill, and the open places the viewer may take (coming dates).
@@ -251,6 +255,8 @@ export class AvailabilityService {
   private async leavePlaces(eventId: string, date: string, userId: string): Promise<void> {
     const where = { eventId, date: day(date), userId };
     await this.prisma.client.teamEventAssignment.deleteMany({ where: { ...where, assignedByUserId: userId } });
+    // Nothing left to switch (issue #950).
+    await this.prisma.client.placeSwitch.deleteMany({ where: { OR: [{ assignment: where }, { forAssignment: where }] } });
     await this.prisma.client.teamEventAssignment.updateMany({ where: { ...where, status: { not: "DECLINED" } }, data: { status: "DECLINED", respondedAt: new Date(), swapRequestedAt: null, swapNote: null, swapWidenedAt: null } });
   }
 
@@ -438,6 +444,7 @@ export class AvailabilityService {
     ]);
     // The dates one's on a clashing team of the same event (issue #949).
     const clashOf = await teamClashesOn(this.prisma.client, events.flatMap((event) => (event.organizationEventId ? eventDates(timingOf(event), from, to, changesOf(event)).map((date) => ({ eventId: event.id, date: date.date })) : [])), [userId]);
+    const switches = await switchesOn(this.prisma.client, userId, lineupRows.map((row) => row.id));
     const answerOf = new Map(answers.map((answer) => [key(answer.eventId, dateText(answer.date)), answer]));
     // Rehearsals (issue #235, phase 7): shown for the dates one signed up for.
     const rehearsalsOf = events.flatMap((event) => {
@@ -563,6 +570,7 @@ export class AvailabilityService {
                     !!me &&
                     coversPart({ ...me, positionIds: positionsIn.get(event.teamId) ?? [] }, part) &&
                     (!!row.swapWidenedAt || effectiveAnswer(answerOf.get(key(event.id, date.date))?.answer ?? null, away.get(userId) ?? [], date.date).answer === "IF_NEEDED"),
+                  ...(row.status !== "DECLINED" && switches.has(row.id) && { switch: switches.get(row.id) }),
                 };
               }),
           };

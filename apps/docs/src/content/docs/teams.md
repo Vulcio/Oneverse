@@ -129,6 +129,8 @@ Those who joined without a position are under **Joined, no position yet**, for t
 
 **Can't make it?** Beside your place, **Ask for a replacement**, with a note if you like, then **Ask**. The members who play that part - not on it already, not away or unavailable that date - are told, and see **Take Drums from Alex** on the team's calendar and **My calendar** - those who answered **If needed** for that date first: the others are asked only if none of them takes it within a day (two hours when the date is less than two days away), or straight away when no one answered **If needed**. The first to take it gets the place, accepted (and **Sign up** that date); you and the team's admins are told. Until then the place stays yours, marked **Looking for a replacement**; **Cancel** takes the request back.
 
+**Switch with one person.** Beside your place, **Switch with someone**: pick **Who**, then what you take **In return** - one of their own dates on this team, or **Nothing: they just take my place** - with a note if you like, and **Offer**. Only people who could take your place that day are listed, with the dates of theirs you could take. Only the two of you see the offer: they're told, and **Accept** or **Decline** it on that date, here or on **My calendar**. Accepted, both line-ups change at once and the team's admins are told; nobody has to approve it, but an event whose joining or leading waits for confirmation still asks for it. Until then the place stays yours, and **Cancel** takes the offer back.
+
 **Who's signed up for a date**: the people on its line-up - asked or accepted, not declining - and everyone who joined, whether or not they have a position on it; someone who asked to join, once confirmed. That's who sees its set in their sidebar, finds it in their calendar link, and is reminded and told about it.
 
 ### Files from a speaker
@@ -209,6 +211,17 @@ A date's set shows in your sidebar when you're signed up for it (see [Line-up](/
 - **Tell them the set is ready** (admins, in a date's **…** menu, once it has a set): the people signed up are told, and the date shows **Set ready**. **Tell them again** after more changes.
 
 Like every notification, they show under the bell, and by email or on your devices as you choose (see [Notifications](/account/#notifications)).
+
+### Empty places
+
+A team can have Oneverse look for people instead of writing to everyone at the last minute. On its calendar, its admins tick **Ask people about empty places** and choose when to **Start**, from 1 to 12 weeks before each date. It's off until they do.
+
+- **One person at a time**: someone who could take the place is asked, and has two days before the next one is; answering **Can't** passes it on sooner. Those who joined without a position are asked first, then those who answered **If needed**, then the others, starting with whoever serves least.
+- **Everyone in the last 5 days**: all who could take it and haven't been asked with everyone yet.
+- **Never asked**: someone away, who answered **Can't**, is on another event then or on a [team that clashes](/teams/#teams-that-clash), or doesn't play that position. A Host or a Speaker is never looked for: you choose them.
+- **One list a week** for the team's admins, on Mondays, of what's still empty in the weeks ahead; the first comes when you turn it on.
+
+People are asked between 9:00 and 20:00 in the event's time zone, and answer on the date's page. A place is empty when a position isn't filled, the team has no leader, or it has fewer people than **People at least**.
 
 ### Notifications
 

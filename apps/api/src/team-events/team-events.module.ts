@@ -14,6 +14,8 @@ import { EventTypesService } from "./event-types.service.js";
 import { JoinsService } from "./joins.service.js";
 import { MyCalendarController } from "./my-calendar.controller.js";
 import { LineupService } from "./lineup.service.js";
+import { EmptyPlacesService } from "./empty-places.service.js";
+import { SwitchesService } from "./switches.service.js";
 import { RemindersService } from "./reminders.service.js";
 import { RehearsalsController } from "./rehearsals.controller.js";
 import { RehearsalsService } from "./rehearsals.service.js";
@@ -24,7 +26,7 @@ import { TeamEventsService } from "./team-events.service.js";
 @Module({
   imports: [BullModule.registerQueue({ name: TEAM_EVENTS_QUEUE }), NotificationsModule, LocationsModule, StorageModule, DecksModule],
   controllers: [TeamEventsController, RehearsalsController, MyCalendarController, MyCalendarFeedController, CalendarFeedController, EventFilesController, SpeakerController],
-  providers: [TeamEventsService, RehearsalsService, EventTypesService, EventFilesService, AvailabilityService, RemindersService, JoinsService, LineupService, CalendarFeedService, TeamEventsProcessor, TeamEventsScheduler],
+  providers: [TeamEventsService, RehearsalsService, EventTypesService, EventFilesService, AvailabilityService, RemindersService, JoinsService, LineupService, SwitchesService, EmptyPlacesService, CalendarFeedService, TeamEventsProcessor, TeamEventsScheduler],
   // For an organisation's events (issue #241): each group's part is one of its team events.
   exports: [TeamEventsService, EventFilesService, AvailabilityService, LineupService, EventTypesService, CalendarFeedService],
 })
