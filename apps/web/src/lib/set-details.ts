@@ -31,9 +31,9 @@ export function setDetailValue(detail: Exclude<SetListDetailValue, "TRANSITION">
   const song = item.song;
   if (!song) return null;
   if (detail === "KEY") return playedKey;
-  // The set's own tempo (issue #382), else the song's.
+  // The set's own tempo (issue #382), else its version's, else the song's.
   if (detail === "TEMPO") {
-    const tempo = item.tempoOverride ?? song.tempo;
+    const tempo = item.tempoOverride ?? item.arrangement?.tempo ?? song.tempo;
     return tempo ? String(Math.round(tempo)) : null;
   }
   if (detail === "TIME_SIGNATURE") return song.timeSignature ? `${song.timeSignature.numerator}/${song.timeSignature.denominator}` : null;

@@ -165,7 +165,7 @@ export interface SetlistItem {
   /** Versions of the same song this item can switch to (editors only). */
   versions: SetlistSongRef[];
   /** The arrangement it's played in (and the semitones it moves the song's key); null plays the song as written. */
-  arrangement: { id: string; name: string; transposeSteps: number; setOnly: boolean } | null;
+  arrangement: { id: string; name: string; transposeSteps: number; /** Its own tempo; null or left out: the song's. */ tempo?: number | null; setOnly: boolean } | null;
   /** The arrangements this set could play for it (editors only); `setOnly` is its own for this set. */
   arrangements: { id: string; name: string; isTeamDefault: boolean; setOnly: boolean }[];
 }
@@ -242,7 +242,7 @@ export interface SetlistSongView {
       })
     | null;
   /** The arrangement the set plays it in (null: as written). */
-  arrangement: { id: string; name: string; document: ArrangementDocumentV2; linkId?: string | null; multitrackId?: string | null } | null;
+  arrangement: { id: string; name: string; document: ArrangementDocumentV2; /** Only for this set. */ setOnly?: boolean; linkId?: string | null; multitrackId?: string | null } | null;
   /** How the current user reads it. */
   view: ChartViewSettings;
   inLibrary: boolean;

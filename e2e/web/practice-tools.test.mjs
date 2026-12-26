@@ -84,13 +84,14 @@ for (const [name, path] of [["a library song", `/library/${song.id}`], ["a set's
 await step("no tempo: pressing the metronome picks a speed and a time signature, and starts it", async () => {
   await open(`/library/${still.id}`);
   await page.getByTestId("practice-metronome").click();
-  await page.getByTestId("song-beat-tempo").fill("72");
+  await page.getByTestId("song-beat-input").fill("72");
   await page.getByTestId("song-beat-6-8").click();
   await page.screenshot({ path: `${SP}/practice-tools-beat.png` });
   await page.getByTestId("song-beat-start").click();
   await page.locator('[data-testid="practice-metronome"][aria-pressed="true"]').waitFor();
   const label = await page.getByTestId("practice-beat").textContent();
-  if (label !== "72 BPM · 6/8") throw new Error(label);
+  // Said to be only here (#978): it isn't the song's yet.
+  if (label !== "72 BPM · 6/8not saved") throw new Error(label);
 });
 await step("…changed while it clicks, it goes on; one press stops and starts it from then on", async () => {
   await page.getByTestId("practice-beat").click();
@@ -113,7 +114,7 @@ await step("…the same in a set and in Live, the song itself unchanged", async 
   await page.getByTestId("metronome-dock-play").click();
   await open(`/library/${still.id}/live`);
   await page.getByTestId("metronome-song").click();
-  if ((await page.getByTestId("song-beat-tempo").inputValue()) !== "90") throw new Error("Live has another");
+  if ((await page.getByTestId("song-beat-input").inputValue()) !== "90") throw new Error("Live has another");
   await page.getByTestId("song-beat-start").click();
   await page.locator('[data-testid="metronome-song"][aria-pressed="true"]').waitFor();
   await page.getByTestId("metronome-song").click();

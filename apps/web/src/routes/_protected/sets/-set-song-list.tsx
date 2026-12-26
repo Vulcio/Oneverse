@@ -327,7 +327,9 @@ function SongRow({
   const pickChords = (transitionChords: string[]) =>
     onChange(item.transition === "TRANSITION" || transitionChords.length === 0 ? { transitionChords } : { transition: "TRANSITION", transitionChords });
   const keyChanges = hasNext && fromKey && nextKey && fromKey !== nextKey && (!item.transition || item.transition === "TRANSITION" || item.transition === "SEGUE");
-  const tempo = item.tempoOverride ?? song?.tempo ?? null;
+  // Without one of the set's: its version's, else the song's.
+  const usualTempo = item.arrangement?.tempo ?? song?.tempo ?? null;
+  const tempo = item.tempoOverride ?? usualTempo;
   const versionLabel = item.arrangement ? (item.arrangement.setOnly ? t("sets.justThisSet") : item.arrangement.name) : t("sets.asWritten");
   const toLink = mode === "live" ? "/sets/$setlistId/live/$itemId" : "/sets/$setlistId/songs/$itemId";
 
@@ -493,13 +495,13 @@ function SongRow({
   const tempoCell = (ghost: boolean) =>
     song && canEdit ? (
       <input
-        key={`${item.tempoOverride ?? ""}`}
+        key={`${tempo ?? ""}`}
         type="number"
         inputMode="numeric"
         min={20}
         max={300}
         defaultValue={tempo ?? ""}
-        placeholder={song.tempo ? String(Math.round(song.tempo)) : "—"}
+        placeholder={usualTempo ? String(Math.round(usualTempo)) : "—"}
         aria-label={t("sets.columns.tempoLabel")}
         data-testid="set-song-tempo"
         className={cn(
@@ -509,7 +511,7 @@ function SongRow({
         onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         onBlur={(event) => {
           const typed = event.target.value.trim() ? Math.round(Number(event.target.value)) : null;
-          const wanted = typed === null || (song.tempo && typed === Math.round(song.tempo)) ? null : typed;
+          const wanted = typed === null || (usualTempo && typed === Math.round(usualTempo)) ? null : typed;
           if (wanted !== null && (!Number.isFinite(wanted) || wanted < 20 || wanted > 300)) {
             event.target.value = tempo ? String(tempo) : "";
             return;

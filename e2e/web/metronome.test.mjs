@@ -227,7 +227,7 @@ await step("Live: one button, at the song's tempo and time signature; a song wit
   await page.goto(`${WEB}/library/${loose.id}/live`);
   // Without one, it's picked first (issue #967).
   await page.getByRole("button", { name: "Pick a tempo and start the metronome" }).click();
-  await page.getByTestId("song-beat-tempo").waitFor();
+  await page.getByTestId("song-beat-input").waitFor();
 });
 
 await browser.close();

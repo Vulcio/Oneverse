@@ -97,6 +97,16 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
   const changeTempo = canEdit
     ? (tempoOverride: number | null) => void apiClient.updateSetlistItem(set.id, item.id, { tempoOverride }).then(() => router.invalidate())
     : null;
+  // The song's rather than its version's (issue #978): this set's own version gives its up, another keeps its for the other sets.
+  const playSongTempo = async () => {
+    if (!song || !view.arrangement) return;
+    if (view.arrangement.setOnly) {
+      const { document } = view.arrangement;
+      await apiClient.updateArrangement(view.arrangement.id, { document: { ...document, defaults: { ...document.defaults, tempo: null } } });
+      await apiClient.updateSetlistItem(set.id, item.id, { tempoOverride: null });
+    } else await apiClient.updateSetlistItem(set.id, item.id, { tempoOverride: song.tempo });
+    await router.invalidate();
+  };
   // The key the set plays it in: its arrangement's, with the set's own transposition on top.
   const setKey = song?.key ? transposeKey(song.key, (arrangement?.transposeSteps ?? 0) + item.transposeSteps) : null;
   // Another key for now (issue #965), on this screen: until the song is left, or the set's key changes.
@@ -188,7 +198,21 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
             {song ? (
               <>
                 {" · "}
-                <TempoControl tempo={ownTempo} songTempo={songTempo} tempoUnit={tempoUnit} timeSignature={ownSignature} hint={t("tempo.setHint")} onChange={changeTempo} testId="set-tempo" />
+                <TempoControl
+                  key={item.id}
+                  songVersionId={song.id}
+                  metronomeId={item.id}
+                  tempo={ownTempo}
+                  songTempo={song.tempo}
+                  versionTempo={arrangement?.tempo}
+                  tempoUnit={tempoUnit}
+                  timeSignature={ownSignature}
+                  metronomeBeats={metronomeBeats}
+                  hint={t("tempo.setHint")}
+                  onChange={changeTempo}
+                  onUseSongTempo={() => void playSongTempo()}
+                  testId="set-tempo"
+                />
               </>
             ) : null}
           </p>

@@ -340,7 +340,7 @@ export class ArrangementsService {
   private chartOf(row: Row, song: SongDocumentV2) {
     const { document } = readArrangementDocument(row.documentJson, song, row.songVersionId, itemId);
     // What it plays along to (issue #346), for the set's song page.
-    return { id: row.id, name: row.name, document, linkId: row.linkId, multitrackId: row.multitrackId };
+    return { id: row.id, name: row.name, document, setOnly: !!row.setlistItem, linkId: row.linkId, multitrackId: row.multitrackId };
   }
 
   // --- a player's own chart preferences

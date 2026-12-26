@@ -1,0 +1,87 @@
+import { clampTempo, MAX_TEMPO, MIN_TEMPO, tapTempo } from "@oneverse/core";
+import { Button } from "@oneverse/ui/components/button";
+import { Input } from "@oneverse/ui/components/input";
+import { Minus, Play, Plus, Square } from "lucide-react";
+import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+/** Picks a tempo, the same wherever one is (issue #978): slower, typed, faster, or slid. `testId` names its parts: `-slower`, `-input`, `-faster`, `-slider`. */
+export function TempoFields({ tempo, onChange, testId }: { tempo: number; onChange: (tempo: number) => void; testId: string }) {
+  const { t } = useTranslation();
+  const [typed, setTyped] = useState<string | null>(null);
+  const pick = (next: number) => {
+    setTyped(null);
+    onChange(clampTempo(next));
+  };
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" onClick={() => pick(tempo - 1)} disabled={tempo <= MIN_TEMPO} aria-label={t("tempo.slower")} data-testid={`${testId}-slower`}>
+          <Minus />
+        </Button>
+        <label className="relative min-w-0 flex-1">
+          <Input
+            inputMode="numeric"
+            value={typed ?? String(tempo)}
+            onChange={(event) => setTyped(event.target.value)}
+            onFocus={(event) => event.target.select()}
+            onBlur={() => {
+              const value = Number(typed);
+              if (typed?.trim() && Number.isFinite(value) && value > 0) pick(value);
+              else setTyped(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+            autoComplete="off"
+            aria-label={t("tempo.title")}
+            className="h-11 pr-10 text-center text-xl font-semibold tabular-nums md:text-xl"
+            data-testid={`${testId}-input`}
+          />
+          <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground">BPM</span>
+        </label>
+        <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" onClick={() => pick(tempo + 1)} disabled={tempo >= MAX_TEMPO} aria-label={t("tempo.faster")} data-testid={`${testId}-faster`}>
+          <Plus />
+        </Button>
+      </div>
+      <input
+        type="range"
+        min={40}
+        max={220}
+        value={tempo}
+        onChange={(event) => pick(Number(event.target.value))}
+        aria-label={t("tempo.title")}
+        className="h-8 w-full accent-primary"
+        data-testid={`${testId}-slider`}
+      />
+    </>
+  );
+}
+
+/** Tap in time to set it, and hear it: `-tap` and `-start`. */
+export function TempoTapStart({ playing, onTempo, onStart, testId }: { playing: boolean; onTempo: (tempo: number) => void; onStart: () => void; testId: string }) {
+  const { t } = useTranslation();
+  const taps = useRef<number[]>([]);
+  return (
+    <div className="flex gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        className="h-11 flex-1"
+        title={t("metronome.tapHint")}
+        onClick={() => {
+          taps.current = [...taps.current, performance.now()].slice(-12);
+          const tempo = tapTempo(taps.current);
+          if (tempo) onTempo(clampTempo(tempo));
+        }}
+        data-testid={`${testId}-tap`}
+      >
+        {t("metronome.tap")}
+      </Button>
+      <Button type="button" className="h-11 flex-1" onClick={onStart} data-testid={`${testId}-start`}>
+        {playing ? <Square /> : <Play />}
+        {playing ? t("metronome.stop") : t("metronome.start")}
+      </Button>
+    </div>
+  );
+}

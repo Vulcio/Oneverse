@@ -1025,7 +1025,8 @@ export class SetlistsService {
   ) {
     const side = (one: NonNullable<typeof next>) => {
       const ref = toSongRef(one.songVersion);
-      return { key: playedKey(ref, one.arrangement ? arrangementRef(one.arrangement) : null, one.transposeSteps), tempo: one.tempoOverride ?? ref.tempo };
+      const arrangement = one.arrangement ? arrangementRef(one.arrangement) : null;
+      return { key: playedKey(ref, arrangement, one.transposeSteps), tempo: one.tempoOverride ?? arrangement?.tempo ?? ref.tempo };
     };
     const from = shown && hasSong(item) ? side(item) : { key: null, tempo: null };
     const to = next ? side(next) : { key: null, tempo: null };
@@ -1337,10 +1338,11 @@ function itemRequest(item: { kind: string; request: unknown; requestedBy: { id: 
   return request ? { ...request, link: request.link ?? null, note: request.note ?? null, requestedBy: item.requestedBy, songRequestId: item.songRequestId } : null;
 }
 
-/** A set item's arrangement: its name, and the key it moves the song to (the item's own key goes on top). */
+/** A set item's arrangement: its name, its own tempo, and the key it moves the song to (the item's own go on top). */
 function arrangementRef(arrangement: { id: string; name: string; documentJson: unknown; setlistItemId: string | null }) {
-  const steps = (arrangement.documentJson as { defaults?: { transposeSteps?: unknown } } | null)?.defaults?.transposeSteps;
-  return { id: arrangement.id, name: arrangement.name, transposeSteps: typeof steps === "number" ? steps : 0, setOnly: !!arrangement.setlistItemId };
+  const defaults = (arrangement.documentJson as { defaults?: { transposeSteps?: unknown; tempo?: unknown } } | null)?.defaults;
+  const { transposeSteps: steps, tempo } = defaults ?? {};
+  return { id: arrangement.id, name: arrangement.name, transposeSteps: typeof steps === "number" ? steps : 0, tempo: typeof tempo === "number" ? tempo : null, setOnly: !!arrangement.setlistItemId };
 }
 
 export function summarize(set: {

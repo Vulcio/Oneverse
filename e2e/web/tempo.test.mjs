@@ -91,6 +91,91 @@ await step("the set's tempo cleared: the song's again", async () => {
   if ((await api(me, "GET", `/setlists/${set.id}`)).items[0].tempoOverride !== null) throw new Error("still the set's");
 });
 
+// Its own version, just for this set (issue #978).
+const plain = await api(me, "POST", "/song-versions", { title: `Plain ${stamp}`, language: "en", artists: ["Band"], content: "[G]One two [C]three four\n", contentFormat: "CHORDPRO" });
+const plainItem = (await api(me, "POST", `/setlists/${set.id}/items`, { songVersionId: plain.id })).items.find((one) => one.song?.id === plain.id);
+const { arrangementId } = await api(me, "POST", `/setlists/${set.id}/items/${plainItem.id}/set-arrangement`, { name: "Just for this set" });
+const inSet = async () => (await api(me, "GET", `/setlists/${set.id}`)).items.find((one) => one.id === plainItem.id);
+const until = async (what, done) => {
+  for (let i = 0; i < 40; i++) {
+    if (await done()) return;
+    await page.waitForTimeout(200);
+  }
+  throw new Error(what);
+};
+const openSet = async () => {
+  await page.goto(`${WEB}/sets/${set.id}/songs/${plainItem.id}`);
+  await page.waitForLoadState("networkidle");
+};
+
+await step("a song without a tempo, given one in the set: the way back is there, to none", async () => {
+  await api(me, "PATCH", `/setlists/${set.id}/items/${plainItem.id}`, { tempoOverride: 104 });
+  await openSet();
+  await page.getByTestId("set-tempo").click();
+  await page.getByTestId("set-tempo-reset").click();
+  await until("still the set's", async () => (await inSet()).tempoOverride === null);
+  await api(me, "PATCH", `/setlists/${set.id}/items/${plainItem.id}`, { tempoOverride: 104 });
+});
+
+await step("…and one picked in the Library since, only on this device: said so, saved to the song and used in one press", async () => {
+  await page.goto(`${WEB}/library/${plain.id}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByTestId("practice-beat").click();
+  await page.getByTestId("song-beat-input").fill("98");
+  await page.getByTestId("song-beat-input").press("Enter");
+  await page.keyboard.press("Escape");
+  await page.getByTestId("practice-beat-unsaved").waitFor();
+  await openSet();
+  await shows("set-tempo", 104);
+  await page.getByTestId("set-tempo").click();
+  await page.getByTestId("set-tempo-here").getByText("98 BPM").first().waitFor();
+  await page.screenshot({ path: `${process.env.SP ?? "/tmp"}/tempo-set-here.png` });
+  await page.getByTestId("set-tempo-use-here").click();
+  await shows("set-tempo", 98);
+  await until("still the set's", async () => (await inSet()).tempoOverride === null);
+  if ((await inSet()).song.tempo !== 98) throw new Error("not saved to the song");
+});
+
+await step("the same picker as the Library's: slid, tapped, and the click follows", async () => {
+  await page.keyboard.press("Escape");
+  await page.getByTestId("set-tempo").click();
+  await page.getByTestId("set-tempo-start").click();
+  await page.getByTestId("set-tempo-slider").fill("75");
+  await shows("set-tempo", 75);
+  const list = await gaps();
+  if (!every(list, 0.8)) throw new Error(`not 75 BPM: ${list}`);
+  await page.getByTestId("set-tempo-tap").waitFor();
+  await page.getByTestId("set-tempo-start").click();
+  await until("not the set's", async () => (await inSet()).tempoOverride === 75);
+  await page.getByTestId("set-tempo-reset").click();
+  await until("still the set's", async () => (await inSet()).tempoOverride === null);
+});
+
+await step("the version's own tempo: what the set's list shows, and back to the song's", async () => {
+  const { document } = await api(me, "GET", `/arrangements/${arrangementId}`);
+  await api(me, "PATCH", `/arrangements/${arrangementId}`, { document: { ...document, defaults: { ...document.defaults, tempo: 120 } } });
+  await page.goto(`${WEB}/sets/${set.id}`);
+  await page.getByTestId("set-song-row").filter({ hasText: `Plain ${stamp}` }).locator('[data-testid="set-song-tempo"]').first().waitFor();
+  const listed = await page.getByTestId("set-song-row").filter({ hasText: `Plain ${stamp}` }).getByTestId("set-song-tempo").first().inputValue();
+  if (listed !== "120") throw new Error(`the list says ${listed}`);
+  await openSet();
+  await shows("set-tempo", 120);
+  await page.getByTestId("set-tempo").click();
+  await page.getByTestId("set-tempo-song").click();
+  await shows("set-tempo", 98);
+  await until("the version keeps it", async () => (await api(me, "GET", `/arrangements/${arrangementId}`)).document.defaults.tempo == null);
+});
+
+await step("the set's tempo kept for the song: saved to it, and the set follows it", async () => {
+  await page.keyboard.press("Escape");
+  await page.getByTestId("set-tempo").click();
+  await page.getByTestId("set-tempo-input").fill("90");
+  await page.getByTestId("set-tempo-input").press("Enter");
+  await page.getByTestId("set-tempo-save").click();
+  await until("not the song's", async () => (await inSet()).song.tempo === 90 && (await inSet()).tempoOverride === null);
+  await shows("set-tempo", 90);
+});
+
 await step("the API refuses a tempo out of range", async () => {
   const answer = await api(me, "PATCH", `/setlists/${set.id}/items/${item.id}`, { tempoOverride: 500 }).catch((error) => error);
   if (!String(answer?.message ?? answer).includes("tempoOverride")) throw new Error(JSON.stringify(answer));

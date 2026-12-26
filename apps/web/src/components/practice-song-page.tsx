@@ -319,7 +319,7 @@ export function PracticeSongPage({
             <PracticeMetronome songId={version.id} chart={chart} source={playback.source} onPick={songBeat || ownTempo ? undefined : () => setPickingBeat(true)} />
             {ownTempo ? (
               <>
-                <TempoControl tempo={chart.tempo} songTempo={written.tempo} tempoUnit={chart.tempoUnit} timeSignature={chart.timeSignature} hint={t("tempo.practiceHint")} onChange={changeTempo} testId="practice-tempo" className={cn("h-8 pl-1.5 no-underline", chart.timeSignature ? "pr-1.5" : "pr-3")} />
+                <TempoControl key={version.id} songVersionId={version.id} metronomeId={version.id} tempo={chart.tempo} songTempo={ownTempo} tempoUnit={chart.tempoUnit} timeSignature={chart.timeSignature} metronomeBeats={chart.metronomeBeats} hint={t("tempo.practiceHint")} onChange={changeTempo} testId="practice-tempo" className={cn("h-8 pl-1.5 no-underline", chart.timeSignature ? "pr-1.5" : "pr-3")} />
                 {chart.timeSignature ? (
                   <span className="pr-3 text-muted-foreground tabular-nums" data-testid="practice-time-signature">
                     · {chart.timeSignature.numerator}/{chart.timeSignature.denominator}
@@ -330,6 +330,8 @@ export function PracticeSongPage({
               // No tempo of its own: the speed and time signature picked together, changed the same way.
               <SongBeatPopover songVersionId={version.id} metronomeId={version.id} beat={songBeat} timeSignature={ownSignature} open={pickingBeat} onOpenChange={setPickingBeat} trigger={<button type="button" className="flex h-8 items-center gap-1 pr-2.5 pl-1.5 tabular-nums hover:text-foreground" data-testid="practice-beat" />}>
                 {songBeat ? `${songBeat.tempo} BPM · ${songBeat.numerator}/${songBeat.denominator}` : t("songBeat.set")}
+                {/* Theirs to save, and not yet: it reads as the song's otherwise (issue #978). */}
+                {songBeat && version.canEdit ? <span className="text-xs text-amber-700 dark:text-amber-400" data-testid="practice-beat-unsaved">{t("songBeat.unsaved")}</span> : null}
                 <ChevronDown className="size-3.5 opacity-60" aria-hidden />
               </SongBeatPopover>
             )}

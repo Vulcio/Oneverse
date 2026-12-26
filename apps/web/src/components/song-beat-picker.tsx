@@ -1,12 +1,11 @@
-import { clampTempo, MAX_TEMPO, metronomeForSong, MIN_TEMPO, tapTempo } from "@oneverse/core";
+import { clampTempo, metronomeForSong } from "@oneverse/core";
 import { Button } from "@oneverse/ui/components/button";
-import { Input } from "@oneverse/ui/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useRouter } from "@tanstack/react-router";
-import { Minus, Play, Plus, Square } from "lucide-react";
-import { useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { TempoFields, TempoTapStart } from "#/components/tempo-fields";
 import { apiClient } from "#/lib/api-client";
 import { startMetronome, stopMetronome, updateMetronome, useMetronome } from "#/lib/metronome-engine";
 import { setSongBeat, type SongBeat } from "#/lib/song-beats";
@@ -52,14 +51,11 @@ function SongBeatPanel({ songVersionId, metronomeId, beat, timeSignature, onStar
   const mine = metronome.playing && metronome.songId === metronomeId;
   const canSave = useCanEditSong(songVersionId);
   const [saving, setSaving] = useState<"" | "saving" | "failed">("");
-  const [typed, setTyped] = useState<string | null>(null);
-  const taps = useRef<number[]>([]);
   const current: SongBeat = beat ?? { tempo: 100, numerator: timeSignature?.numerator ?? 4, denominator: timeSignature?.denominator ?? 4 };
 
   function change(part: Partial<SongBeat>) {
     const next = { ...current, ...part };
     next.tempo = clampTempo(next.tempo);
-    setTyped(null);
     setSaving("");
     setSongBeat(songVersionId, next);
     if (mine) updateMetronome({ ...next, tempoUnit: metronomeForSong(metronome.settings, { tempo: next.tempo, timeSignature: next }).tempoUnit }, metronomeId);
@@ -89,45 +85,7 @@ function SongBeatPanel({ songVersionId, metronomeId, beat, timeSignature, onStar
         <p className="text-sm font-medium">{t("songBeat.title")}</p>
         <p className="text-xs text-muted-foreground">{t("songBeat.hint")}</p>
       </div>
-      <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" onClick={() => change({ tempo: current.tempo - 1 })} disabled={current.tempo <= MIN_TEMPO} aria-label={t("tempo.slower")}>
-          <Minus />
-        </Button>
-        <label className="relative min-w-0 flex-1">
-          <Input
-            inputMode="numeric"
-            value={typed ?? String(current.tempo)}
-            onChange={(event) => setTyped(event.target.value)}
-            onFocus={(event) => event.target.select()}
-            onBlur={() => {
-              const tempo = Number(typed);
-              if (typed?.trim() && Number.isFinite(tempo) && tempo > 0) change({ tempo });
-              else setTyped(null);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-            }}
-            autoComplete="off"
-            aria-label={t("tempo.title")}
-            className="h-11 pr-10 text-center text-xl font-semibold tabular-nums md:text-xl"
-            data-testid="song-beat-tempo"
-          />
-          <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground">BPM</span>
-        </label>
-        <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" onClick={() => change({ tempo: current.tempo + 1 })} disabled={current.tempo >= MAX_TEMPO} aria-label={t("tempo.faster")}>
-          <Plus />
-        </Button>
-      </div>
-      <input
-        type="range"
-        min={40}
-        max={220}
-        value={current.tempo}
-        onChange={(event) => change({ tempo: Number(event.target.value) })}
-        aria-label={t("tempo.title")}
-        className="h-8 w-full accent-primary"
-        data-testid="song-beat-slider"
-      />
+      <TempoFields tempo={current.tempo} onChange={(tempo) => change({ tempo })} testId="song-beat" />
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("metronome.timeSignature")}>
         {signatures.map((one) => {
           const on = one === signatureText(current);
@@ -148,31 +106,12 @@ function SongBeatPanel({ songVersionId, metronomeId, beat, timeSignature, onStar
           );
         })}
       </div>
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 flex-1"
-          title={t("metronome.tapHint")}
-          onClick={() => {
-            taps.current = [...taps.current, performance.now()].slice(-12);
-            const tempo = tapTempo(taps.current);
-            if (tempo) change({ tempo });
-          }}
-          data-testid="song-beat-tap"
-        >
-          {t("metronome.tap")}
-        </Button>
-        <Button type="button" className="h-11 flex-1" onClick={start} data-testid="song-beat-start">
-          {mine ? <Square /> : <Play />}
-          {mine ? t("metronome.stop") : t("metronome.start")}
-        </Button>
-      </div>
+      <TempoTapStart playing={mine} onTempo={(tempo) => change({ tempo })} onStart={start} testId="song-beat" />
       {/* Its room kept, so nothing above moves as the first change brings it. */}
-      <div className={cn("flex min-h-9 items-center justify-between gap-2", !beat && "invisible")}>
-        <p className="text-xs text-muted-foreground">{t("live.songTime.here")}</p>
+      <div className={cn("flex min-h-11 items-center justify-between gap-2 rounded-md bg-muted p-2.5", !beat && "invisible")} data-testid="song-beat-here">
+        <p className="text-xs">{t(canSave ? "songBeat.notSaved" : "live.songTime.here")}</p>
         {canSave ? (
-          <Button type="button" size="sm" variant="secondary" disabled={!beat || saving === "saving"} onClick={() => void save()} data-testid="song-beat-save">
+          <Button type="button" size="sm" disabled={!beat || saving === "saving"} onClick={() => void save()} data-testid="song-beat-save">
             {t("live.songTime.save")}
           </Button>
         ) : null}
