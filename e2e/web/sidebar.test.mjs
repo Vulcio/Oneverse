@@ -518,6 +518,22 @@ await step("a tablet, either way up: over the page, closed by touching it or ope
   await until("collapsed");
   await railLink(page, "Sets").tap();
   await page.getByTestId("sidebar-overlay").getByTestId("sidebar-pin").waitFor();
+  // From Live to the Library (issue #1017): its page, and its panel over it, whether the set's songs were showing or not.
+  for (const open of [true, false]) {
+    await page.goto(`${WEB}/sets/${set.id}/live/${items[0].id}`);
+    await page.getByTestId("live-next").waitFor();
+    await until("collapsed");
+    await page.waitForFunction(() => window.__appReady?.toString().length < 20);
+    if (open) {
+      await railLink(page, "Sets").tap();
+      await until("expanded");
+    }
+    await railLink(page, "Library").tap();
+    await page.waitForURL(`${WEB}/library`);
+    await page.locator('[data-slot="sidebar-inset"]').waitFor();
+    await page.waitForTimeout(500);
+    await page.getByTestId("sidebar-overlay").getByTestId("library-sections").waitFor({ timeout: 3000 });
+  }
 });
 
 await browser.close();

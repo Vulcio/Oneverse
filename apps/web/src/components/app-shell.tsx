@@ -50,39 +50,30 @@ export function AppShell({
     },
     [],
   );
-  if (fullScreen) {
-    // Live (issue #154): the song takes the whole screen but the sidebar - on a
-    // wider screen open beside it, the set's songs listed; on a phone a sheet
-    // its header's button opens.
-    return (
-      <>
-        <SidebarProvider>
-          <ShellSidebar session={session} teams={teams} songbooks={songbooks} setlists={setlists} />
-          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
-        </SidebarProvider>
-        <Players />
-        <SyncDetails />
-      </>
-    );
-  }
   return (
     <StemDockSlot.Provider value={dockSlot}>
+      {/* One sidebar for every page, Live too (issue #1017): left for the Library, it stays open, on its panel. */}
       <SidebarProvider>
         <ShellSidebar session={session} teams={teams} songbooks={songbooks} setlists={setlists} />
-        {/* Positioned and isolated: the beat behind the page (issue #107) sits under everything in it, the sidebar aside. */}
-        <SidebarInset className="relative isolate">
-          <PageBeatBackdrop />
-          <SiteHeader admin={session.isGlobalAdmin} />
-          <OfflineBanner />
-          {/* The page: the whole main area, less its gutter (issue #177) - a page with room to spare uses it rather than
-              being narrowed. The gutter (--gutter) lets a part bleed to the edges (.bleed-x, issue #147). */}
-          <div className="@container flex-1 px-(--gutter) pt-4 pb-8 sm:pt-8 [--gutter:1rem] md:[--gutter:1.5rem] 2xl:[--gutter:2.5rem]">
-            <div className="w-full">{children}</div>
-          </div>
-          {/* A song's stem player docks here, at the bottom of the screen (issue #64). */}
-          <div ref={setDockSlot} className="sticky bottom-0 z-30 empty:hidden" />
-          <DockHeight slot={dockSlot} />
-        </SidebarInset>
+        {fullScreen ? (
+          // Live (issue #154): the song takes the whole screen but the sidebar - on a phone a sheet its header's button opens.
+          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        ) : (
+          // Positioned and isolated: the beat behind the page (issue #107) sits under everything in it, the sidebar aside.
+          <SidebarInset className="relative isolate">
+            <PageBeatBackdrop />
+            <SiteHeader admin={session.isGlobalAdmin} />
+            <OfflineBanner />
+            {/* The page: the whole main area, less its gutter (issue #177) - a page with room to spare uses it rather than
+                being narrowed. The gutter (--gutter) lets a part bleed to the edges (.bleed-x, issue #147). */}
+            <div className="@container flex-1 px-(--gutter) pt-4 pb-8 sm:pt-8 [--gutter:1rem] md:[--gutter:1.5rem] 2xl:[--gutter:2.5rem]">
+              <div className="w-full">{children}</div>
+            </div>
+            {/* A song's stem player docks here, at the bottom of the screen (issue #64). */}
+            <div ref={setDockSlot} className="sticky bottom-0 z-30 empty:hidden" />
+            <DockHeight slot={dockSlot} />
+          </SidebarInset>
+        )}
       </SidebarProvider>
       <Players />
       <SyncDetails />

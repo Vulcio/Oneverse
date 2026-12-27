@@ -332,7 +332,9 @@ export async function chooseView(p, view) {
         await tab.waitFor({ timeout: 1000 }).catch(() => {});
         continue;
       }
-      await picker.click();
+      // The page measures its room once it's loaded: the picker may be there a moment, then the buttons.
+      const opened = await picker.click({ timeout: 2000 }).then(() => tab.waitFor({ timeout: 2000 })).then(() => true, () => false);
+      if (!opened) continue;
       await tab.click();
       return;
     }
