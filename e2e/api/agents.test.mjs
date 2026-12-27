@@ -113,7 +113,7 @@ check("(the set gets the song)", (await call(owner, "POST", `/setlists/${set.id}
 const client = await connect(token);
 const { tools } = await client.listTools();
 const names = tools.map((tool) => tool.name);
-check("the agent sees the reading tools", ["whoami", "search_songs", "get_song", "list_songbooks", "get_songbook", "list_sets", "get_set", "get_calendar", "get_event_date", "list_bibles", "get_passage"].every((name) => names.includes(name)), names.join(", "));
+check("the agent sees the reading tools", ["whoami", "search_songs", "get_song", "list_songbooks", "get_songbook", "list_sets", "get_set", "get_calendar", "get_event_date", "list_bibles", "get_passage", "list_tags"].every((name) => names.includes(name)), names.join(", "));
 check("every tool says it only reads", tools.every((tool) => tool.annotations?.readOnlyHint === true));
 check("allowed to read only, no tool changes anything", !names.includes("create_song") && !names.includes("add_to_set"));
 check("Oneverse Slides' tools come with the feature, open to everyone here", names.includes("list_decks") && names.includes("get_deck"), names.join(", "));

@@ -75,6 +75,32 @@ check("the song taken out of a set stays in the library", (await call(owner, "GE
 const renamed = await tool("update_set", { setId, name: "Agent Easter" });
 check("update_set renames it", renamed.data?.name === "Agent Easter", renamed.text);
 
+// --- Tags (issue #37): by name from list_tags, in English or French or another word for them
+const tagList = await tool("list_tags", {});
+const allTags = (tagList.data?.groups ?? []).flatMap((group) => group.tags.map((tag) => tag.name));
+check(
+  "list_tags gives the built-in list by group, with French names and other words",
+  ["Grace", "Christmas", "Communion", "Gospel"].every((name) => allTags.includes(name)) &&
+    tagList.data.groups.some((group) => group.group === "Theme · Salvation" && group.tags.some((tag) => tag.name === "Grace" && tag.fr === "Grâce")),
+  tagList.text.slice(0, 400),
+);
+check("list_tags leaves retired tags out", !allTags.includes("Acoustic"));
+const slugsOf = async (id) => (await api(owner, "GET", `/song-versions/${id}`)).tags.map((tag) => tag.slug).sort().join();
+const tagged = await tool("update_song", { songId, tags: ["grâce", "Hope"] });
+check("update_song sets its tags from names in either language", !tagged.isError && (await slugsOf(songId)) === "grace,hope", tagged.text);
+const added = await tool("update_song", { songId, addTags: ["Noël", "gracious"] });
+check("addTags adds to the tags it has (another word for a tag it has changes nothing)", !added.isError && (await slugsOf(songId)) === "christmas,grace,hope", added.text);
+const unknownTag = await tool("update_song", { songId, tags: ["Grace", "Space travel"] });
+check("a name that's no tag is refused, and nothing changes", unknownTag.isError && /Space travel/.test(unknownTag.text) && (await slugsOf(songId)) === "christmas,grace,hope", unknownTag.text);
+const both = await tool("update_song", { songId, tags: ["Grace"], addTags: ["Hope"] });
+check("tags and addTags together are refused", both.isError, both.text);
+const cleared = await tool("update_song", { songId, tags: [] });
+check("tags: [] removes them", !cleared.isError && (await slugsOf(songId)) === "", cleared.text);
+const taggedNew = await tool("create_song", { title: "Agent Carol", artists: ["Agent Band"], language: "en", tags: ["Christmas", "Joie"] });
+check("create_song takes tags too", !taggedNew.isError && (await slugsOf(taggedNew.data.id)) === "christmas,joy", taggedNew.text);
+const notTheirsTags = await tool("update_song", { songId: strangerSong.id, tags: ["Grace"] });
+check("tags can't be put on a song the person can't edit", notTheirsTags.isError && (await api(stranger, "GET", `/song-versions/${strangerSong.id}`)).tags.length === 0, notTheirsTags.text);
+
 const strange = await tool("add_to_set", { setId: strangerSet.id, songId });
 check("the agent can't touch a set the person can't edit", strange.isError && (await api(stranger, "GET", `/setlists/${strangerSet.id}`)).items.length === 0, strange.text);
 await client.close();

@@ -11,10 +11,13 @@ import { songverseAccess } from "../access/songverse-access.js";
 import { assertSongEditor } from "../common/guards/song-version-editor.guard.js";
 import type { AgentCaller } from "./mcp-tools.js";
 import { dateText, id, REMOVES, setAnswer, toolMaker, WRITES } from "./tool-kit.js";
+import { currentTagIds, tagIdsFor } from "./mcp-tags.js";
 
 /** add_to_set's deck, when Slides gives it the field. */
 const deckOf = (args: object): string | undefined => ("deckId" in args && typeof args.deckId === "string" ? args.deckId : undefined);
 const names = (what: string) => z.array(z.string().trim().min(1).max(200)).max(20).optional().describe(what);
+const tagNames = (what: string) => z.array(z.string().trim().min(1).max(100)).max(30).optional().describe(what);
+const TAGS_HINT = "Tag names from list_tags (themes, seasons, occasions, genres), in English or French";
 
 /** What both create_song and update_song take: the song's details, its chart as ChordPro or plain text. */
 const songInput = {
@@ -98,6 +101,7 @@ export class McpWriteTools {
         language: z.string().trim().min(2).max(3).describe("ISO 639-1 code of its words, like en or fr"),
         teamId: id("A team to own it, from whoami (the person must be a member); left out, it's the person's own").optional(),
         organizationId: id("An organisation to own it, from whoami (its admins only); not with teamId").optional(),
+        tags: tagNames(`${TAGS_HINT}. A name that isn't a tag is refused`),
         ...songInput,
       }),
       async (args) => {
@@ -110,6 +114,7 @@ export class McpWriteTools {
           ...(args.teamId && { teamId: args.teamId }),
           ...(args.organizationId && { organizationId: args.organizationId }),
           ...songFields(args),
+          ...(args.tags?.length && { tagIds: await tagIdsFor(this.prisma, this.access, user, args.tags) }),
         });
         const song = await this.songs.create(user, dto);
         return { id: song.id, title: song.title, url: `${app}/library/${song.id}` };
@@ -120,24 +125,33 @@ export class McpWriteTools {
     tool(
       "update_song",
       "Update a song",
-      "Changes a song the person may edit (get_song's canEdit): its details, or its whole chart from ChordPro or plain text. Only what's given changes. Give the revision get_song returned, so a change someone made since isn't overwritten. Every change is in the song's history, where it can be undone.",
+      "Changes a song the person may edit (get_song's canEdit): its details, its tags, or its whole chart from ChordPro or plain text. Only what's given changes. Give the revision get_song returned, so a change someone made since isn't overwritten. Every change to its chart and details is in the song's history, where it can be undone; tags aren't, but get_song shows them.",
       z.strictObject({
         songId: id("The song's id, from search_songs or get_song"),
         revision: z.number().int().min(0).optional().describe("get_song's revision: refused if the song was saved since"),
         title: z.string().trim().min(1).max(300).optional(),
         artists: z.array(z.string().trim().min(1).max(200)).max(10).optional().describe("Replaces its artists; empty when they aren't known"),
         language: z.string().trim().min(2).max(3).optional(),
+        tags: tagNames(`${TAGS_HINT}: replaces the song's tags ([] removes them). A name that isn't a tag is refused`),
+        addTags: tagNames(`${TAGS_HINT}: added to the tags it has. Not with tags`),
         ...songInput,
       }),
       async (args) => {
         // What the route's SongVersionEditorGuard checks: the service trusts its caller to have.
         await assertSongEditor(this.prisma, this.access, user, args.songId);
+        if (args.tags && args.addTags) throw new BadRequestException("Give tags (to replace the song's) or addTags (to add to them), not both.");
+        const tagIds = args.tags
+          ? await tagIdsFor(this.prisma, this.access, user, args.tags)
+          : args.addTags
+            ? [...new Set([...(await currentTagIds(this.prisma, this.access, user, args.songId)), ...(await tagIdsFor(this.prisma, this.access, user, args.addTags))])]
+            : undefined;
         const dto = UpdateSongVersionSchema.parse({
           ...(args.revision !== undefined && { revision: args.revision }),
           ...(args.title !== undefined && { title: args.title }),
           ...(args.artists !== undefined && { artists: args.artists }),
           ...(args.language !== undefined && { language: args.language }),
           ...songFields(args),
+          ...(tagIds && { tagIds }),
         });
         const song = await this.songs.update(user, args.songId, dto);
         return { id: song.id, title: song.title, revision: readSongDocument(song.documentJson).revision, url: `${app}/library/${song.id}` };
