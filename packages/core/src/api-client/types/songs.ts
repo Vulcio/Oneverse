@@ -179,6 +179,12 @@ export interface ArtistCount {
   imageUrl: string | null;
 }
 
+/** How many of the songs the user can see have a tag (issue #1021). */
+export interface TagCount {
+  tagId: string;
+  songCount: number;
+}
+
 /** An artist's page (issue #86). */
 export interface ArtistDetail {
   id: string | null;

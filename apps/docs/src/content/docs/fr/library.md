@@ -40,6 +40,8 @@ Pour chercher, utilisez **Rechercher** en haut de chaque page, ou le champ au-de
 
 Les étiquettes disent de quoi parle un chant et quand il convient, pour trouver des chants pour un déroulé : des **thèmes** (amour, espérance, deuil, liberté, grâce, la croix...), rangés en groupes comme **Amour et relations**, **Épreuves** ou **Salut** ; une **saison** (Noël, Pâques, l'été...) ; une **occasion** (un mariage, des funérailles, la sainte cène, l'ouverture...) ; et un **genre** (pop, gospel, cantique, louange contemporaine...). Elles valent pour toute musique, pas seulement la louange. Choisissez-les dans les **Infos** du chant : en tapant, on trouve une étiquette par n'importe lequel de ses noms, en français ou en anglais (« grâce », « grace » et « faveur » trouvent tous **Grâce**). Le filtre **Toutes les étiquettes** les range par groupe.
 
+**Étiquettes**, dans la barre latérale de la bibliothèque, montre toutes les étiquettes des chants que vous voyez, rangées de la même façon, chacune avec le nombre de chants qui l'ont, et les plus utilisées en haut. La zone de recherche trouve une étiquette par n'importe lequel de ses noms, et **Afficher les étiquettes sans chant** montre aussi les autres. Une étiquette ouvre **Chants** avec seulement ses chants. Le champ de recherche en haut de chaque page (**Ctrl K**) trouve aussi les étiquettes : tapez **noël** ou **espérance**.
+
 ## Artistes
 
 **Artistes** montre toutes les personnes créditées comme artiste sur les chants que vous pouvez voir, en grille : sa photo (ou ses initiales), son nom et son nombre de chants ; la recherche les filtre. Les noms écrits différemment (avec ou sans majuscules ou accents) comptent pour un seul artiste.

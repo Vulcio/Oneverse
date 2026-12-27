@@ -7,6 +7,7 @@ const PAGES: [RegExp, string][] = [
   [/^\/library\/[^/]+\/live/, "sets"],
   [/^\/library\/new/, "library"],
   [/^\/library\/artists/, "library"],
+  [/^\/library\/tags/, "library"],
   [/^\/library\/progressions/, "library"],
   [/^\/library\/songs/, "library"],
   // The bin (issue #340).

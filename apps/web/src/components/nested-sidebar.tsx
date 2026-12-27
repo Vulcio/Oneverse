@@ -35,6 +35,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Star,
+  Tags,
   Trash2,
   UsersRound,
   Waypoints,
@@ -1110,6 +1111,8 @@ function LibraryListsPanel({ title, pathname, songbooks, songbookCount, phone, o
           {row("songs", <Music />, t("nav.songs"), onSongs && !listId && !favorites, { to: "/library/songs" }, counts?.songs)}
           {row("favorites", <Star />, t("library.home.favorites"), onSongs && favorites, { to: "/library/songs", search: { favorites: true } }, counts?.favorites)}
           {row("artists", <MicVocal />, t("nav.artists"), pathname.startsWith("/library/artists"), { to: "/library/artists" }, counts?.artists)}
+          {/* Songs by theme, season, occasion and genre (issue #1021). */}
+          {row("tags", <Tags />, t("nav.tags"), pathname === "/library/tags", { to: "/library/tags" })}
           {/* Songs by chord progression (issue #204). */}
           {row("progressions", <Waypoints />, t("nav.progressions"), pathname === "/library/progressions", { to: "/library/progressions" })}
           {smartLists.map((list) => row(list.id, <ListFilter />, list.name, onSongs && listId === list.id, { to: "/library/songs", search: smartListSearch(list) }))}

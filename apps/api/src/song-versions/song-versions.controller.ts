@@ -77,6 +77,12 @@ export class SongVersionsController {
     return this.songVersionsService.artistsForUser(user, query ?? "");
   }
 
+  /** How many of the songs you can see have each tag (issue #1021): Library > Tags. */
+  @Get("tags")
+  tags(@SignedIn() user: AuthenticatedUser): ReturnType<SongVersionsService["tagCountsForUser"]> {
+    return this.songVersionsService.tagCountsForUser(user);
+  }
+
   /** Names already credited on songs you can see, for autocomplete. */
   @Get("credits")
   searchCredits(

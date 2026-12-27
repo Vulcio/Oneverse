@@ -1,6 +1,7 @@
+import { tagLabel, tagMatchesQuery, tagPickerGroups, type LocaleValue, type Tag, type TagCount } from "@oneverse/core";
 import { deckYouTubePicture, defaultPassageBooks, foldSearchWords, formatSongbookReference, partialEntryDigits, searchedYouTubeLink, SONGBOOK_HIT_LIMITS, suggestPassages, type LyricsMatch, type SongbookEntryHit } from "@oneverse/core";
 import { useNavigate, useRouteContext, useRouter, useRouterState } from "@tanstack/react-router";
-import { BookOpen, BookText, Hash, LayoutGrid, ListEnd, ListMusic, ListPlus, Music, Quote, RadioTower, Search, Users, Video, type LucideIcon } from "lucide-react";
+import { BookOpen, BookText, Hash, LayoutGrid, ListEnd, ListMusic, ListPlus, Music, Quote, RadioTower, Search, Tag as TagIcon, Users, Video, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useMyOrganizations } from "@oneverse/planning/organizations";
@@ -23,7 +24,7 @@ const OTHER_LIMIT = 5;
 // Songbook references beside a song: the first two, then "+2".
 const SHOWN_REFERENCES = 2;
 
-type Kind = "youtube" | "live" | "passages" | "entries" | "entriesPrefix" | "entriesContains" | "songs" | "lyrics" | "sets" | "songbooks" | "teams" | "apps";
+type Kind = "youtube" | "live" | "passages" | "entries" | "entriesPrefix" | "entriesContains" | "songs" | "lyrics" | "tags" | "sets" | "songbooks" | "teams" | "apps";
 interface Result {
   kind: Kind;
   id: string;
@@ -39,7 +40,7 @@ interface Result {
   /** Found in the lyrics: the line, shown under the title. */
   lyrics?: LyricsMatch;
 }
-const ICONS: Record<Kind, LucideIcon> = { youtube: Video, live: RadioTower, passages: BookText, entries: Hash, entriesPrefix: Hash, entriesContains: Hash, songs: Music, lyrics: Quote, sets: ListMusic, songbooks: BookOpen, teams: Users, apps: LayoutGrid };
+const ICONS: Record<Kind, LucideIcon> = { youtube: Video, live: RadioTower, passages: BookText, entries: Hash, entriesPrefix: Hash, entriesContains: Hash, songs: Music, lyrics: Quote, tags: TagIcon, sets: ListMusic, songbooks: BookOpen, teams: Users, apps: LayoutGrid };
 
 
 /**
@@ -143,6 +144,29 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
   // A YouTube link (issue #997): the sets its video can go in, and nothing else.
   const youtube = useMemo(() => searchedYouTubeLink(query), [query]);
   const { q, lyricsQuery, songs, entries, lyrics, searching } = useSongSearch(youtube ? "" : query, { inLyrics, moreEntries, limit: SONG_LIMIT });
+  // The tags on songs one can see (issue #1021), found by any of their names; one opens its songs.
+  const [tags, setTags] = useState<{ tags: Tag[]; counts: TagCount[] } | null>(null);
+  useEffect(() => {
+    let live = true;
+    Promise.all([apiClient.listTags(), apiClient.tagCounts()])
+      .then(([all, counts]) => live && setTags({ tags: all, counts }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  const foundTags = useMemo(() => {
+    if (!tags || !q) return [];
+    const counts = new Map(tags.counts.map((count) => [count.tagId, count.songCount]));
+    const locale = i18n.language as LocaleValue;
+    return tagPickerGroups(
+      tags.tags.filter((tag) => counts.has(tag.id) && tagMatchesQuery(tag, query)),
+      locale,
+      tags.counts.map((count) => count.tagId),
+    )
+      .flatMap((group) => group.tags.map((tag) => ({ tag, label: tagLabel(tag, locale), group: group.label, songCount: counts.get(tag.id) ?? 0 })))
+      .slice(0, OTHER_LIMIT);
+  }, [tags, q, query, i18n.language]);
   // Another search: the first of each group of numbers again.
   useEffect(() => setMoreEntries(false), [q]);
 
@@ -259,6 +283,13 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
           add: addToSet(found.id),
         songId: found.id,
         })),
+      ...foundTags.map(({ tag, label, group, songCount }) => ({
+        kind: "tags" as const,
+        id: tag.id,
+        label,
+        detail: `${group} · ${t("library.songCount", { count: songCount })}`,
+        open: go(() => void navigate({ to: "/library/songs", search: { tagId: tag.id } })),
+      })),
       ...sortSets(setlists, q)
         .filter((set) => !q || matches(setlistTitle(set, t, i18n.language), set.name, set.teamName))
         .slice(0, OTHER_LIMIT)
@@ -306,7 +337,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
         : []),
     ];
     return byKind;
-  }, [youtube, onSet, adding, passages, entries, songs, lyrics, setlists, songbooks, teams, apps, appName, q, mode, t, i18n.language, navigate, router, onDone, liveSet, playingItemId, syncSet, sync.setId, sync.status, sync.leading]);
+  }, [youtube, onSet, adding, passages, entries, songs, lyrics, foundTags, setlists, songbooks, teams, apps, appName, q, mode, t, i18n.language, navigate, router, onDone, liveSet, playingItemId, syncSet, sync.setId, sync.status, sync.leading]);
 
   function onKeyDown(event: ReactKeyboardEvent) {
     // Alt+L: in the lyrics too, or not (by the key's place: a Mac's Option+L types "¬").
@@ -315,7 +346,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
     event.preventDefault();
   }
 
-  const groups = (["youtube", "live", "passages", "entries", "entriesPrefix", "entriesContains", "songs", "lyrics", "sets", "songbooks", "teams", "apps"] as const)
+  const groups = (["youtube", "live", "passages", "entries", "entriesPrefix", "entriesContains", "songs", "lyrics", "tags", "sets", "songbooks", "teams", "apps"] as const)
     .map((kind) => ({ kind, items: results.filter((result) => result.kind === kind) }))
     .filter((group) => group.items.length > 0);
 

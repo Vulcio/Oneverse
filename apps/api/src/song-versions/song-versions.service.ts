@@ -378,6 +378,16 @@ export class SongVersionsService {
     return [...byName.values()].sort((a, b) => byLetter.compare(a.name, b.name));
   }
 
+  /** The songs the user can see, counted per tag (issue #1021); tags on none are left out. */
+  async tagCountsForUser(user: AuthenticatedUser): Promise<{ tagId: string; songCount: number }[]> {
+    const groups = await this.prisma.client.songVersionTag.groupBy({
+      by: ["tagId"],
+      where: { songVersion: await this.access.songsVisibleTo(user) },
+      _count: { _all: true },
+    });
+    return groups.map((group) => ({ tagId: group.tagId, songCount: group._count._all }));
+  }
+
   /** How many songs, and distinct artists, the user can see - for the dashboard. */
   async statsForUser(user: AuthenticatedUser): Promise<{ songCount: number; artistCount: number; ownSongCount: number; favoriteCount: number }> {
     const where = await this.access.songsVisibleTo(user);

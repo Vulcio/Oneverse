@@ -15,7 +15,7 @@ import type { Attachment, AttachmentAudience, AttachmentType, AttachmentVisibili
 import type { SongNote, SongNotes } from "../types/notes.js";
 import type { SongPublication, SongRevisionDetail, SongRevisionEntry, Submission, Suggestion, SuggestionDetail } from "../types/song-changes.js";
 import type { SongMoveResult, SongOrganizationShare, SongShare, SongTeamShare } from "../types/song-sharing.js";
-import type { ArtistCount, ArtistDetail, ArtworkCandidate, BinnedSong, CreateSongVersionInput, CreditSuggestion, LibraryHome, LinkCandidate, LinkSearchServices, ListSongVersionsQuery, MetadataSearchResult, SmartList, SmartListFilters, SongLink, SongMatch, SongNeighbors, SongOwnershipRequest, SongPage, SongRepeat, SongUsage, SongVersionDetail, SongVersionLink, SongVersionSongbookMembership, SongVersionSummary, StreamingLinkType, Tag, UpdateSongVersionInput, WorkDetail } from "../types/songs.js";
+import type { ArtistCount, TagCount, ArtistDetail, ArtworkCandidate, BinnedSong, CreateSongVersionInput, CreditSuggestion, LibraryHome, LinkCandidate, LinkSearchServices, ListSongVersionsQuery, MetadataSearchResult, SmartList, SmartListFilters, SongLink, SongMatch, SongNeighbors, SongOwnershipRequest, SongPage, SongRepeat, SongUsage, SongVersionDetail, SongVersionLink, SongVersionSongbookMembership, SongVersionSummary, StreamingLinkType, Tag, UpdateSongVersionInput, WorkDetail } from "../types/songs.js";
 import type { EndpointContext } from "./context.js";
 
 export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetrying }: EndpointContext) {
@@ -67,6 +67,7 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
     /** The user opened the song (Recently viewed, and their teams' Popular). */
     recordSongView: (songVersionId: string) => request<void>(`/song-versions/${songVersionId}/views`, { method: "POST" }),
     setFavorite: (songVersionId: string, on: boolean) => request<void>(`/song-versions/${songVersionId}/favorite`, { method: on ? "PUT" : "DELETE" }),
+    tagCounts: () => request<TagCount[]>("/song-versions/tags"),
     listArtists: (q?: string) => request<ArtistCount[]>(`/song-versions/artists${q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
     getArtist: (name: string) => request<ArtistDetail>(`/artists/detail?${new URLSearchParams({ name })}`),
     /** Asks the providers about them: once for anyone, again (`force`) for admins. */
