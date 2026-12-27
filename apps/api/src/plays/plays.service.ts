@@ -1,10 +1,12 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { SongVersionsService } from "../song-versions/song-versions.service.js";
 import { currentAgent } from "../agents/agent-context.js";
 import { SongRequestLibraryService } from "../setlists/song-request-library.service.js";
+import { SongbooksService } from "../songbooks/songbooks.service.js";
+import { songverseAccess } from "../access/songverse-access.js";
 
 /** The most plays one import takes. */
 export const PLAYS_PER_IMPORT = 200;
@@ -47,14 +49,25 @@ export interface PlayRow {
   position?: number;
 }
 
+/** A number of a songbook made from a catalogue that no one has started yet. */
+interface PendingEntry {
+  songbookId: string;
+  songbook: string;
+  catalogEntryId: string;
+  number: string;
+  title: string;
+}
+
 /** What a row came to: the song it matched, or why not. */
 export interface RowResult {
   row: number;
   date: string;
-  outcome: "matched" | "unmatched" | "alreadyRecorded" | "refused";
+  outcome: "matched" | "fromCatalog" | "unmatched" | "alreadyRecorded" | "refused";
   song?: { id: string; title: string; matchedBy: "id" | "songbook" | "ccli" | "title" };
   /** Unmatched: the songs it could be, to pick from and send again by id. */
   candidates?: { id: string; title: string; artists: string[] }[];
+  /** fromCatalog: the songbook entry no one has started yet, which the import starts (a blank song, as Start does). */
+  catalogEntry?: { songbookId: string; songbook: string; number: string; title: string };
   eventType?: { id: string | null; name: string };
   reason?: string;
 }
@@ -80,6 +93,7 @@ export class PlaysService {
     private readonly access: AccessPolicyService,
     private readonly songs: SongVersionsService,
     private readonly requests: SongRequestLibraryService,
+    private readonly songbooks: SongbooksService,
   ) {}
 
   /** Whoever runs the team: its admins, its organisation's, the server's - as for its events. */
@@ -99,7 +113,7 @@ export class PlaysService {
    * each row would be. Unmatched rows are kept by their title unless
    * `skipUnmatched`, so a song added later still knows it was sung.
    */
-  async importPlays(user: AuthenticatedUser, teamId: string, rows: PlayRow[], options: { dryRun?: boolean; skipUnmatched?: boolean; requestMissing?: boolean; note?: string } = {}) {
+  async importPlays(user: AuthenticatedUser, teamId: string, rows: PlayRow[], options: { dryRun?: boolean; skipUnmatched?: boolean; requestMissing?: boolean; startFromCatalog?: boolean; note?: string } = {}) {
     const team = await this.assertRuns(user, teamId);
     if (rows.length === 0) throw new BadRequestException(["plays must have at least one row"]);
     if (rows.length > PLAYS_PER_IMPORT) throw new BadRequestException([`plays must have at most ${PLAYS_PER_IMPORT} rows: send the rest in another import`]);
@@ -117,6 +131,8 @@ export class PlaysService {
     const songCache = new Map<string, Awaited<ReturnType<typeof this.matchSong>>>();
     const books = await this.access.songbooksVisibleTo(user);
     const entriesCache = new Map<string, Map<string, { id: string; title: string; workId: string; ccli: string | null }>>();
+    const pendingCache = new Map<string, Map<string, PendingEntry>>();
+    const startFromCatalog = options.startFromCatalog !== false;
     /** The songs of the person's songbooks with this abbreviation, by number. */
     let entriesRead = false;
     const entriesOf = async (abbreviation: string) => {
@@ -132,12 +148,36 @@ export class PlaysService {
           entriesCache.set(key, byCode);
           byCode.set(entryCode(entry.entryCode!), entry.songVersion);
         }
+        // A songbook made from a catalogue lists numbers no one has started: those the person may start (they can change the songbook) can be started.
+        if (startFromCatalog && (await songverseAccess(this.prisma.client, user)).has) {
+          const fromCatalogs = await this.prisma.client.songbook.findMany({
+            where: { AND: [books, { abbreviation: { not: null }, sourceCatalogId: { not: null } }] },
+            select: { id: true, name: true, abbreviation: true, sourceCatalogId: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, entries: { where: { entryCode: { not: null } }, select: { entryCode: true } } },
+            orderBy: { createdAt: "asc" },
+          });
+          for (const book of fromCatalogs) {
+            if (!(await this.access.canEditSongbook(user, book)) && !(await this.access.canEdit(user, book))) continue;
+            const key = foldText(book.abbreviation ?? "").replace(/ /g, "");
+            const started = new Set(book.entries.map((entry) => entryCode(entry.entryCode!)));
+            const byCode = pendingCache.get(key) ?? new Map<string, PendingEntry>();
+            pendingCache.set(key, byCode);
+            const catalogEntries = await this.prisma.client.songbookCatalogEntry.findMany({ where: { catalogId: book.sourceCatalogId! }, select: { id: true, entryCode: true, title: true } });
+            for (const entry of catalogEntries) {
+              const code = entryCode(entry.entryCode);
+              if (!started.has(code) && !byCode.has(code)) byCode.set(code, { songbookId: book.id, songbook: book.name, catalogEntryId: entry.id, number: entry.entryCode, title: entry.title });
+            }
+          }
+        }
       }
-      return entriesCache.get(abbreviation) ?? new Map<string, { id: string; title: string; workId: string; ccli: string | null }>();
+      return {
+        songs: entriesCache.get(abbreviation) ?? new Map<string, { id: string; title: string; workId: string; ccli: string | null }>(),
+        pending: pendingCache.get(abbreviation) ?? new Map<string, PendingEntry>(),
+      };
     };
     const results: (RowResult & {
       data?: { songVersionId: string | null; workId: string | null; title: string; ccli: string | null; typeId: string | null; typeName: string | null; key: string | null; position: number | null; date: Date };
       asked?: { artist: string | null; songbook: string | null };
+      pending?: PendingEntry;
     })[] = [];
     for (const [index, row] of rows.entries()) {
       const result: (typeof results)[number] = { row: index + 1, date: row.date, outcome: "matched" };
@@ -165,11 +205,15 @@ export class PlaysService {
       const type = typeName ? typeByName.get(foldText(typeName)) : undefined;
       if (typeName) result.eventType = { id: type?.id ?? null, name: type?.name ?? typeName };
       if (match.song) result.song = { id: match.song.id, title: match.song.title, matchedBy: match.by };
-      else Object.assign(result, { outcome: "unmatched", candidates: match.candidates, asked: { artist: row.artist?.trim() || null, songbook: row.songbook?.trim() || null } });
+      else if (match.pending) {
+        result.outcome = "fromCatalog";
+        result.pending = match.pending;
+        result.catalogEntry = { songbookId: match.pending.songbookId, songbook: match.pending.songbook, number: match.pending.number, title: match.pending.title };
+      } else Object.assign(result, { outcome: "unmatched", candidates: match.candidates, asked: { artist: row.artist?.trim() || null, songbook: row.songbook?.trim() || null } });
       result.data = {
         songVersionId: match.song?.id ?? null,
         workId: match.song?.workId ?? null,
-        title: match.song?.title ?? (row.title?.trim() || row.songbook?.trim() || `CCLI ${digits(row.ccli ?? "")}`),
+        title: match.song?.title ?? match.pending?.title ?? (row.title?.trim() || row.songbook?.trim() || `CCLI ${digits(row.ccli ?? "")}`),
         ccli: match.song?.ccli ?? (row.ccli ? digits(row.ccli) || null : null),
         typeId: type?.id ?? null,
         typeName: type?.name ?? typeName,
@@ -184,25 +228,29 @@ export class PlaysService {
     const existing = datesIn.length
       ? await this.prisma.client.songPlay.findMany({ where: { teamId, date: { in: datesIn } }, select: { date: true, workId: true, title: true } })
       : [];
-    const playKey = (date: Date, workId: string | null, title: string) => `${isoDate(date)}|${workId ?? `title:${foldText(title)}`}`;
+    const playKey = (date: Date, workId: string | null, title: string, pending?: PendingEntry) => `${isoDate(date)}|${pending ? `entry:${pending.catalogEntryId}` : (workId ?? `title:${foldText(title)}`)}`;
     const seen = new Set(existing.map((play) => playKey(play.date, play.workId, play.title)));
     for (const result of results) {
       if (!result.data) continue;
-      const key = playKey(result.data.date, result.data.workId, result.data.title);
+      const key = playKey(result.data.date, result.data.workId, result.data.title, result.pending);
       if (seen.has(key)) {
         result.outcome = "alreadyRecorded";
         delete result.data;
       } else seen.add(key);
     }
 
-    const toWrite = results.filter((result) => result.data && (result.outcome === "matched" || (result.outcome === "unmatched" && !options.skipUnmatched)));
+    const toWrite = results.filter((result) => result.data && (result.outcome === "matched" || result.outcome === "fromCatalog" || (result.outcome === "unmatched" && !options.skipUnmatched)));
     const summary = {
       matched: results.filter((result) => result.outcome === "matched").length,
+      fromCatalog: results.filter((result) => result.outcome === "fromCatalog").length,
       unmatched: results.filter((result) => result.outcome === "unmatched").length,
       alreadyRecorded: results.filter((result) => result.outcome === "alreadyRecorded").length,
       refused: results.filter((result) => result.outcome === "refused").length,
     };
-    const rowsOut = results.map(({ data: _data, asked: _asked, ...rest }) => rest);
+    const rowsOut = results.map(({ data: _data, asked: _asked, pending: _pending, ...rest }) => rest);
+    // The catalogue entries to start, once each.
+    const toStart = new Map<string, PendingEntry>();
+    for (const result of toWrite) if (result.pending) toStart.set(result.pending.catalogEntryId, result.pending);
     // The songs not in Songverse, once each: what a request asks for (by its title, with how often it was sung).
     const missing = new Map<string, { title: string; artist: string | null; songbook: string | null; dates: string[]; rows: typeof results }>();
     if (options.requestMissing && !options.skipUnmatched)
@@ -214,7 +262,23 @@ export class PlaysService {
         one.dates.push(result.date);
         one.rows.push(result);
       }
-    if (options.dryRun || toWrite.length === 0) return { team: { id: team.id, name: team.name }, written: 0, dryRun: !!options.dryRun, ...summary, ...(missing.size && { requestsToAsk: missing.size }), rows: rowsOut, importId: null };
+    if (options.dryRun || toWrite.length === 0) return { team: { id: team.id, name: team.name }, written: 0, dryRun: !!options.dryRun, ...summary, ...(missing.size && { requestsToAsk: missing.size }), ...(toStart.size && { songsToStart: toStart.size }), rows: rowsOut, importId: null };
+
+    // Started first, as Start in the songbook does (each its own write): an import that then fails leaves blank songs a later import counts.
+    for (const pending of toStart.values()) {
+      const started = await this.songbooks.materializeEntry(pending.songbookId, pending.catalogEntryId).catch((error: unknown) => {
+        // Started meanwhile (by someone in the songbook, or another import): use that song.
+        if (error instanceof ConflictException) return null;
+        throw error;
+      });
+      const songVersionId =
+        started?.songVersionId ??
+        (await this.prisma.client.songbookEntry.findFirst({ where: { songbookId: pending.songbookId, entryCode: pending.number }, select: { songVersionId: true } }))?.songVersionId;
+      const song = songVersionId ? await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { id: true, title: true, workId: true, ccli: true } }) : null;
+      for (const result of toWrite)
+        if (result.pending?.catalogEntryId === pending.catalogEntryId && song) Object.assign(result.data!, { songVersionId: song.id, workId: song.workId, title: song.title, ccli: song.ccli });
+      for (const result of results) if (result.pending?.catalogEntryId === pending.catalogEntryId && song) result.song = { id: song.id, title: song.title, matchedBy: "songbook" };
+    }
 
     const batch = await this.prisma.client.$transaction(async (tx) => {
       const created = await tx.songPlayImport.create({ data: { teamId, createdByUserId: user.id, viaApp: currentAgent()?.name ?? null, note: options.note?.trim() || null }, select: { id: true } });
@@ -229,7 +293,7 @@ export class PlaysService {
       await tx.songPlay.createMany({ data: toWrite.map((result) => ({ ...result.data!, teamId, source: "IMPORT" as const, importId: created.id, songRequestId: requestOf.get(result) ?? null })) });
       return { id: created.id, requests: new Set(requestOf.values()).size };
     });
-    return { team: { id: team.id, name: team.name }, written: toWrite.length, dryRun: false, ...summary, ...(batch.requests && { requestsAsked: batch.requests }), rows: rowsOut, importId: batch.id };
+    return { team: { id: team.id, name: team.name }, written: toWrite.length, dryRun: false, ...summary, ...(batch.requests && { requestsAsked: batch.requests }), ...(toStart.size && { songsStarted: toStart.size }), rows: results.map(({ data: _data, asked: _asked, pending: _pending, ...rest }) => rest), importId: batch.id };
   }
 
   /** The song a row names, among those the person can see. */
@@ -237,11 +301,12 @@ export class PlaysService {
     user: AuthenticatedUser,
     visible: Awaited<ReturnType<AccessPolicyService["songsVisibleTo"]>>,
     row: PlayRow,
-    entriesOf: (abbreviation: string) => Promise<Map<string, { id: string; title: string; workId: string; ccli: string | null }>>,
+    entriesOf: (abbreviation: string) => Promise<{ songs: Map<string, { id: string; title: string; workId: string; ccli: string | null }>; pending: Map<string, PendingEntry> }>,
   ): Promise<
     | { refused: string }
-    | { song: { id: string; title: string; workId: string; ccli: string | null }; by: "id" | "songbook" | "ccli" | "title"; candidates?: undefined }
-    | { song: null; by?: undefined; candidates: { id: string; title: string; artists: string[] }[] }
+    | { song: { id: string; title: string; workId: string; ccli: string | null }; by: "id" | "songbook" | "ccli" | "title"; candidates?: undefined; pending?: undefined }
+    | { song: null; by?: undefined; candidates?: undefined; pending: PendingEntry }
+    | { song: null; by?: undefined; candidates: { id: string; title: string; artists: string[] }[]; pending?: undefined }
   > {
     const select = { id: true, title: true, workId: true, ccli: true } as const;
     if (row.songId) {
@@ -249,17 +314,17 @@ export class PlaysService {
       return song ? { song, by: "id" } : { refused: `no song ${row.songId} the person can see` };
     }
     const number = row.songbook ? songbookNumber(row.songbook) : null;
-    if (number) {
-      const song = (await entriesOf(number.abbreviation)).get(number.code);
-      if (song) return { song, by: "songbook" };
-    }
+    const entries = number ? await entriesOf(number.abbreviation) : null;
+    const song = number && entries?.songs.get(number.code);
+    if (song) return { song, by: "songbook" };
     const ccli = row.ccli ? digits(row.ccli) : "";
     if (ccli) {
       const song = await this.prisma.client.songVersion.findFirst({ where: { AND: [{ ccli }, visible] }, select, orderBy: { createdAt: "asc" } });
       if (song) return { song, by: "ccli" };
     }
     const title = row.title?.trim();
-    if (!title) return { song: null, candidates: [] };
+    const pending = number ? entries?.pending.get(number.code) : undefined;
+    if (!title) return pending ? { song: null, pending } : { song: null, candidates: [] };
     const found = await this.songs.findVisibleToUser(user, { q: title, page: 1, pageSize: 8 });
     const wanted = foldText(title);
     const artist = row.artist ? foldText(row.artist) : null;
@@ -272,6 +337,7 @@ export class PlaysService {
       const song = byArtist[0]!;
       return { song: { id: song.id, title: song.title, workId: song.workId, ccli: song.ccli }, by: "title" };
     }
+    if (pending) return { song: null, pending };
     return { song: null, candidates: (byArtist.length ? byArtist : found.items).slice(0, 5).map((song) => ({ id: song.id, title: song.title, artists: artistsOf(song) })) };
   }
 

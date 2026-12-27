@@ -107,6 +107,27 @@ check("…its plays are the new song's now", sql(`select count(*) from "SongPlay
 check("…so get_song counts them", (await asMember.call("get_song", { songId: psalm.id })).data?.playedByTeams?.[0]?.total === 2);
 check("(that batch taken back)", !(await asLead.call("undo_play_import", { importId: asked.data?.importId })).isError);
 
+// --- A number of a songbook made from a catalogue that no one has started yet is started (brice's JEM songbook)
+// Letters only, as songbook numbers in files are (JEM0850): the stamp spelt in letters.
+const catAbbr = `CT${String(stamp % 100000).replace(/\d/g, (digit) => "ABCDEFGHIJ"[digit])}`;
+const catalog = (await call(admin, "POST", "/songbook-catalogs", { name: `Plays catalogue ${stamp}`, abbreviation: catAbbr })).body;
+await call(admin, "POST", `/songbook-catalogs/${catalog.id}/entries/import`, { content: "Number,Title\n7,Catalogue Seven\n8,Catalogue Eight\n" });
+const fromCatalog = (await call(lead, "POST", "/songbooks/import-from-catalog", { catalogId: catalog.id, teamId: team.id })).body;
+const catRows = [
+  { date: day(-120), songbook: `${catAbbr}0007`, title: "Catalogue Seven" },
+  { date: day(-127), songbook: `${catAbbr} 7`, title: "Catalogue Seven" },
+];
+const catDry = await asLead.call("record_plays", { teamId: team.id, plays: catRows, dryRun: true });
+check("dryRun: a number no one has started is listed as fromCatalog, to start once", !catDry.isError && catDry.data?.fromCatalog === 2 && catDry.data.songsToStart === 1 && catDry.data.rows[0].catalogEntry?.songbookId === fromCatalog.id && catDry.data.rows[0].catalogEntry.title === "Catalogue Seven", catDry.text.slice(0, 500));
+check("…and nothing is started yet", sql(`select count(*) from "SongbookEntry" where "songbookId"='${fromCatalog.id}'`) === "0");
+check("with startFromCatalog: false it stays unmatched", (await asLead.call("record_plays", { teamId: team.id, plays: catRows, dryRun: true, startFromCatalog: false })).data?.unmatched === 2);
+const catWritten = await asLead.call("record_plays", { teamId: team.id, plays: catRows });
+const seven = sql(`select "songVersionId" from "SongbookEntry" where "songbookId"='${fromCatalog.id}' and "entryCode"='7'`);
+check("the import starts the song in that songbook, once", !catWritten.isError && catWritten.data?.songsStarted === 1 && seven && catWritten.data.rows[0].song?.id === seven, catWritten.text.slice(0, 400));
+check("…and both plays are that song's", sql(`select count(*) from "SongPlay" where "songVersionId"='${seven}'`) === "2");
+check("…the number not in the file stays unstarted", sql(`select count(*) from "SongbookEntry" where "songbookId"='${fromCatalog.id}'`) === "1");
+check("(that batch taken back)", !(await asLead.call("undo_play_import", { importId: catWritten.data?.importId })).isError);
+
 // --- Listing and taking back
 const listed = await asLead.call("list_play_imports", { teamId: team.id });
 check("list_play_imports shows the batch: by whom, through which app, how many, which days", listed.data?.imports?.[0]?.id === written.data?.importId && listed.data.imports[0].plays === 4 && listed.data.imports[0].viaApp === "Plays Agent" && listed.data.imports[0].from === day(-70), listed.text.slice(0, 400));
