@@ -1,15 +1,13 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { readSongDocument, transposeKey } from "@oneverse/core";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { SongVersionsService } from "../song-versions/song-versions.service.js";
 import { currentAgent } from "../agents/agent-context.js";
+import { SongRequestLibraryService } from "../setlists/song-request-library.service.js";
 
 /** The most plays one import takes. */
 export const PLAYS_PER_IMPORT = 200;
-/** How many past dates one pass of the record writes, so a first run over years of dates goes in steps. */
-const DATES_PER_PASS = 200;
 
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 const startOfTodayUtc = () => {
@@ -25,11 +23,22 @@ export const foldText = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 const digits = (ccli: string) => ccli.replace(/\D/g, "");
+/**
+ * A songbook number as people write it - "JEM0850", "JEM 850", "JEMK-135" - as
+ * the songbook's abbreviation and its number without leading zeros; null when
+ * it isn't one.
+ */
+export function songbookNumber(text: string): { abbreviation: string; code: string } | null {
+  const match = /^\s*([\p{L}][\p{L}.]*)[\s\-#n°.]*0*(\d+[a-z]?)\s*$/iu.exec(text);
+  return match ? { abbreviation: foldText(match[1]!).replace(/ /g, ""), code: match[2]!.toLowerCase() } : null;
+}
+const entryCode = (code: string) => code.trim().toLowerCase().replace(/^0+(?=\d)/, "");
 
-/** One past play, as an import gives it: a song by id, or by CCLI number or title (and artist). */
+/** One past play, as an import gives it: a song by id, or by songbook number, CCLI number or title (and artist). */
 export interface PlayRow {
   date: string;
   songId?: string;
+  songbook?: string;
   ccli?: string;
   title?: string;
   artist?: string;
@@ -43,7 +52,7 @@ export interface RowResult {
   row: number;
   date: string;
   outcome: "matched" | "unmatched" | "alreadyRecorded" | "refused";
-  song?: { id: string; title: string; matchedBy: "id" | "ccli" | "title" };
+  song?: { id: string; title: string; matchedBy: "id" | "songbook" | "ccli" | "title" };
   /** Unmatched: the songs it could be, to pick from and send again by id. */
   candidates?: { id: string; title: string; artists: string[] }[];
   eventType?: { id: string | null; name: string };
@@ -60,11 +69,9 @@ export interface PlayCounts {
 }
 
 /**
- * The songs teams sang (issue #1028, part of #464). Each past event date with
- * a set goes in the record once, the first time it's over (the Worker, every
- * few hours); an organisation's event's shared set counts for each group whose
- * date it is. Past plays can also be imported in batches, by whoever runs the
- * team, and a batch taken back whole.
+ * The songs teams sang (issue #1028, part of #464): past plays imported in
+ * batches by whoever runs the team, a batch taken back whole, and how often
+ * songs were sung. The record of the teams' own dates is PlaysRecorder's.
  */
 @Injectable()
 export class PlaysService {
@@ -72,68 +79,8 @@ export class PlaysService {
     private readonly prisma: PrismaService,
     private readonly access: AccessPolicyService,
     private readonly songs: SongVersionsService,
+    private readonly requests: SongRequestLibraryService,
   ) {}
-
-  /** Writes the plays of past event dates not recorded yet; how many dates it did. Runs until none are left. */
-  async recordPastDates(): Promise<number> {
-    let done = 0;
-    for (;;) {
-      const count = await this.recordSome();
-      done += count;
-      if (count < DATES_PER_PASS) return done;
-    }
-  }
-
-  private async recordSome(): Promise<number> {
-    const dates = await this.prisma.client.teamEventDate.findMany({
-      where: { playsRecordedAt: null, cancelled: false, replaced: false, setlistId: { not: null }, date: { lt: new Date(startOfTodayUtc()) }, event: { rehearsalForId: null } },
-      select: {
-        id: true,
-        date: true,
-        setlistId: true,
-        event: { select: { teamId: true, typeId: true, type: { select: { name: true } } } },
-        setlist: {
-          select: {
-            items: {
-              where: { kind: "SONG", songVersionId: { not: null } },
-              orderBy: { position: "asc" },
-              select: { transposeSteps: true, songVersion: { select: { id: true, workId: true, title: true, ccli: true, documentJson: true } } },
-            },
-          },
-        },
-      },
-      orderBy: { date: "asc" },
-      take: DATES_PER_PASS,
-    });
-    for (const date of dates) {
-      const items = date.setlist?.items.filter((item) => item.songVersion) ?? [];
-      await this.prisma.client.$transaction([
-        this.prisma.client.songPlay.createMany({
-          data: items.map((item, index) => {
-            const song = item.songVersion!;
-            const key = readSongDocument(song.documentJson).defaults.key;
-            return {
-              teamId: date.event.teamId,
-              date: date.date,
-              songVersionId: song.id,
-              workId: song.workId,
-              title: song.title,
-              ccli: song.ccli,
-              typeId: date.event.typeId,
-              typeName: date.event.type?.name ?? null,
-              key: key ? (transposeKey(key, item.transposeSteps) ?? key) : null,
-              position: index + 1,
-              source: "SET" as const,
-              setlistId: date.setlistId,
-              eventDateId: date.id,
-            };
-          }),
-        }),
-        this.prisma.client.teamEventDate.update({ where: { id: date.id }, data: { playsRecordedAt: new Date() } }),
-      ]);
-    }
-    return dates.length;
-  }
 
   /** Whoever runs the team: its admins, its organisation's, the server's - as for its events. */
   private async assertRuns(user: AuthenticatedUser, teamId: string) {
@@ -152,7 +99,7 @@ export class PlaysService {
    * each row would be. Unmatched rows are kept by their title unless
    * `skipUnmatched`, so a song added later still knows it was sung.
    */
-  async importPlays(user: AuthenticatedUser, teamId: string, rows: PlayRow[], options: { dryRun?: boolean; skipUnmatched?: boolean; note?: string } = {}) {
+  async importPlays(user: AuthenticatedUser, teamId: string, rows: PlayRow[], options: { dryRun?: boolean; skipUnmatched?: boolean; requestMissing?: boolean; note?: string } = {}) {
     const team = await this.assertRuns(user, teamId);
     if (rows.length === 0) throw new BadRequestException(["plays must have at least one row"]);
     if (rows.length > PLAYS_PER_IMPORT) throw new BadRequestException([`plays must have at most ${PLAYS_PER_IMPORT} rows: send the rest in another import`]);
@@ -168,7 +115,30 @@ export class PlaysService {
 
     const visible = await this.access.songsVisibleTo(user);
     const songCache = new Map<string, Awaited<ReturnType<typeof this.matchSong>>>();
-    const results: (RowResult & { data?: { songVersionId: string | null; workId: string | null; title: string; ccli: string | null; typeId: string | null; typeName: string | null; key: string | null; position: number | null; date: Date } })[] = [];
+    const books = await this.access.songbooksVisibleTo(user);
+    const entriesCache = new Map<string, Map<string, { id: string; title: string; workId: string; ccli: string | null }>>();
+    /** The songs of the person's songbooks with this abbreviation, by number. */
+    let entriesRead = false;
+    const entriesOf = async (abbreviation: string) => {
+      if (!entriesRead) {
+        entriesRead = true;
+        const entries = await this.prisma.client.songbookEntry.findMany({
+          where: { entryCode: { not: null }, songbook: { AND: [books, { abbreviation: { not: null } }] }, songVersion: visible },
+          select: { entryCode: true, songbook: { select: { abbreviation: true } }, songVersion: { select: { id: true, title: true, workId: true, ccli: true } } },
+        });
+        for (const entry of entries) {
+          const key = foldText(entry.songbook.abbreviation ?? "").replace(/ /g, "");
+          const byCode = entriesCache.get(key) ?? new Map();
+          entriesCache.set(key, byCode);
+          byCode.set(entryCode(entry.entryCode!), entry.songVersion);
+        }
+      }
+      return entriesCache.get(abbreviation) ?? new Map<string, { id: string; title: string; workId: string; ccli: string | null }>();
+    };
+    const results: (RowResult & {
+      data?: { songVersionId: string | null; workId: string | null; title: string; ccli: string | null; typeId: string | null; typeName: string | null; key: string | null; position: number | null; date: Date };
+      asked?: { artist: string | null; songbook: string | null };
+    })[] = [];
     for (const [index, row] of rows.entries()) {
       const result: (typeof results)[number] = { row: index + 1, date: row.date, outcome: "matched" };
       results.push(result);
@@ -180,12 +150,12 @@ export class PlaysService {
         Object.assign(result, { outcome: "refused", reason: "only past dates can be recorded" });
         continue;
       }
-      if (!row.songId && !row.ccli?.trim() && !row.title?.trim()) {
-        Object.assign(result, { outcome: "refused", reason: "a row needs a songId, a ccli or a title" });
+      if (!row.songId && !row.songbook?.trim() && !row.ccli?.trim() && !row.title?.trim()) {
+        Object.assign(result, { outcome: "refused", reason: "a row needs a songId, a songbook number, a ccli or a title" });
         continue;
       }
-      const cacheKey = JSON.stringify([row.songId, row.ccli, row.title && foldText(row.title), row.artist && foldText(row.artist)]);
-      if (!songCache.has(cacheKey)) songCache.set(cacheKey, await this.matchSong(user, visible, row));
+      const cacheKey = JSON.stringify([row.songId, row.songbook && songbookNumber(row.songbook), row.ccli, row.title && foldText(row.title), row.artist && foldText(row.artist)]);
+      if (!songCache.has(cacheKey)) songCache.set(cacheKey, await this.matchSong(user, visible, row, entriesOf));
       const match = songCache.get(cacheKey)!;
       if ("refused" in match) {
         Object.assign(result, { outcome: "refused", reason: match.refused });
@@ -195,11 +165,11 @@ export class PlaysService {
       const type = typeName ? typeByName.get(foldText(typeName)) : undefined;
       if (typeName) result.eventType = { id: type?.id ?? null, name: type?.name ?? typeName };
       if (match.song) result.song = { id: match.song.id, title: match.song.title, matchedBy: match.by };
-      else Object.assign(result, { outcome: "unmatched", candidates: match.candidates });
+      else Object.assign(result, { outcome: "unmatched", candidates: match.candidates, asked: { artist: row.artist?.trim() || null, songbook: row.songbook?.trim() || null } });
       result.data = {
         songVersionId: match.song?.id ?? null,
         workId: match.song?.workId ?? null,
-        title: match.song?.title ?? row.title?.trim() ?? `CCLI ${digits(row.ccli ?? "")}`,
+        title: match.song?.title ?? (row.title?.trim() || row.songbook?.trim() || `CCLI ${digits(row.ccli ?? "")}`),
         ccli: match.song?.ccli ?? (row.ccli ? digits(row.ccli) || null : null),
         typeId: type?.id ?? null,
         typeName: type?.name ?? typeName,
@@ -232,15 +202,34 @@ export class PlaysService {
       alreadyRecorded: results.filter((result) => result.outcome === "alreadyRecorded").length,
       refused: results.filter((result) => result.outcome === "refused").length,
     };
-    const rowsOut = results.map(({ data: _data, ...rest }) => rest);
-    if (options.dryRun || toWrite.length === 0) return { team: { id: team.id, name: team.name }, written: 0, dryRun: !!options.dryRun, ...summary, rows: rowsOut, importId: null };
+    const rowsOut = results.map(({ data: _data, asked: _asked, ...rest }) => rest);
+    // The songs not in Songverse, once each: what a request asks for (by its title, with how often it was sung).
+    const missing = new Map<string, { title: string; artist: string | null; songbook: string | null; dates: string[]; rows: typeof results }>();
+    if (options.requestMissing && !options.skipUnmatched)
+      for (const result of results) {
+        if (result.outcome !== "unmatched" || !result.data) continue;
+        const key = foldText(result.data.title);
+        const one = missing.get(key) ?? { title: result.data.title, artist: result.asked?.artist ?? null, songbook: result.asked?.songbook ?? null, dates: [], rows: [] };
+        missing.set(key, one);
+        one.dates.push(result.date);
+        one.rows.push(result);
+      }
+    if (options.dryRun || toWrite.length === 0) return { team: { id: team.id, name: team.name }, written: 0, dryRun: !!options.dryRun, ...summary, ...(missing.size && { requestsToAsk: missing.size }), rows: rowsOut, importId: null };
 
     const batch = await this.prisma.client.$transaction(async (tx) => {
       const created = await tx.songPlayImport.create({ data: { teamId, createdByUserId: user.id, viaApp: currentAgent()?.name ?? null, note: options.note?.trim() || null }, select: { id: true } });
-      await tx.songPlay.createMany({ data: toWrite.map((result) => ({ ...result.data!, teamId, source: "IMPORT" as const, importId: created.id })) });
-      return created;
+      // One request per song not in Songverse (or a vote for one already asked), its plays tied to it.
+      const requestOf = new Map<(typeof results)[number], string>();
+      for (const one of missing.values()) {
+        const dates = [...one.dates].sort();
+        const note = [one.songbook, `Sung ${dates.length} time${dates.length === 1 ? "" : "s"}, ${dates[0]}${dates.length > 1 ? ` to ${dates.at(-1)}` : ""} (imported past plays)`].filter(Boolean).join(" · ");
+        const requestId = await this.requests.fromPlays(tx, user.id, teamId, { title: one.title, artist: one.artist, note });
+        if (requestId) for (const row of one.rows) requestOf.set(row, requestId);
+      }
+      await tx.songPlay.createMany({ data: toWrite.map((result) => ({ ...result.data!, teamId, source: "IMPORT" as const, importId: created.id, songRequestId: requestOf.get(result) ?? null })) });
+      return { id: created.id, requests: new Set(requestOf.values()).size };
     });
-    return { team: { id: team.id, name: team.name }, written: toWrite.length, dryRun: false, ...summary, rows: rowsOut, importId: batch.id };
+    return { team: { id: team.id, name: team.name }, written: toWrite.length, dryRun: false, ...summary, ...(batch.requests && { requestsAsked: batch.requests }), rows: rowsOut, importId: batch.id };
   }
 
   /** The song a row names, among those the person can see. */
@@ -248,15 +237,21 @@ export class PlaysService {
     user: AuthenticatedUser,
     visible: Awaited<ReturnType<AccessPolicyService["songsVisibleTo"]>>,
     row: PlayRow,
+    entriesOf: (abbreviation: string) => Promise<Map<string, { id: string; title: string; workId: string; ccli: string | null }>>,
   ): Promise<
     | { refused: string }
-    | { song: { id: string; title: string; workId: string; ccli: string | null }; by: "id" | "ccli" | "title"; candidates?: undefined }
+    | { song: { id: string; title: string; workId: string; ccli: string | null }; by: "id" | "songbook" | "ccli" | "title"; candidates?: undefined }
     | { song: null; by?: undefined; candidates: { id: string; title: string; artists: string[] }[] }
   > {
     const select = { id: true, title: true, workId: true, ccli: true } as const;
     if (row.songId) {
       const song = await this.prisma.client.songVersion.findFirst({ where: { AND: [{ id: row.songId }, visible] }, select });
       return song ? { song, by: "id" } : { refused: `no song ${row.songId} the person can see` };
+    }
+    const number = row.songbook ? songbookNumber(row.songbook) : null;
+    if (number) {
+      const song = (await entriesOf(number.abbreviation)).get(number.code);
+      if (song) return { song, by: "songbook" };
     }
     const ccli = row.ccli ? digits(row.ccli) : "";
     if (ccli) {

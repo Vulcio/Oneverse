@@ -32,6 +32,6 @@ import { SetEditRequestsService } from "./set-edit-requests.service.js";
   controllers: [SetlistsController, SetInvitesController, OwnershipRequestsController, SongTeamsController, QuickSelectionController, OperatorPresetsController, SongRequestsController],
   // Notes (issue #256) live with sets: who sees a set's notes is the set's to say, and its offline copy carries them.
   providers: [SetlistAccessService, SetAvailabilityService, SetEditRequestsService, OperatorPresetsService, SetlistsService, SetMediaService, SongRequests, SongRequestLibraryService, QuickSelectionService, SetlistSharingService, SongOwnershipService, NotesService],
-  exports: [SetlistsService, SetlistAccessService, NotesService],
+  exports: [SetlistsService, SetlistAccessService, NotesService, SongRequestLibraryService],
 })
 export class SetlistsModule {}

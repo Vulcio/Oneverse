@@ -141,6 +141,18 @@ export class SongRequestLibraryService {
     return target ? this.ask(tx, userId, target, request) : null;
   }
 
+  /**
+   * A song sung in the past that isn't in Songverse (issue #1028, imported
+   * plays) is asked for too: the team's, if it uses Songverse, else its
+   * organisation's; null when it has neither. Its reviewers aren't told of
+   * each one: an import may ask for many at once, and they're in Requests.
+   */
+  async fromPlays(tx: Prisma.TransactionClient, userId: string, teamId: string, request: { title: string; artist?: string | null | undefined; note?: string | undefined }): Promise<string | null> {
+    const team = await tx.team.findUnique({ where: { id: teamId }, select: { id: true, usesSongverse: true, organizationId: true } });
+    const target: Target | null = team?.usesSongverse ? { kind: "team", id: team.id } : team?.organizationId ? { kind: "organization", id: team.organizationId } : null;
+    return target ? (await this.ask(tx, userId, target, request)).id : null;
+  }
+
   /** Told once the set's transaction is in: the request is new. */
   async tellNew(user: AuthenticatedUser, requestId: string): Promise<void> {
     const row = await this.prisma.client.songRequest.findUnique({ where: { id: requestId }, ...ROW });
@@ -234,6 +246,13 @@ export class SongRequestLibraryService {
         ? { status: "DONE", songVersionId, fulfilledByUserId: user.id, fulfilledAt: now, reviewedByUserId: user.id, reviewedAt: now }
         : { status: "DECLINED", declineReason: "OTHER", reviewNote: note ?? null, reviewedByUserId: user.id, reviewedAt: now },
     });
+    if (songVersionId) await this.playsTake(requestId, songVersionId);
+  }
+
+  /** The past plays imported for the song it asked for (issue #1028) become that song's. */
+  private async playsTake(requestId: string, songVersionId: string): Promise<void> {
+    const song = await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { workId: true } });
+    if (song) await this.prisma.client.songPlay.updateMany({ where: { songRequestId: requestId, songVersionId: null }, data: { songVersionId, workId: song.workId } });
   }
 
   private async ask(tx: Prisma.TransactionClient, userId: string, target: Target, dto: { title: string; artist?: string | null | undefined; match?: MetadataMatch | null | undefined; link?: string | null | undefined; note?: string | null | undefined }): Promise<{ id: string; joined: boolean }> {
@@ -278,6 +297,7 @@ export class SongRequestLibraryService {
   /** Its song goes into the sets it was asked for in, and whoever asked and voted is told. */
   private async done(user: AuthenticatedUser, id: string): Promise<void> {
     const row = await this.prisma.client.songRequest.findUniqueOrThrow({ where: { id }, ...ROW });
+    if (row.songVersionId) await this.playsTake(id, row.songVersionId);
     const items = await this.prisma.client.setlistItem.findMany({ where: { songRequestId: id, kind: "REQUEST" }, select: { id: true, setlistId: true } });
     if (row.songVersionId && items.length > 0) {
       await this.prisma.client.setlistItem.updateMany({ where: { id: { in: items.map((item) => item.id) }, kind: "REQUEST" }, data: { kind: "SONG", songVersionId: row.songVersionId, request: Prisma.DbNull } });

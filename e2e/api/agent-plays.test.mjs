@@ -87,6 +87,26 @@ const found = await asMember.call("search_songs", { query: `Plays Anthem ${stamp
 const anthemFound = found.data?.songs?.find((one) => one.id === anthem.id);
 check("search_songs says how often the team sang it in 6 months, and when last", anthemFound?.playedByTeams?.[0]?.last6Months === 2 && anthemFound.playedByTeams[0].lastPlayed === past, JSON.stringify(anthemFound));
 
+// --- By songbook number, and songs not in Songverse asked for (brice's spreadsheet: JEM0850…)
+const book = await api(lead, "POST", "/songbooks", { name: `Plays book ${stamp}`, kind: "NUMBERED", abbreviation: "PBK", teamId: team.id });
+check("(the chorus is number 42 in the team's songbook PBK)", (await call(lead, "POST", `/songbooks/${book.id}/entries`, { songVersionId: chorus.id, entryCode: "42" })).status < 300);
+const more = [
+  { date: day(-100), songbook: "PBK0042", title: "Whatever the file calls it" },
+  { date: day(-100), songbook: "XYZ0001", title: `Missing Psalm ${stamp}` },
+  { date: day(-107), title: `missing psalm ${stamp}` },
+];
+const byBook = await asLead.call("record_plays", { teamId: team.id, plays: more, dryRun: true, requestMissing: true });
+check("dryRun: a songbook number finds its song; the missing song is one request to ask", !byBook.isError && byBook.data?.rows?.[0]?.song?.id === chorus.id && byBook.data.rows[0].song.matchedBy === "songbook" && byBook.data.requestsToAsk === 1, byBook.text.slice(0, 500));
+const asked = await asLead.call("record_plays", { teamId: team.id, plays: more, requestMissing: true });
+const requestId = sql(`select id from "SongRequest" where "teamId"='${team.id}' and title='Missing Psalm ${stamp}'`);
+check("with requestMissing: one request in the team's Library > Requests, saying how often it was sung", !asked.isError && asked.data?.requestsAsked === 1 && requestId && sql(`select note from "SongRequest" where id='${requestId}'`) === `XYZ0001 · Sung 2 times, ${day(-107)} to ${day(-100)} (imported past plays)`, asked.text.slice(0, 300));
+check("…both its plays tied to it", sql(`select count(*) from "SongPlay" where "songRequestId"='${requestId}' and "songVersionId" is null`) === "2");
+const psalm = await song(`Missing Psalm ${stamp}`);
+check("(the lead adds the song and fulfils the request)", (await call(lead, "POST", `/song-requests/${requestId}/fulfil`, { songVersionId: psalm.id })).status < 300);
+check("…its plays are the new song's now", sql(`select count(*) from "SongPlay" where "songRequestId"='${requestId}' and "songVersionId"='${psalm.id}'`) === "2");
+check("…so get_song counts them", (await asMember.call("get_song", { songId: psalm.id })).data?.playedByTeams?.[0]?.total === 2);
+check("(that batch taken back)", !(await asLead.call("undo_play_import", { importId: asked.data?.importId })).isError);
+
 // --- Listing and taking back
 const listed = await asLead.call("list_play_imports", { teamId: team.id });
 check("list_play_imports shows the batch: by whom, through which app, how many, which days", listed.data?.imports?.[0]?.id === written.data?.importId && listed.data.imports[0].plays === 4 && listed.data.imports[0].viaApp === "Plays Agent" && listed.data.imports[0].from === day(-70), listed.text.slice(0, 400));

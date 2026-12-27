@@ -5049,6 +5049,8 @@ model SongRequest {
   fulfilledBy  User?             @relation("SongRequestsFulfilled", fields: [fulfilledByUserId], references: [id], onDelete: SetNull)
   reviewedBy   User?             @relation("SongRequestsReviewed", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
   songVersion  SongVersion?      @relation(fields: [songVersionId], references: [id], onDelete: SetNull)
+  // Imported plays of the song it asks for (issue #1028).
+  plays        SongPlay[]
   votes        SongRequestVote[]
   setItems     SetlistItem[]
 
@@ -5501,6 +5503,9 @@ model SongPlay {
   eventDateId   String?
   /// An import's batch: undone with it.
   importId      String?
+  /// An import's song that wasn't in Songverse: the request asking for it (Library > Requests). Once it's
+  /// done, its plays take its song.
+  songRequestId String?
   createdAt     DateTime       @default(now())
 
   team        Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
@@ -5509,11 +5514,13 @@ model SongPlay {
   type        TeamEventType?  @relation(fields: [typeId], references: [id], onDelete: SetNull)
   setlist     Setlist?        @relation(fields: [setlistId], references: [id], onDelete: SetNull)
   import      SongPlayImport? @relation(fields: [importId], references: [id], onDelete: Cascade)
+  songRequest SongRequest?    @relation(fields: [songRequestId], references: [id], onDelete: SetNull)
 
   @@index([teamId, date])
   @@index([teamId, workId])
   @@index([songVersionId])
   @@index([importId])
+  @@index([songRequestId])
 }
 
 /// One import of past plays (issue #1028): who, through which app, how many.

@@ -9,6 +9,7 @@ import { REMOVES, WRITES, dateText, id, toolMaker } from "./tool-kit.js";
 const playRow = z.strictObject({
   date: dateText("date").describe("The day it was sung, YYYY-MM-DD (before today)"),
   songId: id("The song, from search_songs: the surest way").optional(),
+  songbook: z.string().trim().max(40).optional().describe("Or its number in a songbook, as written: JEM0850, JEM 850, JEMK135 (a songbook's abbreviation and the song's number in it)"),
   ccli: z.string().trim().max(20).optional().describe("Or its CCLI number"),
   title: z.string().trim().max(300).optional().describe("Or its title, as the person's songs have it (matched exactly, ignoring accents, case and punctuation)"),
   artist: z.string().trim().max(200).optional().describe("Its artist, to tell songs of the same title apart"),
@@ -44,15 +45,16 @@ export class McpPlayTools {
     tool(
       "record_plays",
       "Record past plays",
-      `Imports songs a team sang in the past (from a spreadsheet the person gives you, a former planning tool's export…), so how often each song was sung counts them: up to ${PLAYS_PER_IMPORT} rows per call, one team per call (an organisation: one call per group). Plays from the team's own event dates with a set are recorded on their own: import only what isn't in Oneverse. Each row names a song by songId (surest: find it with search_songs), else by ccli, else by title (and artist). First call with dryRun: true and show the person what matched, what didn't (with candidates to choose from) and what's already recorded; then call again without dryRun, unmatched rows given a songId where the person chose one. Unmatched rows are kept by their title unless skipUnmatched. A play already recorded (the same song on the same day) is left out, so sending a row again is safe. One call is one batch, marked with your app's name, that undo_play_import takes back. For the people who run the team.`,
+      `Imports songs a team sang in the past (from a spreadsheet the person gives you, a former planning tool's export…), so how often each song was sung counts them: up to ${PLAYS_PER_IMPORT} rows per call, one team per call (an organisation: one call per group). Plays from the team's own event dates with a set are recorded on their own: import only what isn't in Oneverse. Each row names a song by songId (surest: find it with search_songs), else by songbook number, else by ccli, else by title (and artist); give every one the file has, the title always. First call with dryRun: true and show the person what matched, what didn't (with candidates to choose from) and what's already recorded; then call again without dryRun, unmatched rows given a songId where the person chose one. Unmatched rows are kept by their title unless skipUnmatched; with requestMissing, each song not found is also asked for in Library > Requests (once, with how often it was sung), and its plays become the song's once someone adds it. A play already recorded (the same song on the same day) is left out, so sending a row again is safe. One call is one batch, marked with your app's name, that undo_play_import takes back. For the people who run the team.`,
       z.strictObject({
         teamId: id("The team that sang them, from whoami"),
         plays: z.array(playRow).min(1).max(PLAYS_PER_IMPORT),
         dryRun: z.boolean().optional().describe("Only say what each row matches; nothing is written"),
         skipUnmatched: z.boolean().optional().describe("Leave out rows that match no song, rather than keeping them by title"),
+        requestMissing: z.boolean().optional().describe("Ask for each song not found in Library > Requests (the team's, or its organisation's): ask the person first"),
         note: z.string().trim().max(200).optional().describe("Where these plays came from (the file's name), shown with the batch"),
       }),
-      async ({ teamId, plays, dryRun, skipUnmatched, note }) => this.plays.importPlays(user, teamId, plays, { dryRun, skipUnmatched, note }),
+      async ({ teamId, plays, dryRun, skipUnmatched, requestMissing, note }) => this.plays.importPlays(user, teamId, plays, { dryRun, skipUnmatched, requestMissing, note }),
       WRITES,
     );
 

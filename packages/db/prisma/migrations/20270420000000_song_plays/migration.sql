@@ -23,6 +23,7 @@ CREATE TABLE "SongPlay" (
     "setlistId" TEXT,
     "eventDateId" TEXT,
     "importId" TEXT,
+    "songRequestId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "SongPlay_pkey" PRIMARY KEY ("id")
@@ -72,6 +73,9 @@ ALTER TABLE "SongPlay" ADD CONSTRAINT "SongPlay_setlistId_fkey" FOREIGN KEY ("se
 
 -- AddForeignKey
 ALTER TABLE "SongPlay" ADD CONSTRAINT "SongPlay_importId_fkey" FOREIGN KEY ("importId") REFERENCES "SongPlayImport"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "SongPlay" ADD CONSTRAINT "SongPlay_songRequestId_fkey" FOREIGN KEY ("songRequestId") REFERENCES "SongRequest"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "SongPlayImport" ADD CONSTRAINT "SongPlayImport_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;

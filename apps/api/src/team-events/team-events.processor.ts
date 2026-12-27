@@ -6,7 +6,7 @@ import { EmptyPlacesService } from "./empty-places.service.js";
 import { LineupService } from "./lineup.service.js";
 import { RemindersService } from "./reminders.service.js";
 import { TeamEventsService } from "./team-events.service.js";
-import { PlaysService } from "../plays/plays.service.js";
+import { PlaysRecorder } from "../plays/plays-recorder.js";
 
 export const SETS_SCHEDULER_ID = "make-event-sets";
 /** The reminders due (issue #235): every hour, so "from 18:00" is kept within the hour. */
@@ -31,7 +31,7 @@ export class TeamEventsProcessor extends WorkerHost {
     private readonly reminders: RemindersService,
     private readonly lineup: LineupService,
     private readonly emptyPlaces: EmptyPlacesService,
-    private readonly plays: PlaysService,
+    private readonly plays: PlaysRecorder,
   ) {
     super();
   }
