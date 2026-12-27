@@ -36,6 +36,7 @@ The MCP server is the person's Oneverse API address followed by `/mcp` - `https:
 - **Plan a set**: `get_calendar` → `get_event_date` (its set) → `list_sets`/`get_set` for what was played lately → `search_songs` → propose an order with keys → after a yes, `add_to_set` with `key`.
 - **Add a song**: search first; write the chart as ChordPro (sections marked, chords in brackets before the syllable) → `create_song`. Don't invent credits or CCLI numbers.
 - **Tag songs**: `list_tags` once → for each song `get_song` (read the words) → `update_song` with `addTags` (keeps its tags) or `tags` (replaces them). A theme only when the chorus or a whole verse is about it; usually 2 to 5. Names not in the list are refused.
+- **Tag a songbook catalogue** (server admins): `get_catalog` (its entries, `untagged` to resume) → the words from a songbook imported from it (`get_songbook`, same numbers, then `get_song`) → `update_catalog_entries` in batches of up to 100, with `tags` and the Bible `reference` the words draw on.
 - **Change a key in a set**: `get_set` → `update_set_item` with `key` (the song's own chart stays as it is).
 - **My dates**: `get_calendar` → for unanswered dates, ask → `answer_event_date`. Days away: `add_days_away`.
 - **Fill a line-up** (team admins): `get_event_date` (parts, line-up) → `get_date_answers` → propose → `assign_part`.

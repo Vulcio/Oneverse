@@ -1,7 +1,7 @@
 // AI agents making and changing songs and sets (issue #751, step 3): only
 // with oneverse:write, only what the person could do, never deleting a song
 // or a set, and every change to a song in its history marked "via" the app.
-import { api, call, check, finish, user } from "../lib/harness.mjs";
+import { api, call, check, finish, sql, user } from "../lib/harness.mjs";
 import { connect, registerApp } from "../lib/mcp-agent.mjs";
 
 const owner = await user("Writer Owner");
@@ -100,6 +100,37 @@ const taggedNew = await tool("create_song", { title: "Agent Carol", artists: ["A
 check("create_song takes tags too", !taggedNew.isError && (await slugsOf(taggedNew.data.id)) === "christmas,joy", taggedNew.text);
 const notTheirsTags = await tool("update_song", { songId: strangerSong.id, tags: ["Grace"] });
 check("tags can't be put on a song the person can't edit", notTheirsTags.isError && (await api(stranger, "GET", `/song-versions/${strangerSong.id}`)).tags.length === 0, notTheirsTags.text);
+
+// --- Songbook catalogues (issue #37): anyone reads them, server admins tag them
+const catalogAdmin = await user("Catalogue Admin");
+sql(`update "User" set "isGlobalAdmin"=true where id='${catalogAdmin.id}'`);
+const catalog = await api(catalogAdmin, "POST", "/songbook-catalogs", { name: `Agent hymns ${Date.now()}` });
+await api(catalogAdmin, "POST", `/songbook-catalogs/${catalog.id}/entries/import`, { content: "Number,Title,Reference\n1,Thine Be the Glory,\n2,Silent Night,Luke 2\n" });
+const hymnBook = await api(catalogAdmin, "POST", "/songbooks/import-from-catalog", { catalogId: catalog.id });
+const pendingHymn = (await api(catalogAdmin, "GET", `/songbooks/${hymnBook.id}`)).pendingEntries.find((entry) => entry.entryCode === "1");
+const startedHymn = await api(catalogAdmin, "POST", `/songbooks/${hymnBook.id}/catalog-entries/${pendingHymn.catalogEntryId ?? pendingHymn.id}/materialize`);
+const readCatalog = await tool("get_catalog", { catalogId: catalog.id });
+check("anyone reads a catalogue's entries", readCatalog.data?.entries?.length === 2 && readCatalog.data.entries[1].reference === "Luke 2", readCatalog.text.slice(0, 300));
+check("only a server admin is offered update_catalog_entries", !byName.update_catalog_entries);
+const { client: adminClient, call: adminTool } = await connect(await app.signIn(catalogAdmin, "openid profile offline_access oneverse:read oneverse:write"));
+const catalogTagged = await adminTool("update_catalog_entries", {
+  catalogId: catalog.id,
+  entries: [
+    { number: "1", tags: ["résurrection", "Pâques"], reference: "Matthew 28; 1 Cor 15:55" },
+    { number: "2", addTags: ["Noël"] },
+  ],
+});
+const catalogNow = await api(catalogAdmin, "GET", `/songbook-catalogs/${catalog.id}`);
+check(
+  "update_catalog_entries saves the list's English names and the reference",
+  !catalogTagged.isError && catalogNow.entries[0].tags.join() === "Resurrection,Easter" && catalogNow.entries[0].reference === "Matthew 28; 1 Cor 15:55" && catalogNow.entries[1].tags.join() === "Christmas",
+  catalogTagged.text,
+);
+const hymnTags = (await api(catalogAdmin, "GET", `/song-versions/${startedHymn.songVersionId}`)).tags.map((one) => one.slug).sort().join();
+check("...and the song already started from an entry gets its new tags", catalogTagged.data?.songsTagged === 1 && hymnTags === "easter,resurrection", `${catalogTagged.data?.songsTagged} ${hymnTags}`);
+const catalogUnknown = await adminTool("update_catalog_entries", { catalogId: catalog.id, entries: [{ number: "2", tags: ["Christmas", "Space travel"] }] });
+check("a name that's no tag is refused, and nothing changes", catalogUnknown.isError && /Space travel/.test(catalogUnknown.text) && (await api(catalogAdmin, "GET", `/songbook-catalogs/${catalog.id}`)).entries[1].tags.join() === "Christmas", catalogUnknown.text);
+await adminClient.close();
 
 const strange = await tool("add_to_set", { setId: strangerSet.id, songId });
 check("the agent can't touch a set the person can't edit", strange.isError && (await api(stranger, "GET", `/setlists/${strangerSet.id}`)).items.length === 0, strange.text);

@@ -32,6 +32,7 @@ If you let it change things, it can also:
 - Add a song to your library, or a team's you're in, from ChordPro or a chart typed out with chords above the words, with its key, tempo and credits.
 - Change a song you may edit: its details, or its whole chart.
 - Tag your songs with themes, seasons, occasions and genres from the built-in list (see [Tags](/library/#tags)), in English or French: one at a time, or many in a row when you ask it to tag a songbook or your library. Tag changes aren't in a song's History; the app can take them off again.
+- Read the songbook catalogues; for a server admin, tag their entries and set their Bible references, from the words of the songs in a songbook imported from the catalogue. Whoever starts a song from an entry gets its tags, and songs already started from it gain the new ones.
 - Make a set (your own, or a team's you're an admin of), rename it or move its date.
 - Add songs to a set in the key you want, slides of text, a presentation or a Bible passage; change a song's key, tempo or notes in the set; put the items in another order; take one out (the song stays in the library).
 - Answer a date for you (**Signed up**, **If needed** or **Can't make it**, with a note), accept or decline a place you were given, take an open place, or add days you're away.

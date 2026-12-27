@@ -8430,6 +8430,7 @@ const en = {
     failed: "That didn't work. Try again.",
   },
   songEditor: {
+    readPassage: "Read:",
     copyReference: "Copy",
     referenceCopied: "Copied",
     loadingEditor: "Loading the editor…",

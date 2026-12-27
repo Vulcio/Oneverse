@@ -85,11 +85,13 @@ A catalog's page shows its entries as a **List** to read, or as a **Table** to e
 
 An entry that's already a song in one of your songbooks started from the catalog is marked **In** and the songbook's name, with a link to the song. The others have **Start**, which makes the song in the first of those songbooks you can change (create one first with **Create songbook**, under **Import into Songverse**).
 
-Click an entry (or its info button in the table) to see everything it holds: its credits, key, tempo, scripture reference, tags and notes, the song it translates and the entries that translate it (**Translated as**). Its recordings are buttons: **Play on YouTube** plays the video at the bottom of the screen without leaving the catalog; Spotify, Apple Music and Deezer open in a new tab. When the entry becomes a song, its links become the song's.
+Click an entry (or its info button in the table) to see everything it holds: its credits, key, tempo, scripture reference, tags and notes, the song it translates and the entries that translate it (**Translated as**). Each Bible passage in its reference is a link that opens it in [the Bible](/bible/). Its recordings are buttons: **Play on YouTube** plays the video at the bottom of the screen without leaving the catalog; Spotify, Apple Music and Deezer open in a new tab. When the entry becomes a song, its links become the song's.
 
 <div data-audience="admin">
 
 Admins change an entry from there too, with **Edit**. Links are added in the catalog file's `Links` column, or its `YouTube`, `Spotify`, `AppleMusic` and `Deezer` columns. An address on another site is listed with its row in the import's preview, and that row is skipped.
+
+Tags an entry gains, by **Edit**, a file or an AI app, are also added to the songs already started from it, in everyone's songbooks; a tag the entry loses stays on those songs. An AI app you connected with permission to make changes can tag a whole catalogue from its songs' words (see [AI apps](/ai-apps/)).
 
 </div>
 

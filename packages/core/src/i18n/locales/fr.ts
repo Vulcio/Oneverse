@@ -8429,6 +8429,7 @@ const fr: Messages = {
     failed: "Ça n'a pas marché. Réessayez.",
   },
   songEditor: {
+    readPassage: "Lire :",
     copyReference: "Copier",
     referenceCopied: "Copié",
     loadingEditor: "Chargement de l'éditeur…",

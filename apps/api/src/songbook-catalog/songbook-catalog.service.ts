@@ -20,6 +20,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import type { CatalogEntryInputDto } from "./dto/catalog-entry-input.dto.js";
 import type { CreateCatalogDto } from "./dto/create-catalog.dto.js";
 import type { UpdateCatalogDto } from "./dto/update-catalog.dto.js";
+import { addEntryTagsToSongs } from "./catalog-tags.js";
 
 type EntryRow = Prisma.SongbookCatalogEntryGetPayload<object>;
 
@@ -147,17 +148,35 @@ export class SongbookCatalogService {
 
   /** Changes just the fields given (as edited in the table). */
   async updateEntry(catalogId: string, entryId: string, dto: CatalogEntryInputDto): Promise<CatalogEntryResponse> {
-    await this.findEntry(catalogId, entryId);
-    const data = validated(dto);
+    return (await this.changeEntry(catalogId, entryId, validated(dto))).entry;
+  }
+
+  /**
+   * Changes an entry's fields, and adds the tags it gains to the songs
+   * already started from it (addEntryTagsToSongs); also for AI apps
+   * (update_catalog_entries), with how many songs gained a tag.
+   */
+  async changeEntry(catalogId: string, entryId: string, data: CatalogEntryPatch): Promise<{ entry: CatalogEntryResponse; songsTagged: number }> {
+    const current = await this.findEntry(catalogId, entryId);
     try {
-      const entry = await this.prisma.client.songbookCatalogEntry.update({ where: { id: entryId }, data });
-      return (await this.toResponses(catalogId, [entry]))[0]!;
+      const { entry, songsTagged } = await this.prisma.client.$transaction(async (tx) => {
+        const entry = await tx.songbookCatalogEntry.update({ where: { id: entryId }, data });
+        const songsTagged = data.tags ? await addEntryTagsToSongs(tx, catalogId, [{ entryCode: entry.entryCode, before: current.tags, after: entry.tags }]) : 0;
+        return { entry, songsTagged };
+      });
+      return { entry: (await this.toResponses(catalogId, [entry]))[0]!, songsTagged };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new ConflictException(`There's already an entry numbered ${data.entryCode}`);
       }
       throw error;
     }
+  }
+
+  /** The entries of a catalogue, by number, with their ids: for AI apps. */
+  async entriesOf(catalogId: string) {
+    await this.ensureExists(catalogId);
+    return sortEntries(await this.prisma.client.songbookCatalogEntry.findMany({ where: { catalogId } }));
   }
 
   async removeEntry(catalogId: string, entryId: string): Promise<void> {
@@ -226,6 +245,13 @@ export class SongbookCatalogService {
         for (const update of updates) {
           await tx.songbookCatalogEntry.update({ where: { id: update.id }, data: update.data });
         }
+        await addEntryTagsToSongs(
+          tx,
+          catalogId,
+          updates
+            .filter((update) => update.fields.includes("tags"))
+            .map((update) => ({ entryCode: update.entryCode, before: existing.get(update.entryCode)!.tags, after: update.data.tags ?? [] })),
+        );
         if (deletes.length > 0) {
           await tx.songbookCatalogEntry.deleteMany({ where: { id: { in: deletes.map((entry) => entry.id) } } });
         }

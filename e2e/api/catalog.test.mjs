@@ -143,4 +143,16 @@ check(
 const credits = (created.contributors ?? []).map((c) => `${c.source}:${[...c.roles].sort().join("+")}`).sort().join(" | ");
 check("...and credits for artist, composer and lyricist", credits === "Choir:PERFORMER | Edmond Budry:LYRICIST | G. F. Handel:COMPOSER", credits);
 
+// --- tags an entry gains reach the songs already started from it (issue #37), never taken off
+const entry10 = pending10.catalogEntryId ?? pending10.id;
+const songTags = async () => (await call(admin, "GET", `/song-versions/${created.id}`)).body.tags.map((t) => t.slug).sort().join();
+const had = await songTags();
+r = await call(admin, "PATCH", `/songbook-catalogs/${catA.id}/entries/${entry10}`, { tags: ["Grâce", "Easter"] });
+const afterPatch = await songTags();
+check("an entry's new tags are added to the song started from it", r.status === 200 && afterPatch.includes("grace") && afterPatch.includes("easter"), `${had} -> ${afterPatch}`);
+await call(admin, "PATCH", `/songbook-catalogs/${catA.id}/entries/${entry10}`, { tags: ["Easter"] });
+check("...and a tag the entry loses stays on the song", (await songTags()) === afterPatch, await songTags());
+r = await importInto(catA, "Number,Tags\n10,Easter; Noël\n");
+check("...a file's new tags reach it too", r.body.applied && (await songTags()).includes("christmas"), await songTags());
+
 finish();

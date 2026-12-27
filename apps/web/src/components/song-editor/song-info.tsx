@@ -25,6 +25,7 @@ import { Check, ChevronDown, Copy, ExternalLink, Library, Sparkles } from "lucid
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { LanguageSelect } from "#/components/language-select";
+import { BibleReferenceLinks, hasBiblePassage } from "#/components/bible-reference-links";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@oneverse/ui/components/collapsible";
@@ -711,7 +712,14 @@ export function MoreDetailsCard({
               {text("isrc", { placeholder: "USRC17607839" })}
               {text("alternateTitle", { placeholder: t("songEditor.placeholders.alternateTitle") })}
               {text("sortTitle", { placeholder: t("songEditor.placeholders.sortTitle") })}
-              {text("reference", { placeholder: t("songEditor.placeholders.reference") })}
+              <div className="flex flex-col gap-1">
+                {text("reference", { placeholder: t("songEditor.placeholders.reference") })}
+                {hasBiblePassage(form.reference) ? (
+                  <p className="text-xs text-muted-foreground" data-testid="song-reference-passages">
+                    {t("songEditor.readPassage")} <BibleReferenceLinks text={form.reference} />
+                  </p>
+                ) : null}
+              </div>
             </div>
             <Field id="song-tags" label={t("songEditor.fields.tags")} hint={t("songEditor.tagsHint")}>
               <ChipInput

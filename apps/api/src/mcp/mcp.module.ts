@@ -14,12 +14,14 @@ import { McpWriteTools } from "./mcp-write-tools.js";
 import { McpPlanTools } from "./mcp-plan-tools.js";
 import { McpDeckTools } from "./mcp-deck-tools.js";
 import { McpOrganizationTools } from "./mcp-organization-tools.js";
+import { McpCatalogTools } from "./mcp-catalog-tools.js";
+import { SongbookCatalogModule } from "../songbook-catalog/songbook-catalog.module.js";
 import { McpService } from "./mcp.service.js";
 
 /** The MCP endpoint for AI agents (issue #751), mounted at /mcp in main.ts. */
 @Module({
-  imports: [AgentsModule, SongVersionsModule, SetlistsModule, SongbooksModule, TeamEventsModule, DecksModule, ScripturesModule, UsersModule, OrganizationsModule, LocationsModule],
-  providers: [McpTools, McpWriteTools, McpPlanTools, McpDeckTools, McpOrganizationTools, McpService],
+  imports: [AgentsModule, SongVersionsModule, SetlistsModule, SongbooksModule, TeamEventsModule, DecksModule, ScripturesModule, UsersModule, OrganizationsModule, LocationsModule, SongbookCatalogModule],
+  providers: [McpTools, McpWriteTools, McpPlanTools, McpDeckTools, McpOrganizationTools, McpCatalogTools, McpService],
   exports: [McpService],
 })
 export class McpModule {}

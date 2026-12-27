@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { BIBLE_BOOKS, bibleBookByOsisId, bibleBookChapters, bibleBookVerses, bibleTestament, bookKey, findBibleBook } from "../scriptures/books.js";
 import { BibleSchema, bibleCounts, tidyBible, type Bible } from "../scriptures/bible.js";
-import { formatBibleReference, parseBibleReference, parseBibleReferences, passageVerses } from "../scriptures/references.js";
+import { formatBibleReference, parseBibleReference, parseBibleReferences, passageVerses, referenceParts } from "../scriptures/references.js";
 import { bibleBookByUsfm, referenceFromUsfm, usfmBookId, usfmChapterParts, usfmPassageId } from "../scriptures/usfm.js";
 
 describe("books", () => {
@@ -263,5 +263,22 @@ describe("bibleBookVerses (issue #507)", () => {
     expect(bibleBookVerses(19)![118]).toBe(176);
     expect(bibleBookVerses(43)![2]).toBe(36);
     expect(bibleBookVerses(70)).toBeUndefined();
+  });
+});
+
+describe("referenceParts", () => {
+  it("reads each part on its own, so one that can't be read doesn't hide the others", () => {
+    const parts = referenceParts("Psaume 23; d'après Ésaïe; Jn 10.11");
+    expect(parts.map((part) => part.text)).toEqual(["Psaume 23", "d'après Ésaïe", "Jn 10.11"]);
+    expect(parts.map((part) => (part.references ? part.references.map((reference) => formatBibleReference(reference)).join("; ") : null))).toEqual(["Psalms 23", null, "John 10:11"]);
+  });
+
+  it("a part of only numbers goes on in the book before it", () => {
+    expect(referenceParts("John 3:16; 4:1").map((part) => part.references && formatBibleReference(part.references[0]!))).toEqual(["John 3:16", "John 4:1"]);
+    expect(referenceParts("12; John 3").map((part) => part.references !== null)).toEqual([false, true]);
+  });
+
+  it("nothing for an empty text", () => {
+    expect(referenceParts(" ; ")).toEqual([]);
   });
 });

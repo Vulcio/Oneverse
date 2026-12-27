@@ -114,6 +114,33 @@ export function parseBibleReferences(text: string, options: ParseReferenceOption
   return references.length > 0 ? references : null;
 }
 
+/** A part of a written reference, between semicolons, and the passages it names when they can be read. */
+export interface ReferencePart {
+  text: string;
+  references: BibleReference[] | null;
+}
+
+/**
+ * A reference as someone wrote it - a song's "Psalm 23; Jn 10.11; after
+ * Isaiah" - cut at its semicolons, each part read on its own so one that
+ * can't be read doesn't hide the others (issue #1016): those that can be
+ * become links to the passage. A part that's only numbers ("Psalm 23; 24")
+ * goes on in the book before it.
+ */
+export function referenceParts(text: string, options: ParseReferenceOptions = {}): ReferencePart[] {
+  const parts: ReferencePart[] = [];
+  let book: number | null = null;
+  for (const segment of text.split(";")) {
+    const part = segment.trim();
+    if (!part) continue;
+    let references = parseBibleReferences(part, options);
+    if (!references && book !== null && /^\d/.test(part)) references = parseBibleReferences(`${bibleBookName(book, "en")} ${part}`, options);
+    if (references) book = references[references.length - 1]!.book;
+    parts.push({ text: part, references });
+  }
+  return parts;
+}
+
 export interface ParseReferenceOptions {
   /** The version's own names for its books (issue #507), read before the English and French ones. */
   books?: BookNames;

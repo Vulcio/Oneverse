@@ -18,6 +18,7 @@ import { AccessPolicyService } from "../access/access-policy.service.js";
 import { McpPlanTools } from "./mcp-plan-tools.js";
 import { McpDeckTools } from "./mcp-deck-tools.js";
 import { McpOrganizationTools } from "./mcp-organization-tools.js";
+import { McpCatalogTools } from "./mcp-catalog-tools.js";
 import { AGENT_WRITE_SCOPE } from "../auth/oauth-clients.js";
 
 /** Who's asking, and through which app: the person, as the agent acts for them (issue #751). */
@@ -52,6 +53,7 @@ export class McpTools {
     private readonly plan: McpPlanTools,
     private readonly deckTools: McpDeckTools,
     private readonly organizationTools: McpOrganizationTools,
+    private readonly catalogTools: McpCatalogTools,
     private readonly access: AccessPolicyService,
   ) {}
 
@@ -282,6 +284,8 @@ export class McpTools {
     this.plan.register(server, caller);
     // An organisation's calendar and, for its admins, its events and groups (issue #957).
     this.organizationTools.register(server, caller);
+    // Songbook catalogues: read by everyone, tagged by server admins (issue #37).
+    this.catalogTools.register(server, caller);
     // Oneverse Slides (step 5), while Admin > Features keeps it to some (its routes' @Feature("slides")).
     if (caller.features.includes("slides")) this.deckTools.register(server, caller);
   }

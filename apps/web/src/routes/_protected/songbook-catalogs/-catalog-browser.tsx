@@ -22,6 +22,7 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@oneverse/ui/components/sheet";
 import { useIsMobile } from "@oneverse/ui/hooks/use-mobile";
 import { cn } from "@oneverse/ui/lib/utils";
+import { BibleReferenceLinks } from "#/components/bible-reference-links";
 import { YouTubeDock } from "#/components/youtube-dock";
 import { apiClient } from "#/lib/api-client";
 import type { YouTubeVideo } from "#/lib/youtube-player";
@@ -448,6 +449,8 @@ function EntryDetails({
                         </Badge>
                       ))}
                     </span>
+                  ) : field === "reference" ? (
+                    <BibleReferenceLinks text={text} />
                   ) : (
                     <span className={cn(field === "notes" && "whitespace-pre-line")}>{text}</span>
                   )}

@@ -85,11 +85,13 @@ La page d'un catalogue montre ses entrées en **Liste** pour les lire, ou en **T
 
 Une entrée qui est déjà un chant dans l'un de vos recueils commencés à partir du catalogue est marquée **Dans** et le nom du recueil, avec un lien vers le chant. Les autres ont **Démarrer**, qui crée le chant dans le premier de ces recueils que vous pouvez modifier (créez-en un d'abord avec **Créer le recueil**, sous **Importer dans Songverse**).
 
-Cliquez sur une entrée (ou sur son bouton d'infos dans le tableau) pour voir tout ce qu'elle contient : ses crédits, sa tonalité, son tempo, sa référence biblique, ses mots-clés et ses notes, le chant qu'elle traduit et les entrées qui la traduisent (**Traduit en**). Ses enregistrements sont des boutons : **Écouter sur YouTube** joue la vidéo en bas de l'écran sans quitter le catalogue ; Spotify, Apple Music et Deezer s'ouvrent dans un nouvel onglet. Quand l'entrée devient un chant, ses liens deviennent ceux du chant.
+Cliquez sur une entrée (ou sur son bouton d'infos dans le tableau) pour voir tout ce qu'elle contient : ses crédits, sa tonalité, son tempo, sa référence biblique, ses mots-clés et ses notes, le chant qu'elle traduit et les entrées qui la traduisent (**Traduit en**). Chaque passage biblique de sa référence est un lien qui l'ouvre dans [la Bible](/fr/bible/). Ses enregistrements sont des boutons : **Écouter sur YouTube** joue la vidéo en bas de l'écran sans quitter le catalogue ; Spotify, Apple Music et Deezer s'ouvrent dans un nouvel onglet. Quand l'entrée devient un chant, ses liens deviennent ceux du chant.
 
 <div data-audience="admin">
 
 Les admins modifient aussi une entrée depuis là, avec **Modifier**. Les liens s'ajoutent dans la colonne `Links` du fichier du catalogue, ou ses colonnes `YouTube`, `Spotify`, `AppleMusic` et `Deezer`. Une adresse d'un autre site est listée avec sa ligne dans l'aperçu de l'import, et cette ligne est ignorée.
+
+Les mots-clés qu'une entrée gagne, par **Modifier**, un fichier ou une application d'IA, s'ajoutent aussi aux chants déjà démarrés à partir d'elle, dans les recueils de chacun ; un mot-clé que l'entrée perd reste sur ces chants. Une application d'IA connectée avec le droit de faire des changements peut étiqueter tout un catalogue à partir des paroles de ses chants (voir [Applications d'IA](/fr/ai-apps/)).
 
 </div>
 
