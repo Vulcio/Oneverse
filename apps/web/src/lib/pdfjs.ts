@@ -1,16 +1,13 @@
-import { installMapPolyfills } from "./map-polyfills";
-
 let workerPort: Worker | null = null;
 
 /**
- * pdf.js, loaded when needed (it's big), with its worker - both after the
- * newest JavaScript it relies on (lib/map-polyfills.ts): the page's here,
- * the worker's in lib/pdf-worker.ts, which pdf.js's streamed reading of a
- * PDF by ranges needs (issue #156). One worker for every PDF opened.
+ * pdf.js, loaded when needed (it's big), with its worker - both its legacy
+ * build, which brings the newest JavaScript it relies on to browsers without
+ * it: the standard one doesn't even load before Safari 18.4, so on an iPad
+ * that stays on iPadOS 17. One worker for every PDF opened.
  */
 export async function loadPdfjs() {
-  installMapPolyfills();
-  const pdfjs = await import("pdfjs-dist");
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   workerPort ??= new Worker(new URL("./pdf-worker.ts", import.meta.url), { type: "module" });
   pdfjs.GlobalWorkerOptions.workerPort = workerPort;
   return pdfjs;
