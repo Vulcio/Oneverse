@@ -171,6 +171,7 @@ const THEMES: VocabularyTag[] = [
     ["presence", "Presence", "Présence", { en: ["presence of god", "dwelling"], fr: ["présence de dieu"] }],
     ["revival", "Revival", "Réveil", { en: ["renewal", "awakening"], fr: ["renouveau", "renouveau spirituel"] }],
     ["fire-and-anointing", "Fire & anointing", "Feu et onction", { en: ["fire", "anointing", "gifts of the spirit"], fr: ["feu", "onction", "dons de l'esprit"] }],
+    ["fruit-of-the-spirit", "Fruit of the Spirit", "Fruit de l'Esprit", { en: ["fruits of the spirit", "self-control"], fr: ["fruits de l'esprit", "maîtrise de soi"] }],
     ["trinity", "Trinity", "Trinité", { en: ["doxology", "father son and holy spirit"], fr: ["doxologie", "père fils et saint-esprit"] }],
   ]),
   ...grouped("worship", [
@@ -206,6 +207,7 @@ const THEMES: VocabularyTag[] = [
     ["refuge-and-protection", "Refuge & protection", "Refuge et protection", { en: ["refuge", "protection", "shelter", "security", "fortress"], fr: ["refuge", "protection", "abri", "sécurité", "forteresse"] }],
     ["provision", "Provision", "Provision", { en: ["providence", "provider", "sufficiency"], fr: ["providence", "pourvoir"] }],
     ["guidance", "Guidance", "Direction", { en: ["lead", "shepherd"], fr: ["conduire", "berger", "guide"] }],
+    ["spiritual-warfare", "Spiritual warfare", "Combat spirituel", { en: ["spiritual battle", "armour of god", "armor of god"], fr: ["guerre spirituelle", "armure de dieu"] }],
   ]),
   ...grouped("word", [
     ["word-of-god", "Word of God", "Parole de Dieu", { en: ["bible", "scripture", "word"], fr: ["bible", "écriture", "parole"] }],

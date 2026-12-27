@@ -39,6 +39,15 @@ describe("the built-in tag list (issue #37)", () => {
     expect(clashes).toEqual([]);
   });
 
+  it("tells spiritual warfare and the fruit of the Spirit from the themes near them (issue #1023)", () => {
+    const match = tagMatcher((TAG_VOCABULARY.theme ?? []).map((tag) => ({ id: tag.slug, slug: tag.slug, label: tag.en, translations: { fr: tag.fr }, aliases: tag.aliases })));
+    expect(match("Combat spirituel")).toBe("spiritual-warfare");
+    expect(match("Armour of God")).toBe("spiritual-warfare");
+    expect(match("Combat")).toBe("struggle");
+    expect(match("Fruit de l'Esprit")).toBe("fruit-of-the-spirit");
+    expect(match("Esprit")).toBe("holy-spirit");
+  });
+
   it("names every tag in English and French", () => {
     for (const tag of all) {
       expect(tag.en.trim()).not.toBe("");
