@@ -1,5 +1,5 @@
 import type { TeamMember, TeamPosition } from "@oneverse/core";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,9 +7,11 @@ import { apiToken } from "@oneverse/app/api-client";
 import { getApiUrl } from "@oneverse/app/public-env";
 import { OperatorConsole } from "@oneverse/operator/components/operator-console";
 import { OperatorProvider, type OperatorHost } from "@oneverse/operator/host";
+import { operatorApiHost } from "@oneverse/operator/lib/api-host";
 import { createLiveClient } from "@oneverse/operator/lib/live-client";
-import { setlistTitle } from "@oneverse/screen/lib/set-items";
 import { Button } from "@oneverse/ui/components/button";
+import { AppRail } from "@oneverse/app/components/app-rail";
+import { screenAccount } from "#/components/screen-account";
 import { apiClient } from "#/lib/api-client";
 
 /**
@@ -31,34 +33,21 @@ export const Route = createFileRoute("/operate/$setlistId")({
 });
 
 function OperatePage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { setlistId } = Route.useParams();
   const { item: picked } = Route.useSearch();
   const navigate = useNavigate();
   const { copy, members, positions } = Route.useLoaderData();
-  const { session: { features } } = Route.useRouteContext();
-  const live = useMemo(() => createLiveClient({ apiUrl: getApiUrl(), token: apiToken }), []);
+  const { session: signedIn } = Route.useRouteContext();
+  const { features } = signedIn;
+  const router = useRouter();
+  const live = useMemo(() => createLiveClient({ apiUrl: getApiUrl(), token: apiToken, onSetChanged: () => void router.invalidate() }), [router]);
   useEffect(() => {
     live.open(setlistId);
     return () => live.close();
   }, [live, setlistId]);
-  // The set's named timers and quick messages, and the screens set to show it (issue #358), through the API.
-  const host = useMemo<OperatorHost>(
-    () => ({
-      ...live.host,
-      presets: { load: () => apiClient.getOperatorPresets(setlistId), save: (data) => apiClient.saveOperatorPresets(setlistId, data) },
-      quizRuns: { load: () => apiClient.listSetQuizRuns(setlistId), move: (runId, data) => apiClient.moveQuizRun(runId, data), hide: (runId, data) => apiClient.hideQuizWord(runId, data), clock: (runId, data) => apiClient.quizRunClock(runId, data), joining: (runId, data) => apiClient.quizRunJoining(runId, data), removePlayer: (runId, participantId) => apiClient.removeQuizPlayer(runId, participantId) },
-      listScreens: () => apiClient.listScreens(setlistId),
-      screenLooks: () => apiClient.getSetScreenLooks(setlistId),
-      ...(features?.includes("phones") && { phones: { load: () => apiClient.getPhoneLink(setlistId), start: () => apiClient.startPhoneLink(setlistId), setReadAhead: (readAhead: boolean) => apiClient.updatePhoneLink(setlistId, { readAhead }), stop: () => apiClient.stopPhoneLink(setlistId) } }),
-      borrowing: {
-        list: () => apiClient.listBorrowableScreens(setlistId),
-        borrow: (screenId: string, hours: number, takeOver: boolean) => apiClient.borrowScreen(screenId, { setlistId, hours: hours as 1 | 3 | 6 | 12, takeOver }),
-        giveBack: (screenId: string) => apiClient.giveBackScreen(screenId),
-      },
-    }),
-    [live, setlistId, features],
-  );
+  // What the console does through the API: timers and messages, the screens and their templates, finding something (issues #358, #1025).
+  const host = useMemo<OperatorHost>(() => ({ ...live.host, ...operatorApiHost({ api: apiClient, setId: setlistId, features, onSetChanged: () => void router.invalidate() }) }), [live, setlistId, features, router]);
   const { session } = live.host.useLive();
   // The item looked at: the one picked, else the one on the screens.
   const itemId = (picked && copy.songs.some((one) => one.item.id === picked) ? picked : null) ?? session?.presenting?.itemId ?? session?.itemId ?? copy.songs[0]?.item.id ?? null;
@@ -71,7 +60,7 @@ function OperatePage() {
         positions={positions as TeamPosition[]}
         itemId={itemId}
         onLook={look}
-        title={setlistTitle(copy.set, t, i18n.language)}
+        renderRail={(items) => <AppRail app="screen" api={apiClient} session={signedIn} items={items} home="/operate" account={screenAccount()} />}
         back={
           <Button variant="ghost" size="icon" render={<Link to="/operate" aria-label={t("screens.operator.back")} />}>
             <ArrowLeft />

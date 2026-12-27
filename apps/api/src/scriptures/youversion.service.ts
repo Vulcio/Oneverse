@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import { bibleBookName, formatBibleReference, parseBibleReference, passageHeldKey, referenceFromUsfm, usfmBookId, type BibleReference, type BookNames, type PassageChapter, type SetItemPassage } from "@oneverse/core";
+import { bibleBookName, formatBibleReference, parseBibleReference, passageHeldKey, referenceFromUsfm, usfmBookId, type BibleReference, type BookNames, passageChapters, type SetItemPassage } from "@oneverse/core";
 import { decryptSecret, encryptSecret } from "@oneverse/secret-crypto";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { redis } from "../jobs/redis.js";
@@ -93,22 +93,6 @@ function bookNames(books: YouVersionBook[]): BookNames {
 
 /** How long a version's name and attribution are kept in memory: its details, never its text. */
 const VERSION_TTL_MS = 60 * 60 * 1000;
-
-/** YouVersion's pieces of a passage as chapters of verses (a chapter without verse marks as its first verse), each verse's numbers from its id ("JHN.3.16", "JHN.3.16-17"). */
-function chaptersOf(book: number, parts: YouVersionPassagePart[]): PassageChapter[] {
-  const chapters: PassageChapter[] = [];
-  for (const part of parts) {
-    const [, chapterText, verseText] = part.id.split(".");
-    const chapter = Number.parseInt(chapterText ?? "", 10);
-    if (!Number.isInteger(chapter)) continue;
-    let into = chapters.find((one) => one.chapter === chapter);
-    if (!into) chapters.push((into = { book, chapter, verses: [] }));
-    const [from, to] = (verseText ?? "1").split("-").map((one) => Number.parseInt(one, 10));
-    const number = Number.isInteger(from) ? from! : 1;
-    into.verses.push({ number, ...(Number.isInteger(to) && to! > number && { endNumber: to }), text: part.text });
-  }
-  return chapters;
-}
 
 /** A verse a search found (issue #507): its USFM id, and its reference with the version's own book names. */
 export interface YouVersionSearchVerse {
@@ -402,7 +386,7 @@ export class YouVersionService {
       const found = await youVersionPassage(bibleId, reference, appKey, this.ask, this.pieceAsker(bibleId, appKey, caching));
       // On a screen, kept on the device as long as YouVersion allows a private cache to (issue #485).
       const kept = use === "screen" ? { keepSeconds: caching ? found.keepSeconds : 0 } : {};
-      return { ...named, ...kept, chapters: chaptersOf(reference.book, found.parts) };
+      return { ...named, ...kept, chapters: passageChapters(reference.book, found.parts) };
     } catch (err) {
       this.logger.warn(`YouVersion's passage for a set failed: ${err instanceof Error ? err.message : String(err)}`);
       return passage;

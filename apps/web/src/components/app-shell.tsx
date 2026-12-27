@@ -32,6 +32,8 @@ export function AppShell({
   children: ReactNode;
 }) {
   const fullScreen = useMatches({ select: (matches) => matches.some((match) => match.staticData.fullScreen) });
+  // The operator's console (issue #1025) is the whole window, with a sidebar of its own.
+  const ownFrame = useMatches({ select: (matches) => matches.some((match) => match.staticData.ownFrame) });
   const [dockSlot, setDockSlot] = useState<HTMLElement | null>(null);
   // The screen stays on over a song, a set, the metronome.
   useStayAwake();
@@ -54,8 +56,10 @@ export function AppShell({
     <StemDockSlot.Provider value={dockSlot}>
       {/* One sidebar for every page, Live too (issue #1017): left for the Library, it stays open, on its panel. */}
       <SidebarProvider>
-        <ShellSidebar session={session} teams={teams} songbooks={songbooks} setlists={setlists} />
-        {fullScreen ? (
+        {ownFrame ? null : <ShellSidebar session={session} teams={teams} songbooks={songbooks} setlists={setlists} />}
+        {ownFrame ? (
+          <div className="min-w-0 flex-1">{children}</div>
+        ) : fullScreen ? (
           // Live (issue #154): the song takes the whole screen but the sidebar - on a phone a sheet its header's button opens.
           <div className="flex min-w-0 flex-1 flex-col">{children}</div>
         ) : (

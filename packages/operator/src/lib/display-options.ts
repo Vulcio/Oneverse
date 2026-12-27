@@ -4,8 +4,9 @@ import { createDeviceStore } from "@oneverse/ui/lib/device-store";
  * How the operator's console looks on this device (issue #358): the slides'
  * lettering, size and case, where a section's colour goes, slides grouped by
  * section or not, how many to a row, the screens' pictures as a grid or one
- * screen at a time, or none, how wide the drawer is, and where the running order goes. Kept on the device: a laptop at the desk
- * and a tablet by the stage each have theirs.
+ * screen at a time, or none; and what's open round the slides (issue #1025):
+ * Simple or Advanced, the sidebar's tool, Advanced's panels. Kept on the
+ * device: a laptop at the desk and a tablet by the stage each have theirs.
  */
 export interface OperatorDisplay {
   font: (typeof OPERATOR_FONTS)[number];
@@ -25,14 +26,16 @@ export interface OperatorDisplay {
   screens: (typeof OPERATOR_SCREEN_VIEWS)[number];
   /** The screens' pictures shown, or each screen as a bar alone. */
   previews: boolean;
-  /** The Screens & layers drawer's width, in pixels; null for its default. */
-  drawerWidth: number | null;
-  /**
-   * The running order: a column on the left (along the top when the console is
-   * too narrow for two columns), a row along the top, or hidden - Songverse's
-   * sidebar lists the set's songs too.
-   */
-  rundown: (typeof OPERATOR_RUNDOWNS)[number];
+  /** Simple, for whoever runs a set; Advanced, every control on the page (issue #1025). Never changes what the screens show. */
+  mode: (typeof OPERATOR_MODES)[number];
+  /** The sidebar's tool whose panel is open beside the slides; none, folded away. */
+  tool: (typeof OPERATOR_TOOLS)[number] | "none";
+  /** What Advanced keeps open on the page. */
+  panels: Record<(typeof OPERATOR_PANELS)[number], boolean>;
+  /** The width of the column with what's on the screens, in pixels; null for its default. */
+  sideWidth: number | null;
+  /** On a tablet, an HTML presentation's Next in the left corner, for a left hand. */
+  nextLeft: boolean;
 }
 
 export const OPERATOR_FONTS = ["sans", "serif", "mono", "condensed"] as const;
@@ -41,9 +44,13 @@ export const OPERATOR_SECTION_COLORS = ["tile", "header", "none"] as const;
 export const OPERATOR_COLUMNS = ["auto", "1", "2", "3", "4", "5", "6"] as const;
 export const OPERATOR_TILES = ["app", "dark"] as const;
 export const OPERATOR_SCREEN_VIEWS = ["grid", "tabs"] as const;
-export const OPERATOR_RUNDOWNS = ["left", "top", "off"] as const;
+export const OPERATOR_MODES = ["simple", "advanced"] as const;
+/** The sidebar's tools, in its order. */
+export const OPERATOR_TOOLS = ["set", "songs", "bible", "decks", "timers", "messages", "screens"] as const;
+export type OperatorTool = (typeof OPERATOR_TOOLS)[number];
+export const OPERATOR_PANELS = ["sections", "timers", "messages", "screens"] as const;
 
-export const DEFAULT_OPERATOR_DISPLAY: OperatorDisplay = { font: "sans", size: "m", uppercase: false, sectionColor: "tile", grouped: false, columns: "auto", numbers: true, tiles: "app", screens: "grid", previews: true, drawerWidth: null, rundown: "left" };
+export const DEFAULT_OPERATOR_DISPLAY: OperatorDisplay = { font: "sans", size: "m", uppercase: false, sectionColor: "tile", grouped: false, columns: "auto", numbers: true, tiles: "app", screens: "grid", previews: true, mode: "simple", tool: "set", panels: { sections: true, timers: true, messages: true, screens: true }, sideWidth: null, nextLeft: false };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(value as T) ? (value as T) : fallback);
 const flag = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
@@ -65,8 +72,11 @@ export function readOperatorDisplay(raw: string | null): OperatorDisplay {
     screens: pick(value.screens, OPERATOR_SCREEN_VIEWS, d.screens),
     // "off" was a third way of showing the screens before the pictures had a toggle of their own.
     previews: value.screens === "off" ? false : flag(value.previews, d.previews),
-    drawerWidth: typeof value.drawerWidth === "number" && Number.isFinite(value.drawerWidth) ? Math.round(value.drawerWidth) : null,
-    rundown: pick(value.rundown, OPERATOR_RUNDOWNS, d.rundown),
+    mode: pick(value.mode, OPERATOR_MODES, d.mode),
+    tool: pick(value.tool, [...OPERATOR_TOOLS, "none"], d.tool),
+    panels: Object.fromEntries(OPERATOR_PANELS.map((panel) => [panel, flag((value.panels as Record<string, unknown> | undefined)?.[panel], d.panels[panel])])) as OperatorDisplay["panels"],
+    sideWidth: typeof value.sideWidth === "number" && Number.isFinite(value.sideWidth) ? Math.round(value.sideWidth) : null,
+    nextLeft: flag(value.nextLeft, d.nextLeft),
   };
 }
 
@@ -83,7 +93,8 @@ export function changeOperatorDisplay(change: Partial<OperatorDisplay>) {
   store.set({ ...store.get(), ...change });
 }
 
-/** Back to how the console looks by default. */
+/** The slides back to how they look by default; what's open round them stays. */
 export function resetOperatorDisplay() {
-  store.set(DEFAULT_OPERATOR_DISPLAY);
+  const { mode, tool, panels, sideWidth, nextLeft, screens, previews } = store.get();
+  store.set({ ...DEFAULT_OPERATOR_DISPLAY, mode, tool, panels, sideWidth, nextLeft, screens, previews });
 }

@@ -12,7 +12,7 @@ import { useServerNow } from "../lib/server-now";
  * let go on, or sent on at once. Nothing when someone moves it on. `titleOf`
  * names an item, where the page knows the set's.
  */
-export function MovesOn({ titleOf, disabled = false, className }: { titleOf?: (itemId: string) => string | undefined; disabled?: boolean; className?: string }) {
+export function MovesOn({ titleOf, disabled = false, compact = false, className }: { titleOf?: (itemId: string) => string | undefined; disabled?: boolean; /** In the operator's bar (issue #1025): Go now by its icon alone. */ compact?: boolean; className?: string }) {
   const { t } = useTranslation();
   const { session, canPresent } = useLive();
   const { hold, present } = useOperatorHost();
@@ -45,9 +45,9 @@ export function MovesOn({ titleOf, disabled = false, className }: { titleOf?: (i
           {t(auto.held ? "screens.movesOn.goOn" : "screens.movesOn.hold")}
         </Button>
       ) : null}
-      <Button type="button" size="sm" variant="ghost" className="h-8" disabled={off} onClick={() => present(auto.to)} data-testid="moves-on-now">
+      <Button type="button" size="sm" variant="ghost" className={cn("h-8", compact && "px-2")} disabled={off} onClick={() => present(auto.to)} aria-label={t("screens.movesOn.now")} title={compact ? t("screens.movesOn.now") : undefined} data-testid="moves-on-now">
         <SkipForward />
-        {t("screens.movesOn.now")}
+        {compact ? null : t("screens.movesOn.now")}
       </Button>
     </div>
   );

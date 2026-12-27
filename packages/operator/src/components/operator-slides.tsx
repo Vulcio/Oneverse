@@ -1,7 +1,7 @@
-import { autoProgress, newDeckSlide, type DeckSlide, deckGoTos, deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, stepSlide, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
+import { autoProgress, formatTimer, newDeckSlide, type DeckSlide, deckGoTos, deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, stepSlide, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SongNote } from "@oneverse/core";
 import type { TFunction } from "i18next";
-import { ChevronLeft, ChevronRight, EyeOff, ListChecks, Lock, LockOpen, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X, Map as MapIcon, Pointer } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { ChevronLeft, ChevronRight, ListChecks, ListPlus, Lock, LockOpen, Map as MapIcon, Music, Pause, Play, RotateCcw, SlidersHorizontal, Timer, X } from "lucide-react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
@@ -9,24 +9,20 @@ import { Kbd } from "@oneverse/ui/components/kbd";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { cn } from "@oneverse/ui/lib/utils";
-import { setItemView } from "@oneverse/screen/lib/set-items";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
-import { usePointing } from "@oneverse/screen/lib/use-pointing";
 import { useLive, useOperatorHost, type OperatorHostQuizRuns } from "../host";
-import { setShowsQuizzes, useOperatorQuizRuns } from "../lib/quiz-runs";
+import { useConsole, viewOf } from "../lib/console";
 import {
   changeOperatorDisplay,
   OPERATOR_COLUMNS,
   OPERATOR_FONTS,
   OPERATOR_SECTION_COLORS,
   OPERATOR_SIZES,
-  OPERATOR_RUNDOWNS,
   OPERATOR_TILES,
   resetOperatorDisplay,
   useOperatorDisplay,
   type OperatorDisplay,
 } from "../lib/display-options";
-import type { OperatorItem } from "./operator-rundown";
 import { useAutoHere } from "../lib/auto-here";
 import { HtmlPanel, LinksPanel } from "./operator-html";
 import { ProgressOutline } from "./progress-outline";
@@ -40,46 +36,130 @@ const FONT_FAMILY: Record<OperatorDisplay["font"], string> = {
   condensed: '"Roboto Condensed", "Arial Narrow", "Helvetica Neue Condensed", "Liberation Sans Narrow", sans-serif-condensed, sans-serif',
 };
 const TEXT_SIZE: Record<OperatorDisplay["size"], string> = { s: "text-xs", m: "text-sm", l: "text-base", xl: "text-lg" };
+/** Simple's (issue #1025): read from a step away. */
+const LARGE_TEXT_SIZE: Record<OperatorDisplay["size"], string> = { s: "text-sm", m: "text-[1.0625rem]", l: "text-xl", xl: "text-2xl" };
 const TILE_HEIGHT: Record<OperatorDisplay["size"], string> = { s: "min-h-16", m: "min-h-24", l: "min-h-28", xl: "min-h-32" };
 
 /** Draws the whole of a deck's canvas: an overview, in no deck. */
 const WHOLE_CANVAS: DeckSlide = newDeckSlide({ overview: true, background: { color: "#1f2229", fit: "cover" } });
 
+/** A deck of the set as the console draws its slides: the deck, and what a slide of it reacts to. */
+const reactsTo = (deck: SetItemDeck, slide: DeckSlide) => slide.overview || deckGoTos(deck.document, slide).size > 0 || slide.elements.some((element) => element.kind === "html") || !!slide.animations?.some((animation) => animation.press);
+
+/** The HTML presentation's page on the screens (issue #768), and what's done on it here; null when it's anything else. */
+export function useHtmlHere() {
+  const { copy, moves, pointing } = useConsole();
+  const { present } = useOperatorHost();
+  const { presenting, canPresent, item } = moves;
+  const view = viewOf(copy, presenting?.itemId);
+  const deck = view ? setItemDeck(view) : null;
+  const shown = presenting && item ? item.slides[presenting.slide]?.deck : undefined;
+  const slide = shown ? deck?.document.slides.find((one) => one.id === shown.slideId) : undefined;
+  if (!presenting || !item || !deck || !shown || !slide || !deckHtmlElement(slide)) return null;
+  return {
+    deck,
+    slide,
+    step: shown.step ?? 0,
+    presenting,
+    canPresent,
+    pointing,
+    onPage: (page: number) => {
+      const index = item.slides.findIndex((one) => one.deck?.slideId === slide.id && (one.deck?.step ?? 0) === page);
+      if (index >= 0 && index !== presenting.slide) moves.put({ itemId: item.itemId, slide: index });
+    },
+    onPresent: present,
+  };
+}
+
 /**
- * An item's slides as tiles (issues #275, #358), the one on the screens
- * picked out: a tile sends its slide. How they look is this device's
- * Display options: lettering, size, capitals, the section's colour on the
- * whole tile or its header, grouped by section, slides to a row, numbers,
- * light or dark. Its notes beside them, if asked: all, or those written by
- * people holding one of the team's positions.
+ * What's on the screens under the presenter's hand (issues #709, #768, #832,
+ * #890, #1025): a quiz played now, an HTML presentation's page, a slide with
+ * something on it to press, or one shown large to point at. Nothing for
+ * anything else. Above its tiles on a wide console, above the list on a phone.
  */
-export function SlidesTab({ copy, view, item, members, positions }: { copy: SetlistOfflineCopy; view: SetlistSongView | null; item: OperatorItem | null; members: TeamMember[]; positions: TeamPosition[] }) {
+export function LivePanels() {
   const { t } = useTranslation();
-  const { session, canPresent, canOperate } = useLive();
-  const { present: presentScreens, point, quizRuns: quizHost } = useOperatorHost();
-  // The set's quizzes played from Live (issue #709): their codes and answers on the Quiz slides' tiles.
-  const quizRuns = useOperatorQuizRuns(setShowsQuizzes(copy));
+  const { copy, moves, quizRuns, pointing, pointOpen, onFull } = useConsole();
+  const page = useHtmlHere();
+  const { canOperate } = useLive();
+  const { present, quizRuns: quizHost } = useOperatorHost();
+  const { presenting, canPresent, item } = moves;
+  const view = viewOf(copy, presenting?.itemId);
+  const deck = view ? setItemDeck(view) : null;
+  if (!presenting || !item || !deck) return null;
+  const slides = item.slides;
+  const here = presenting.slide;
+  const next = stepSlide(slides, here, 1);
+  const previous = stepSlide(slides, here, -1);
+  const send = (slide: number) => moves.put({ itemId: item.itemId, slide });
+  const slide = slides[here]?.deck ? deck.document.slides.find((one) => one.id === slides[here]!.deck!.slideId) : undefined;
+  const pressed = slide && !page && ((pointOpen && pointing) || reactsTo(deck, slide)) ? slide : undefined;
+  const from = slides.findIndex((one) => one.deck?.slideId === slide?.id);
+  const runs = deckQuizIds(deck.document).flatMap((quizId) => (quizRuns[quizId] ? [quizRuns[quizId]] : []));
+  return (
+    <>
+      {runs.map((run) => (
+        <QuizPanel
+          key={run.id}
+          run={run}
+          canRun={canOperate && !!quizHost}
+          host={quizHost ?? null}
+          nextLabel={next !== null ? quizStepLabel(deck, slides[next], t) : null}
+          onBack={canPresent && previous !== null ? () => send(previous) : null}
+          onNext={canPresent && next !== null ? () => send(next) : null}
+          onEnd={() => (quizHost ? quizHost.move(run.id, { phase: "ended" }).then(() => undefined, () => undefined) : Promise.resolve())}
+        />
+      ))}
+      {page ? (
+        <HtmlPanel {...page} onFull={onFull} />
+      ) : null}
+      {pressed ? (
+        <LinksPanel
+          deck={deck}
+          slide={pressed}
+          step={slides[here]!.deck!.step ?? 0}
+          steps={[from, from + slides.filter((one) => one.deck?.slideId === pressed.id).length - 1]}
+          presenting={presenting}
+          pointing={pointing}
+          words={reactsTo(deck, pressed) ? undefined : t("screens.pointing.words")}
+          onSlide={canPresent ? (slideId) => goToSlide(slides, slideId, send) : null}
+          onPresent={canPresent ? present : null}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function goToSlide(slides: ScreenSlide[], slideId: string, send: (slide: number) => void) {
+  const index = slides.findIndex((one) => one.deck?.slideId === slideId);
+  if (index >= 0) send(index);
+}
+
+/**
+ * The slides of the item looked at, as tiles (issues #275, #358, #1025): the
+ * one on the screens and the one after it picked out, a press sends one - or,
+ * with Check first, looks at it. How they look is this device's Display
+ * options. Advanced adds the section buttons and the notes: all, or those
+ * written by people holding one of the team's positions.
+ */
+export function SlidesBoard() {
+  const { t } = useTranslation();
+  const { copy, items, itemId, moves, members, positions, quizRuns, unplanned } = useConsole();
   const display = useOperatorDisplay();
+  const { advanced } = useConsole();
   const auto = useAutoHere();
-  const presenting = session?.presenting ?? null;
-  const [notesShown, setNotesShown] = useState(false);
+  const { presenting, canPresent, forward, picked } = moves;
+  const [notesOn, setNotesShown] = useState(false);
+  const notesShown = advanced && notesOn;
   const [position, setPosition] = useState("");
   const [canvasShown, setCanvasShown] = useState(false);
-  // Any slide shown large to point at (issue #890); one with something to press is already.
-  const [pointOpen, setPointOpen] = useState(false);
-  const pointingAt = usePointing(point);
-  const pointer = canPresent && point ? pointingAt : null;
-  // A song's chart and lyrics, a text's paragraphs (issue #305), or a passage's verses (issue #301).
-  const { chart, slides } = useMemo(() => (item ? item : view ? setItemView(view) : { chart: null, slides: [] }), [item, view]);
+  const view = viewOf(copy, itemId);
+  const item = items.find((one) => one.itemId === itemId) ?? null;
   const viewDeck = view ? setItemDeck(view) : null;
-  if (!view || (!view.song && !view.text && !view.passage && !viewDeck)) return <p className="text-sm text-muted-foreground">{t("screens.operator.noSong")}</p>;
-  if (view.passage && slides.length === 0) return <p className="text-sm text-muted-foreground" data-testid="operator-passage-hidden">{t(view.passage.projection ? "sets.passage.missing" : "sets.passage.notProjected")}</p>;
-  const itemId = view.item.id;
-  const here = presenting?.itemId === itemId ? presenting.slide : null;
-  const next = here !== null ? stepSlide(slides, here, 1) : null;
-  const previous = here !== null ? stepSlide(slides, here, -1) : null;
-  const send = (slide: number) => presentScreens({ itemId, slide, black: false, slideKey: item?.key ?? slideKey(slides) });
-  const sections = item?.sections ?? [];
+  if (!view || !item || (!view.song && !view.text && !view.passage && !viewDeck)) return <p className="text-sm text-muted-foreground">{t("screens.operator.noSong")}</p>;
+  const { chart, slides, sections } = item;
+  const here = presenting?.itemId === item.itemId ? presenting.slide : null;
+  const send = (slide: number) => moves.press({ itemId: item.itemId, slide });
   // The notes (issue #275): those on the song, filtered by their writers' team position.
   const holders = new Set(position ? members.filter((member) => member.positionIds?.includes(position)).map((member) => member.userId) : []);
   const notes = notesShown && view.song ? (copy.notes[view.song.id]?.notes ?? []).filter((note) => !note.resolved && (!position || holders.has(note.author.id))) : [];
@@ -97,129 +177,66 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
     else if (display.grouped || !last) groups.push({ passIndex: slide.passIndex, from: index, to: index + 1 });
     else last.to = index + 1;
   });
-  // A quiz this item shows, played now (issue #709): who's in, who answered, and ending it.
-  const itemRuns = viewDeck ? deckQuizIds(viewDeck.document).flatMap((quizId) => (quizRuns[quizId] ? [quizRuns[quizId]] : [])) : [];
-  // An HTML presentation's page on the screens (issue #768): live under the presenter's hand.
-  const hereSlide = here !== null ? slides[here] : undefined;
-  const htmlSlide = viewDeck && hereSlide?.deck ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && deckHtmlElement(one)) : undefined;
-  const reacts = (one: DeckSlide) => one.overview || deckGoTos(viewDeck!.document, one).size > 0 || one.elements.some((element) => element.kind === "html") || one.animations?.some((animation) => animation.press);
-  // A slide with something on it that goes to another (issue #768), that starts an animation or is an HTML piece (issue #832): under the presenter's hand too.
-  const linkSlide = viewDeck && hereSlide?.deck && !htmlSlide ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && ((pointOpen && pointer) || reacts(one))) : undefined;
   // The whole canvas (issue #831), for a deck whose view flies over it: a slide pressed is flown to.
   const flies = !!viewDeck && viewDeck.document.slides.some((one) => one.transition?.effect === "canvas" || one.overview);
-  const goToSlide = canPresent
-    ? (slideId: string) => {
-        const index = slides.findIndex((one) => one.deck?.slideId === slideId);
-        if (index >= 0) send(index);
-      }
-    : null;
-  const stepsOf = (slideId: string): [number, number] => {
-    const from = slides.findIndex((one) => one.deck?.slideId === slideId);
-    return [from, from + slides.filter((one) => one.deck?.slideId === slideId).length - 1];
-  };
-  const pageAt = (page: number) => slides.findIndex((one) => one.deck?.slideId === htmlSlide?.id && (one.deck?.step ?? 0) === page);
-  const gridStyle: CSSProperties | undefined = display.columns === "auto" ? undefined : { gridTemplateColumns: `repeat(${display.columns}, minmax(0, 1fr))` };
+  const live = here !== null ? viewDeck?.document.slides.find((one) => one.id === slides[here]?.deck?.slideId) : undefined;
+  const gridStyle: CSSProperties = { gridTemplateColumns: display.columns === "auto" ? `repeat(auto-fill, minmax(min(100%, ${advanced ? 200 : 250}px), 1fr))` : `repeat(${display.columns}, minmax(0, 1fr))` };
+  const autoplay = copy.set.items.find((one) => one.id === item.itemId)?.autoplay !== false;
 
   return (
     <div className="@container flex flex-col gap-3" data-testid="operator-slides" data-grouped={display.grouped ? "" : undefined} data-section-colors={display.sectionColor} data-tiles={display.tiles}>
-      {itemRuns.map((run) => (
-        <QuizPanel
-          key={run.id}
-          run={run}
-          canRun={canOperate && !!quizHost}
-          host={quizHost ?? null}
-          nextLabel={next !== null ? quizStepLabel(viewDeck, slides[next], t) : null}
-          onBack={canPresent && previous !== null ? () => send(previous) : null}
-          onNext={canPresent && next !== null ? () => send(next) : null}
-          onEnd={() => (quizHost ? quizHost.move(run.id, { phase: "ended" }).then(() => undefined, () => undefined) : Promise.resolve())}
-        />
-      ))}
-      {htmlSlide && viewDeck && presenting && hereSlide ? (
-        <HtmlPanel
-          deck={viewDeck}
-          slide={htmlSlide}
-          step={hereSlide.deck?.step ?? 0}
-          presenting={presenting}
-          canPresent={canPresent}
-          pointing={pointer}
-          onPage={(page) => {
-            const index = pageAt(page);
-            if (index >= 0 && index !== here) send(index);
-          }}
-          onPresent={presentScreens}
-        />
-      ) : null}
-      {linkSlide && viewDeck && hereSlide ? (
-        <LinksPanel
-          deck={viewDeck}
-          slide={linkSlide}
-          step={hereSlide.deck?.step ?? 0}
-          steps={stepsOf(linkSlide.id)}
-          presenting={presenting}
-          pointing={pointer}
-          words={reacts(linkSlide) ? undefined : t("screens.pointing.words")}
-          onSlide={goToSlide}
-          onPresent={canPresent ? presentScreens : null}
-        />
-      ) : null}
-      {canvasShown && flies && viewDeck && !linkSlide?.overview ? <LinksPanel deck={viewDeck} slide={WHOLE_CANVAS} step={0} words={t("screens.operator.links.canvas")} onSlide={goToSlide} /> : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="icon" variant="outline" disabled={!canPresent || previous === null} onClick={() => previous !== null && send(previous)} aria-label={t("screens.previousSlide")}>
-          <ChevronLeft />
-        </Button>
-        <Button size="icon" variant="outline" disabled={!canPresent || (here !== null && next === null)} onClick={() => send(next ?? 0)} aria-label={t("screens.nextSlide")} data-testid="operator-next">
-          <ChevronRight />
-        </Button>
-        <Button
-          size="sm"
-          variant={presenting?.black ? "default" : "outline"}
-          disabled={!canPresent || !presenting}
-          aria-pressed={!!presenting?.black}
-          onClick={() => presenting && presentScreens({ ...presenting, black: !presenting.black })}
-          data-testid="operator-black"
-        >
-          <MonitorOff />
-          {t("screens.blackButton")}
-        </Button>
-        <Button size="sm" variant="ghost" disabled={!canPresent || !presenting} onClick={() => presentScreens(null)} data-testid="operator-stop">
-          <Square />
-          {t("screens.stopPresenting")}
-        </Button>
-        {pointer && viewDeck && hereSlide && !htmlSlide && (pointOpen || !linkSlide) ? (
-          <Button size="sm" variant={pointOpen ? "default" : "outline"} aria-pressed={pointOpen} onClick={() => setPointOpen((on) => !on)} data-testid="operator-point">
-            <Pointer />
-            {t("screens.pointing.open")}
-          </Button>
-        ) : null}
-        {flies ? (
-          <Button size="sm" variant={canvasShown ? "default" : "outline"} aria-pressed={canvasShown} onClick={() => setCanvasShown((on) => !on)} data-testid="operator-canvas">
-            <MapIcon />
-            {t("screens.operator.links.showCanvas")}
-          </Button>
-        ) : null}
-        <div className="ml-auto flex items-center gap-2">
-          <label className="flex items-center gap-1.5 text-sm">
-            <input type="checkbox" className="accent-primary" checked={notesShown} onChange={(e) => setNotesShown(e.target.checked)} data-testid="operator-notes" />
-            {t("screens.operator.showNotes")}
-          </label>
-          {notesShown && positions.length > 0 ? (
-            <NativeSelect value={position} onChange={(e) => setPosition(e.target.value)} aria-label={t("screens.operator.notesOf")} data-testid="operator-notes-position" compact>
-              <option value="">{t("screens.operator.allNotes")}</option>
-              {positions.map((one) => (
-                <option key={one.id} value={one.id}>
-                  {t("screens.operator.notesByPosition", { position: one.name })}
-                </option>
-              ))}
-            </NativeSelect>
+      {here !== null ? <LivePanels /> : null}
+      {canvasShown && flies && viewDeck && !live?.overview ? <LinksPanel deck={viewDeck} slide={WHOLE_CANVAS} step={0} words={t("screens.operator.links.canvas")} onSlide={canPresent ? (slideId) => goToSlide(slides, slideId, send) : null} /> : null}
+      <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
+        <h2 className="max-w-full truncate text-lg font-semibold" data-testid="operator-looked">
+          {item.title}
+        </h2>
+        {item.unplanned ? (
+          <>
+            <span className="rounded-full border border-dashed px-2 py-0.5 text-xs text-muted-foreground" data-testid="operator-unplanned">
+              {t("screens.operator.unplanned.badge")}
+            </span>
+            {unplanned.finding ? (
+              <Button size="sm" variant="outline" onClick={() => void unplanned.keep(item.itemId)} data-testid="operator-unplanned-keep">
+                <ListPlus />
+                {t("screens.operator.unplanned.keep")}
+              </Button>
+            ) : null}
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t(moves.checking ? "screens.operator.pressToLook" : "screens.operator.pressToShow")}</p>
+        )}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {flies ? (
+            <Button size="sm" variant={canvasShown ? "default" : "outline"} aria-pressed={canvasShown} onClick={() => setCanvasShown((on) => !on)} data-testid="operator-canvas">
+              <MapIcon />
+              {t("screens.operator.links.showCanvas")}
+            </Button>
+          ) : null}
+          {advanced ? (
+            <>
+              <label className="flex items-center gap-1.5 text-sm">
+                <input type="checkbox" className="accent-primary" checked={notesShown} onChange={(e) => setNotesShown(e.target.checked)} data-testid="operator-notes" />
+                {t("screens.operator.showNotes")}
+              </label>
+              {notesShown && positions.length > 0 ? (
+                <NativeSelect value={position} onChange={(e) => setPosition(e.target.value)} aria-label={t("screens.operator.notesOf")} data-testid="operator-notes-position" compact>
+                  <option value="">{t("screens.operator.allNotes")}</option>
+                  {positions.map((one) => (
+                    <option key={one.id} value={one.id}>
+                      {t("screens.operator.notesByPosition", { position: one.name })}
+                    </option>
+                  ))}
+                </NativeSelect>
+              ) : null}
+            </>
           ) : null}
         </div>
       </div>
-      {!canPresent && session?.screens?.exclusive ? (
-        <p className="text-xs text-muted-foreground" data-testid="operator-locked">
-          {t(session.screens.online === false ? "screens.operator.lockedByOffline" : "screens.operator.lockedBy", { name: session.screens.name })}
-        </p>
-      ) : null}
-      {sections.length > 1 ? (
+      <LockedSaid />
+      {unplanned.error ? <p role="alert" className="text-sm text-destructive">{unplanned.error}</p> : null}
+      {view.passage && slides.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="operator-passage-hidden">{t(view.passage.projection ? "sets.passage.missing" : "sets.passage.notProjected")}</p> : null}
+      {advanced && display.panels.sections && sections.length > 1 ? (
         <nav className="flex flex-wrap gap-1.5" aria-label={t("screens.operator.sections")} data-testid="operator-sections">
           {sections.map((section, index) => {
             const on = here !== null && here >= section.slide && (sections[index + 1] === undefined || here < sections[index + 1]!.slide);
@@ -230,7 +247,7 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
                 disabled={!canPresent}
                 onClick={() => send(section.slide)}
                 data-section-color={section.type}
-                className={cn("flex items-center gap-1.5 rounded-md border bg-[var(--section-tint)] px-2 py-1 text-xs font-medium enabled:hover:border-[var(--section-line)] disabled:cursor-not-allowed", on ? "border-primary ring-2 ring-primary/30" : "border-[var(--section-line)]/40")}
+                className={cn("flex items-center gap-1.5 rounded-md border bg-[var(--section-tint)] px-2 py-1 text-xs font-medium enabled:hover:border-[var(--section-line)] disabled:cursor-not-allowed", on ? "border-red-500 ring-2 ring-red-500/30" : "border-[var(--section-line)]/40")}
                 aria-current={on ? "true" : undefined}
                 data-testid="operator-section"
               >
@@ -246,31 +263,45 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
         const pass = chart?.passes[group.passIndex];
         const name = pass ? passName(pass, pass.section, pass.section.number, (type) => t(`chart.sections.${type}`)) : null;
         const tiles = (
-          <ul className={cn("grid gap-3", display.columns === "auto" && "grid-cols-2 @xl:grid-cols-3 @4xl:grid-cols-4")} style={gridStyle}>
+          <ul className="grid gap-3" style={gridStyle}>
             {slides.slice(group.from, group.to).map((slide, offset) => {
               const index = group.from + offset;
-              const tilePass = chart?.passes[slide.passIndex];
               const first = index === 0 || slides[index - 1]!.passIndex !== slide.passIndex;
               const passNotes = first ? notesFor(slide.passIndex) : [];
               // A deck's section starting here (issue #690): its name across the tiles.
               const deckSection = slide.aside ? (slides[index - 1]?.aside ? null : t("screens.operator.hiddenSlides")) : deckSectionAt(viewDeck, slides, index);
+              const on = here === index;
+              const state = on ? "live" : picked?.itemId === item.itemId && picked.slide === index ? "ready" : forward?.kind !== "send" && forward?.item.itemId === item.itemId && forward.slide === index ? "next" : null;
               return (
                 <Fragment key={index}>
-                {deckSection ? (
-                  <li className="col-span-full pt-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase" data-testid="operator-deck-section">
-                    {deckSection}
+                  {deckSection ? (
+                    <li className="col-span-full pt-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase" data-testid="operator-deck-section">
+                      {deckSection}
+                    </li>
+                  ) : null}
+                  <li className="flex flex-col gap-1">
+                    <div className="relative flex flex-1 flex-col">
+                      <SlideTile
+                        slide={slide}
+                        index={index}
+                        pass={chart?.passes[slide.passIndex] ?? null}
+                        deck={viewDeck}
+                        quizRuns={quizRuns}
+                        tag={(first || !advanced) && !display.grouped}
+                        state={state}
+                        seconds={autoplay ? slide.deck?.advance : undefined}
+                        timed={on && !!auto && autoProgress(auto, auto.slideSince, 0) !== null}
+                        black={on && !!presenting?.black}
+                        disabled={!canPresent}
+                        onSend={() => send(index)}
+                      />
+                      {/* Its time goes round it (issue #895), until the set moves on. */}
+                      {auto && on ? <ProgressOutline key={`${index}-${auto.slideSince}`} auto={auto} from={auto.slideSince} radius={10} /> : null}
+                    </div>
+                    {passNotes.length > 0 ? <NotesList notes={passNotes} /> : null}
+                    {/* A deck's slide's own notes (issue #646), for whoever presents it. */}
+                    {notesShown && slide.deck && !slide.deck.step ? <DeckNotes deck={viewDeck} slideId={slide.deck.slideId} /> : null}
                   </li>
-                ) : null}
-                <li className="flex flex-col gap-1">
-                  <div className="relative">
-                  <SlideTile slide={slide} index={index} pass={tilePass ?? null} deck={viewDeck} quizRuns={quizRuns} tag={first && !display.grouped} on={here === index} timed={here === index && !!auto && autoProgress(auto, auto.slideSince, 0) !== null} black={here === index && !!presenting?.black} disabled={!canPresent} onSend={() => send(index)} />
-                  {/* Its time goes round it (issue #895), until the set moves on. */}
-                  {auto && here === index ? <ProgressOutline key={`${index}-${auto.slideSince}`} auto={auto} from={auto.slideSince} radius={10} /> : null}
-                  </div>
-                  {passNotes.length > 0 ? <NotesList notes={passNotes} /> : null}
-                  {/* A deck's slide's own notes (issue #646), for whoever presents it. */}
-                  {notesShown && slide.deck && !slide.deck.step ? <DeckNotes deck={viewDeck} slideId={slide.deck.slideId} /> : null}
-                </li>
                 </Fragment>
               );
             })}
@@ -291,19 +322,70 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   );
 }
 
+/** Why the slides can't be pressed: someone else runs the screens alone. */
+export function LockedSaid() {
+  const { t } = useTranslation();
+  const { session, canPresent } = useLive();
+  if (canPresent || !session?.screens?.exclusive) return null;
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="operator-locked">
+      {t(session.screens.online === false ? "screens.operator.lockedByOffline" : "screens.operator.lockedBy", { name: session.screens.name })}
+    </p>
+  );
+}
+
+/** What a slide is now (issue #1025): on the screens, the one after it, or looked at before it's sent. */
+export type SlideState = "live" | "next" | "ready" | null;
+
+/** That state in a word, at the end of a slide's first line. */
+export function SlideMark({ state }: { state: SlideState }) {
+  const { t } = useTranslation();
+  return state ? <span className={cn("text-[11px] font-semibold", state === "live" ? "text-red-600 dark:text-red-400" : state === "ready" ? "text-amber-600 dark:text-amber-400" : "text-primary")}>{t(`screens.operator.marks.${state}`)}</span> : null;
+}
+
+/** The outline that goes with it; null: its section's. */
+export const slideOutline = (state: SlideState, timed: boolean) => (state === "live" ? cn("ring-2 ring-red-500/30", timed ? "border-red-500/25" : "border-red-500") : state === "ready" ? "border-dashed border-amber-500" : state === "next" ? "border-dashed border-primary" : null);
+
+/** What a slide is called on its tile: an HTML presentation's page by its title, a quiz's step, or its click. */
+export function useStepLabel(): (deck: SetItemDeck | null, slide: ScreenSlide) => { said: string; kind: "page" | "quiz" | "click" } | null {
+  const { t } = useTranslation();
+  return (deck, slide) => {
+    const deckSlide = slide.deck ? deck?.document.slides.find((one) => one.id === slide.deck!.slideId) : undefined;
+    const step = slide.deck?.step ?? 0;
+    // An HTML presentation's pages (issue #768) are named by their own titles.
+    const html = deckSlide ? deckHtmlElement(deckSlide) : null;
+    if (html) return { said: html.titles[step] || t("screens.operator.buildStep", { step: step + 1 }), kind: "page" };
+    const quiz = quizStepLabel(deck, slide, t);
+    if (quiz) return { said: quiz, kind: "quiz" };
+    return step ? { said: t("screens.operator.buildStep", { step }), kind: "click" } : null;
+  };
+}
+
 /** A slide as a tile, drawn as the Display options say; pressed, it goes on the screens. */
-function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, timed, black, disabled, onSend }: { slide: ScreenSlide; index: number; pass: RenderedChart["passes"][number] | null; deck: SetItemDeck | null; quizRuns: Record<string, QuizRunView>; tag: boolean; on: boolean; timed: boolean; black: boolean; disabled: boolean; onSend: () => void }) {
+function SlideTile({ slide, index, pass, deck, quizRuns, tag, state, seconds, timed, black, disabled, onSend }: { slide: ScreenSlide; index: number; pass: RenderedChart["passes"][number] | null; deck: SetItemDeck | null; quizRuns: Record<string, QuizRunView>; tag: boolean; state: SlideState; /** How long it stays by itself. */ seconds?: number; timed: boolean; black: boolean; disabled: boolean; onSend: () => void }) {
   const { t } = useTranslation();
   const display = useOperatorDisplay();
+  const labelOf = useStepLabel();
+  const large = !useConsole().advanced;
   const dark = display.tiles === "dark";
   const color = display.sectionColor;
   const name = pass ? passName(pass, pass.section, pass.section.number, (type) => t(`chart.sections.${type}`)) : null;
   const header = color === "header" && pass;
   const deckSlide = slide.deck ? deck?.document.slides.find((one) => one.id === slide.deck!.slideId) : undefined;
-  const quizLabel = quizStepLabel(deck, slide, t);
-  // An HTML presentation's pages (issue #768) are named by their own titles.
-  const html = deckSlide ? deckHtmlElement(deckSlide) : null;
-  const pageLabel = html ? html.titles[slide.deck?.step ?? 0] || t("screens.operator.buildStep", { step: (slide.deck?.step ?? 0) + 1 }) : null;
+  const label = labelOf(deck, slide);
+  const on = state === "live";
+  const end = (
+    <span className="ml-auto flex shrink-0 items-center gap-2">
+      {seconds !== undefined ? (
+        <span className="flex items-center gap-1 text-[11px] font-normal tabular-nums normal-case" title={t("screens.operator.staysFor")}>
+          <Timer className="size-3" aria-hidden />
+          {seconds < 60 ? t("screens.operator.seconds", { count: Math.round(seconds) }) : formatTimer(Math.round(seconds))}
+        </span>
+      ) : null}
+      <SlideMark state={state} />
+      {display.numbers && !slide.aside ? <span className={cn("text-[10px] font-normal tabular-nums", header ? null : dark ? "text-neutral-400" : "text-muted-foreground")}>{index + 1}</span> : null}
+    </span>
+  );
   return (
     <button
       type="button"
@@ -311,31 +393,30 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, timed, black, 
       onClick={onSend}
       data-section-color={pass?.section.type}
       className={cn(
-        "flex w-full flex-col overflow-hidden rounded-lg border-2 text-left disabled:cursor-not-allowed",
+        "flex w-full flex-1 flex-col overflow-hidden rounded-lg border-2 text-left disabled:cursor-not-allowed",
         TILE_HEIGHT[display.size],
         dark ? "bg-neutral-950 text-neutral-100" : color === "tile" ? "bg-[var(--section-tint)]" : "bg-card",
         // Timed, its border is what the time going round it still has to cover.
-        on ? cn("ring-2 ring-primary/30", timed ? "border-primary/25" : "border-primary") : color === "none" || !pass ? "border-border enabled:hover:border-foreground/30" : "border-[var(--section-line)]/40 enabled:hover:border-[var(--section-line)]",
-        dark && color === "tile" && pass && !on && "border-[var(--section-line)]",
+        slideOutline(state, timed) ?? (color === "none" || !pass ? "border-border enabled:hover:border-foreground/30" : "border-[var(--section-line)]/40 enabled:hover:border-[var(--section-line)]"),
+        dark && color === "tile" && pass && !state && "border-[var(--section-line)]",
         black && "opacity-60",
       )}
       aria-current={on ? "true" : undefined}
       data-testid="operator-slide"
       data-slide={index}
+      data-state={state ?? undefined}
       data-hidden={slide.aside ? "" : undefined}
     >
       {header ? (
         <span className="flex min-h-5 items-center gap-1 bg-[var(--section-tag)] px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[var(--section-ink)] uppercase" data-testid="operator-slide-header">
           {/* Grouped, the section's name heads the group: the band alone says which. */}
           {display.grouped ? null : <span className="truncate">{name}</span>}
-          {display.numbers ? <span className="ml-auto font-normal tabular-nums">{index + 1}</span> : null}
+          {end}
         </span>
-      ) : tag || display.numbers ? (
-        <span className="flex items-center gap-1 px-2 pt-1.5">
-          {tag && pass ? (
-            <span className={cn("rounded px-1.5 text-[10px] font-semibold tracking-wide uppercase", color === "none" ? "bg-muted text-muted-foreground" : "bg-[var(--section-tag)] text-[var(--section-ink)]")}>{name}</span>
-          ) : null}
-          {display.numbers && !slide.aside ? <span className={cn("ml-auto text-[10px] tabular-nums", dark ? "text-neutral-400" : "text-muted-foreground")}>{index + 1}</span> : null}
+      ) : tag || display.numbers || state || seconds !== undefined ? (
+        <span className="flex items-center gap-1 px-2.5 pt-2">
+          {tag && pass ? <span className={cn("truncate text-xs font-semibold", dark ? "text-[var(--section-line)]" : color === "none" ? "text-muted-foreground" : "text-[var(--section-ink)]")}>{name}</span> : null}
+          {end}
         </span>
       ) : null}
       {deckSlide && deck ? (
@@ -344,34 +425,37 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, timed, black, 
           {/* A slide's build (issue #652): a tile a click, each as it ends. */}
           <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, calendars: deck.calendars, quizzes: deck.quizzes, quizRuns }} step={slide.deck?.step ?? 0} />
           {/* A Quiz slide's steps are named (issue #714): Join, 2 · Asking, Leaderboard… */}
-          {pageLabel ? (
-            <span className="absolute top-1 right-1 left-1 truncate rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white" data-testid="operator-slide-step" data-html-page="">
-              {pageLabel}
-            </span>
-          ) : quizLabel ? (
-            <span className="absolute top-1 right-1 rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white" data-testid="operator-slide-step" data-quiz-step="">
-              {quizLabel}
-            </span>
-          ) : slide.deck?.step ? (
-            <span className="absolute top-1 right-1 rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white" data-testid="operator-slide-step">
-              {t("screens.operator.buildStep", { step: slide.deck.step })}
+          {label ? (
+            <span className={cn("absolute top-1 right-1 rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white", label.kind === "page" && "left-1 truncate")} data-testid="operator-slide-step" data-html-page={label.kind === "page" ? "" : undefined} data-quiz-step={label.kind === "quiz" ? "" : undefined}>
+              {label.said}
             </span>
           ) : null}
         </span>
       ) : (
-      <span className={cn("flex flex-1 flex-col gap-0.5 px-2 pt-1 pb-2", TEXT_SIZE[display.size], display.uppercase && "uppercase")} style={{ fontFamily: FONT_FAMILY[display.font] }}>
-        {slide.lines.length ? (
-          slide.lines.map((line, i) => (
-            <span key={i} className="leading-snug">
-              {line}
-            </span>
-          ))
-        ) : (
-          <span className={cn("italic normal-case", dark ? "text-neutral-400" : "text-muted-foreground")}>{t("screens.noWords")}</span>
-        )}
-      </span>
+        <span className={cn("flex flex-1 flex-col gap-0.5 px-2.5 pt-1 pb-2.5", (large ? LARGE_TEXT_SIZE : TEXT_SIZE)[display.size], display.uppercase && "uppercase")} style={{ fontFamily: FONT_FAMILY[display.font] }}>
+          {slide.lines.length ? (
+            slide.lines.map((line, i) => (
+              <span key={i} className="leading-snug">
+                {line}
+              </span>
+            ))
+          ) : (
+            <NoWords className={dark ? "text-neutral-400" : undefined} />
+          )}
+        </span>
       )}
     </button>
+  );
+}
+
+/** A slide for the music alone (issue #1025): an intro, an instrumental. */
+export function NoWords({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <span className={cn("my-auto flex items-center gap-1.5 text-sm text-muted-foreground normal-case", className)}>
+      <Music className="size-4 shrink-0" aria-hidden />
+      {t("screens.noWords")}
+    </span>
   );
 }
 
@@ -673,9 +757,8 @@ export function DisplayMenu() {
   );
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="outline" title={t("screens.operator.display.button")} data-testid="operator-display" />}>
+      <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label={t("screens.operator.display.button")} title={t("screens.operator.display.button")} data-testid="operator-display" />}>
         <SlidersHorizontal />
-        <span className="@max-3xl:sr-only">{t("screens.operator.display.button")}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="flex w-80 flex-col gap-3" data-testid="operator-display-menu">
         <p className="text-xs text-muted-foreground">{t("screens.operator.display.hint")}</p>
@@ -698,18 +781,6 @@ export function DisplayMenu() {
           {choice("columns", OPERATOR_COLUMNS, t("screens.operator.display.columns"))}
           {check("numbers", t("screens.operator.display.numbers"))}
           {choice("tiles", OPERATOR_TILES, t("screens.operator.display.tiles"))}
-        </fieldset>
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-xs font-semibold text-muted-foreground uppercase">{t("screens.operator.display.rundown")}</legend>
-          <div className="grid grid-cols-3 gap-0.5 rounded-md border p-0.5" role="group" aria-label={t("screens.operator.display.rundown")}>
-            {OPERATOR_RUNDOWNS.map((rundown) => (
-              <Button key={rundown} size="sm" variant={display.rundown === rundown ? "secondary" : "ghost"} className="h-auto min-w-0 flex-col gap-1 px-1 py-1.5 text-xs whitespace-normal" aria-pressed={display.rundown === rundown} onClick={() => changeOperatorDisplay({ rundown })} data-testid={`operator-display-rundown-${rundown}`}>
-                {rundown === "left" ? <PanelLeft /> : rundown === "top" ? <PanelTop /> : <EyeOff />}
-                {t(`screens.operator.display.rundownOptions.${rundown}`)}
-              </Button>
-            ))}
-          </div>
-          {display.rundown === "left" ? <p className="text-xs text-muted-foreground">{t("screens.operator.display.rundownHint")}</p> : null}
         </fieldset>
         <Button variant="ghost" size="sm" className="self-start" onClick={resetOperatorDisplay} data-testid="operator-display-reset">
           <RotateCcw />

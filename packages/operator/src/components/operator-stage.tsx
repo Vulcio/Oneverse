@@ -1,6 +1,5 @@
 import {
   formatTimer,
-  readSyncLayers,
   readSyncTimer,
   stageTimers,
   SYNC_MAIN_TIMER,
@@ -11,7 +10,7 @@ import {
   type SyncNamedTimer,
   type SyncStageCommand,
 } from "@oneverse/core";
-import { ChevronRight, Minus, Pause, Pencil, Play, Plus, RotateCcw, Send, Timer, Trash2, X } from "lucide-react";
+import { Minus, Pause, Pencil, Play, Plus, RotateCcw, Send, Timer, Trash2, X } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -22,7 +21,6 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useLive, useOperatorHost } from "../host";
 import { useServerNow } from "../lib/server-now";
-import { nextSlide, slidePlace, type OperatorItem } from "./operator-rundown";
 
 /** The main timer's lengths, one press away (minutes). */
 const LENGTHS = [1, 3, 5, 10, 15, 30];
@@ -77,85 +75,6 @@ function useOperatorPresets(): LoadedPresets {
   const presets = useContext(PresetsContext);
   if (!presets) throw new Error("The operator's cards need an OperatorPresetsProvider");
   return presets;
-}
-
-/**
- * What's on the screens and what comes next (issue #358): the slide up now,
- * blacked or with its words hidden, the message over it; the next one, sent
- * by its button or the arrow keys.
- */
-export function ProgramCard({ items, itemId, compact = false }: { items: OperatorItem[]; itemId: string | null; compact?: boolean }) {
-  const { t } = useTranslation();
-  const { session, stage, canPresent } = useLive();
-  const { present } = useOperatorHost();
-  const presenting = session?.presenting ?? null;
-  const item = presenting ? items.find((one) => one.itemId === presenting.itemId) : undefined;
-  const slide = presenting && item ? item.slides[presenting.slide] : undefined;
-  const section = item && presenting ? [...item.sections].reverse().find((one) => one.slide <= presenting.slide) : undefined;
-  const layers = readSyncLayers(stage?.layers);
-  const wordsHidden = layers.hidden.includes("content");
-  const next = nextSlide(items, presenting, itemId);
-  const nextLines = next?.item.slides[next.slide]?.lines ?? [];
-  const goNext = () => next && present({ itemId: next.item.itemId, slide: next.slide, black: false, slideKey: next.item.key });
-  return (
-    <section className={cn("grid", compact ? "grid-cols-2 gap-2" : "gap-3 @2xl:grid-cols-[3fr_2fr]")} data-testid="operator-program">
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          <span className={cn("size-2 rounded-full", presenting && !presenting.black ? "bg-red-500" : "bg-muted-foreground/40")} aria-hidden />
-          {t("screens.operator.onScreens")}
-        </p>
-        <div
-          className="relative flex aspect-video flex-col items-center justify-center overflow-hidden rounded-lg bg-black px-4 text-center text-white"
-          data-testid="operator-on-screens"
-          data-state={!presenting ? "none" : presenting.black ? "black" : wordsHidden ? "hidden" : "shown"}
-        >
-          {item && presenting ? (
-            <>
-              <span className="absolute top-2 left-2 max-w-[70%] truncate rounded bg-white/15 px-1.5 text-[10px] font-semibold tracking-wide uppercase">{section ? `${item.title} · ${section.label}` : item.title}</span>
-              <span className="absolute top-2 right-2 text-[10px] text-white/70 tabular-nums">{slidePlace(t, item.slides, presenting.slide)}</span>
-              <div className={cn("flex flex-col gap-0.5 leading-snug", compact ? "px-1 pt-3 text-[11px]" : "text-sm @lg:text-base", (presenting.black || wordsHidden) && "opacity-25")}>
-                {slide?.lines.length ? slide.lines.map((line, index) => <p key={index}>{line}</p>) : <p className="text-white/60 italic">{t("screens.noWords")}</p>}
-              </div>
-              {presenting.black ? <span className="absolute inset-x-0 bottom-2 text-xs font-semibold tracking-widest text-white/80 uppercase">{t("screens.black")}</span> : wordsHidden ? <span className="absolute inset-x-0 bottom-2 text-xs text-white/80">{t("screens.operator.wordsHidden")}</span> : null}
-            </>
-          ) : (
-            <p className="text-sm text-white/60">{t("screens.operator.nothingUp")}</p>
-          )}
-          {stage?.message ? (
-            <p className="absolute inset-x-0 bottom-0 truncate bg-red-600/90 px-2 py-0.5 text-xs" data-testid="operator-on-screens-message">
-              {stage.message.text}
-            </p>
-          ) : null}
-        </div>
-      </div>
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("screens.operator.next")}</p>
-        <button
-          type="button"
-          disabled={!canPresent || !next}
-          onClick={goNext}
-          className="group relative flex aspect-video flex-col items-center justify-center overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 px-3 text-center enabled:hover:border-primary disabled:cursor-not-allowed"
-          data-testid="operator-next-slide"
-          aria-label={next ? t("screens.operator.goNext", { title: next.item.title }) : t("screens.operator.noNext")}
-        >
-          {next ? (
-            <>
-              <span className="absolute top-1.5 left-2 max-w-[75%] truncate text-[10px] font-semibold text-muted-foreground uppercase">{next.item.itemId !== presenting?.itemId ? next.item.title : ([...next.item.sections].reverse().find((one) => one.slide <= next.slide)?.label ?? "")}</span>
-              <span className={cn("flex flex-col leading-snug", compact ? "pt-3 text-[11px]" : "text-xs @lg:text-sm")}>
-                {nextLines.length ? nextLines.map((line, index) => <span key={index}>{line}</span>) : <span className="text-muted-foreground italic">{t("screens.noWords")}</span>}
-              </span>
-              <span className="absolute right-1.5 bottom-1.5 flex items-center gap-0.5 rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground opacity-80 group-enabled:group-hover:opacity-100">
-                {t("screens.operator.go")}
-                <ChevronRight className="size-3" aria-hidden />
-              </span>
-            </>
-          ) : (
-            <span className="text-xs text-muted-foreground">{t("screens.operator.noNext")}</span>
-          )}
-        </button>
-      </div>
-    </section>
-  );
 }
 
 /** A named timer's id (issue #358): the one already called that, else a new one. */
@@ -375,6 +294,88 @@ export function MessageCard({ send }: { send: (command: SyncStageCommand) => voi
       </CardContent>
       {save && presets ? <PresetsDialog open={editing} onOpenChange={setEditing} presets={presets} timers={timers} save={save} /> : null}
     </Card>
+  );
+}
+
+/** The timers running or paused, in one line each, and the set's named ones to start: under the slides, in Advanced (issue #1025). */
+export function TimersStrip({ send, onMore }: { send: (command: SyncStageCommand) => void; onMore: () => void }) {
+  const { t } = useTranslation();
+  const { stage } = useLive();
+  const now = useServerNow();
+  const { timers: presets } = useOperatorPresets();
+  const timers = stageTimers(stage);
+  const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+  const waiting = presets.filter((preset) => !timers.some((timer) => same(timer.name, preset.name)));
+  return (
+    <StripCard title={t("screens.operator.tools.timers")} onMore={onMore} testId="operator-timers-strip">
+      <ul className="flex flex-col gap-1">
+        {timers.map((timer) => {
+          const reading = readSyncTimer(timer, now);
+          return (
+            <li key={timer.id} className="flex items-center gap-2 text-sm">
+              <span className="min-w-0 flex-1 truncate">{timer.name || t("screens.operator.timer")}</span>
+              <span className={cn("font-semibold tabular-nums", reading.overtime && "text-red-500", reading.warn && "text-amber-500")}>{formatTimer(reading.seconds, reading.overtime)}</span>
+              <Button size="sm" variant="secondary" className="h-7 w-20" onClick={() => send({ timerId: timer.id, run: !timer.startedAt })}>
+                {t(timer.startedAt ? "screens.operator.pause" : "screens.operator.start")}
+              </Button>
+            </li>
+          );
+        })}
+        {waiting.map((preset) => (
+          <li key={preset.name} className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span className="min-w-0 flex-1 truncate">{preset.name}</span>
+            <span className="tabular-nums">{formatTimer(preset.duration)}</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-7 w-20"
+              disabled={timers.length >= SYNC_STAGE_TIMERS_MAX}
+              onClick={() => send({ timerId: timerIdFor(timers, preset.name), timer: { kind: preset.kind, duration: preset.duration, name: preset.name }, run: true })}
+            >
+              {t("screens.operator.start")}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </StripCard>
+  );
+}
+
+/** The quick messages, the one on the screens marked: pressed again, it's taken off (issue #1025). */
+export function MessagesStrip({ send, onMore }: { send: (command: SyncStageCommand) => void; onMore: () => void }) {
+  const { t } = useTranslation();
+  const { stage } = useLive();
+  const { messages } = useOperatorPresets();
+  const shown = stage?.message?.text ?? null;
+  const own = shown !== null && !messages.some((message) => message.text === shown) ? [{ id: "shown", text: shown }] : [];
+  return (
+    <StripCard title={t("screens.operator.message")} onMore={onMore} testId="operator-messages-strip">
+      <div className="flex flex-wrap gap-1.5">
+        {[...own, ...messages].map((message) => {
+          const on = message.text === shown;
+          return (
+            <Button key={message.id} size="sm" variant="outline" className={cn("h-auto min-h-7 max-w-full px-2.5 py-1 text-left whitespace-normal", on && "border-amber-500 bg-amber-500/20")} aria-pressed={on} onClick={() => send({ message: on ? null : message.text })}>
+              {message.text}
+            </Button>
+          );
+        })}
+      </div>
+    </StripCard>
+  );
+}
+
+function StripCard({ title, onMore, testId, children }: { title: string; onMore: () => void; testId: string; children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <section className="flex min-w-0 flex-col gap-1.5 rounded-lg border bg-card p-3" data-testid={testId} aria-label={title}>
+      <h3 className="flex items-center text-xs font-semibold text-muted-foreground">
+        {title}
+        <button type="button" onClick={onMore} className="ml-auto rounded px-1 font-medium underline-offset-2 hover:underline">
+          {t("screens.operator.more")}
+        </button>
+      </h3>
+      {children}
+    </section>
   );
 }
 

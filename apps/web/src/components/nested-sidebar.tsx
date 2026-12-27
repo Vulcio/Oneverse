@@ -48,11 +48,10 @@ import { createContext, Fragment, useContext, useEffect, useRef, useState, type 
 import { useTranslation } from "react-i18next";
 import { CommunityIcon } from "#/components/community-icon";
 import { MetronomePanel } from "#/components/metronome-button";
-import { AccountMenuContent } from "#/components/account-menu";
+import { AccountMenu } from "#/components/account-menu";
 import { useSetDrop, type SetDropTarget } from "#/components/set-drop";
 import { useLibraryCounts, useSongRequestCount } from "#/lib/sidebar-counts";
 import { useQuickSelection } from "#/lib/quick-selection";
-import { Avatar, AvatarFallback, AvatarImage } from "@oneverse/ui/components/avatar";
 import { RowMenu, menuRow } from "@oneverse/ui/components/row-menu";
 import { useSetItemMenu, useSetMenu, useSongbookMenu, useSongMenu } from "#/components/row-menus";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
@@ -64,14 +63,12 @@ import { Input } from "@oneverse/ui/components/input";
 import { Sidebar, SidebarRail, useSidebar } from "@oneverse/ui/components/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@oneverse/ui/components/tooltip";
 import { apiClient } from "#/lib/api-client";
-import { sizedAvatarUrl } from "@oneverse/ui/lib/avatar-url";
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
-import { initials } from "@oneverse/ui/lib/initials";
 import { useMetronome, useMetronomeBeat } from "#/lib/metronome-engine";
 import { useMode } from "#/lib/mode";
 import { clearSetProgress } from "#/lib/set-progress";
 import { setStackSegues, useStackSegues } from "#/lib/live-stack";
-import { useShownSetProgress, useSync } from "#/lib/sync-client";
+import { useShownSetProgress } from "#/lib/sync-client";
 import type { AppSession } from "@oneverse/app/server-auth";
 import { deviceStorage } from "#/lib/offline-data";
 import { announceSetChanged, setItemTitle, setlistTitle, setOwnerLabel, transposeLabel, useSetChanged } from "#/lib/setlists";
@@ -642,15 +639,7 @@ function Rail({
       </div>
       {/* One's account, always in sight at the foot, clear of a phone's home bar and rounded corners. */}
       <div className="flex shrink-0 justify-center border-t pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] rail-compact:pt-1.5 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<button type="button" className="shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="account-menu" aria-label={session.displayName} />}>
-            <Avatar className="size-8">
-              {session.avatarUrl ? <AvatarImage src={sizedAvatarUrl(session.avatarUrl, 32)} alt="" /> : null}
-              <AvatarFallback className="text-xs">{initials(session.displayName)}</AvatarFallback>
-            </Avatar>
-          </DropdownMenuTrigger>
-          <AccountMenuContent session={session} side={phone ? "top" : "right"} align={phone ? "start" : "end"} />
-        </DropdownMenu>
+        <AccountMenu session={session} phone={phone} />
       </div>
     </nav>
   );
@@ -1371,13 +1360,8 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
   const { progress, shared: playedShared } = useShownSetProgress(setId);
   const [set, setSet] = useState<SetlistDetail | null>(null);
   const [reorderError, setReorderError] = useState<string | null>(null);
-  // The operator's view (issue #277): a song opens its slides there, and the one on the screens is the one playing.
-  const operating = pathname === `/sets/${setId}/operate`;
-  const looked = useRouterState({ select: (s) => (operating ? ((s.location.search as { item?: string }).item ?? null) : null) });
-  const sync = useSync();
-  const onScreens = operating && sync.setId === setId ? (sync.session?.presenting?.itemId ?? null) : null;
   // The song playing in Live: the one open there (scrolled on into, on a stacked page: issue #214).
-  const playing = operating ? onScreens : mode === "live" ? /^\/sets\/[^/]+\/live\/([^/]+)/.exec(pathname)?.[1] ?? null : null;
+  const playing = mode === "live" ? /^\/sets\/[^/]+\/live\/([^/]+)/.exec(pathname)?.[1] ?? null : null;
   const stacked = useStackSegues();
 
   const details = useSetDetails();
@@ -1504,7 +1488,7 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
       {failed ? (
         <p className="p-3 text-sm text-muted-foreground">{t("nav.listUnavailable")}</p>
       ) : set ? (
-        <RowMenu testId="set-item-menu" items={(id, at) => menu.items(id, at, operating ? { to: "/sets/$setlistId/operate", params: { setlistId: setId }, search: { item: id } } : undefined)}>
+        <RowMenu testId="set-item-menu" items={(id, at) => menu.items(id, at)}>
         <ReorderRows id="sidebar-set-songs" set={set} onReorder={(moved, ids) => void reorder(moved, ids)}>
           {(rows) => (
             <PanelList empty={t("sets.emptySet")}>
@@ -1519,7 +1503,6 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
                   pathname={pathname}
                   played={!!progress?.played.includes(row.id)}
                   now={playing === row.id}
-                  operating={operating ? { looked: looked ?? onScreens } : null}
                   details={details}
                   onTransition={(kind) => void changeTransition(row.id, kind)}
                 />
@@ -1556,7 +1539,6 @@ function SetSongEntry({
   pathname,
   played,
   now,
-  operating,
   details,
   onTransition,
 }: {
@@ -1568,8 +1550,6 @@ function SetSongEntry({
   pathname: string;
   played: boolean;
   now: boolean;
-  /** In the operator's view (issue #277): the song whose slides it shows. */
-  operating: { looked: string | null } | null;
   details: SetListDetailValue[];
   onTransition: (kind: SetTransitionValue | null) => void;
 }) {
@@ -1606,7 +1586,7 @@ function SetSongEntry({
     <PanelEntry
       menu={item.id}
       trailing={trailing}
-      active={operating ? operating.looked === item.id : pathname === `/sets/${set.id}/songs/${item.id}` || pathname === `/sets/${set.id}/live/${item.id}`}
+      active={pathname === `/sets/${set.id}/songs/${item.id}` || pathname === `/sets/${set.id}/live/${item.id}`}
       title={`${index + 1}. ${title}`}
       played={played ? t("sets.played") : null}
       now={now ? t("sets.now") : null}
@@ -1631,19 +1611,12 @@ function SetSongEntry({
           : undefined
       }
     >
-      {(className, content) =>
-        operating ? (
-          // In the operator's view, its slides (issue #277).
-          <Link to="/sets/$setlistId/operate" params={{ setlistId: set.id }} search={{ item: item.id }} replace className={className} aria-current={now ? "step" : undefined} data-testid="sidebar-operate-item">
-            {content}
-          </Link>
-        ) : (
-          // In Live, its Live view (issue #153).
-          <Link to={mode === "live" ? "/sets/$setlistId/live/$itemId" : "/sets/$setlistId/songs/$itemId"} params={{ setlistId: set.id, itemId: item.id }} className={className} aria-current={now ? "step" : undefined}>
-            {content}
-          </Link>
-        )
-      }
+      {(className, content) => (
+        // In Live, its Live view (issue #153).
+        <Link to={mode === "live" ? "/sets/$setlistId/live/$itemId" : "/sets/$setlistId/songs/$itemId"} params={{ setlistId: set.id, itemId: item.id }} className={className} aria-current={now ? "step" : undefined}>
+          {content}
+        </Link>
+      )}
     </PanelEntry>
   );
 }

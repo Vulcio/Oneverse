@@ -186,6 +186,22 @@ export interface PassageChapter {
   verses: BibleVerse[];
 }
 
+/** YouVersion's pieces of a passage as chapters of verses (a chapter without verse marks as its first verse), each verse's numbers from its id ("JHN.3.16", "JHN.3.16-17"). */
+export function passageChapters(book: number, parts: readonly { id: string; text: string }[]): PassageChapter[] {
+  const chapters: PassageChapter[] = [];
+  for (const part of parts) {
+    const [, chapterText, verseText] = part.id.split(".");
+    const chapter = Number.parseInt(chapterText ?? "", 10);
+    if (!Number.isInteger(chapter)) continue;
+    let into = chapters.find((one) => one.chapter === chapter);
+    if (!into) chapters.push((into = { book, chapter, verses: [] }));
+    const [from, to] = (verseText ?? "1").split("-").map((one) => Number.parseInt(one, 10));
+    const number = Number.isInteger(from) ? from! : 1;
+    into.verses.push({ number, ...(Number.isInteger(to) && to! > number && { endNumber: to }), text: part.text });
+  }
+  return chapters;
+}
+
 /**
  * A reference's verses in `bible`, chapter by chapter, in the order written:
  * a verse printed with others ("16-17") is in when any of them is. Chapters

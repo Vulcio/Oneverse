@@ -18,5 +18,7 @@ declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
     /** Drawn on its own, without the sidebar and header (Live's full-screen songs). */
     fullScreen?: boolean;
+    /** The whole window is the page's, the sidebar's place too: the operator's console (issue #1025). */
+    ownFrame?: boolean;
   }
 }

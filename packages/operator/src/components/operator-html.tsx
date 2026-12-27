@@ -1,11 +1,12 @@
 import { HTML_DECK_LIMITS, htmlActsFollow, type DeckSlide, type HtmlAct, type SetItemDeck, type SyncPresenting } from "@oneverse/core";
 import { DeckGoToHere, DeckHtmlHere, DeckPressHere, useDeckPresses, type DeckHtmlControl, type DeckPressing } from "@oneverse/screen/components/deck-html";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
-import { CircleDot, Eraser, Highlighter, MousePointerClick, Pointer } from "lucide-react";
+import { CircleDot, Eraser, Highlighter, Maximize2, MousePointerClick, Pointer } from "lucide-react";
 import { Button } from "@oneverse/ui/components/button";
 import { DeckPointingHere } from "@oneverse/screen/components/deck-pointing";
 import { showPresses } from "@oneverse/screen/lib/pointing";
 import type { usePointing } from "@oneverse/screen/lib/use-pointing";
+import { cn } from "@oneverse/ui/lib/utils";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -45,16 +46,27 @@ const KEYS_ONLY: DeckHtmlControl = { onKey: pressKey };
  * presenter's finger or mouse: another of its pages they go to is presented,
  * and what they tap or type there the screens do too.
  */
-export function HtmlPanel({
-  deck,
-  slide,
-  step,
-  presenting,
-  canPresent,
-  pointing,
-  onPage,
-  onPresent,
-}: {
+export function HtmlPanel({ onFull, ...page }: HtmlPageProps & { /** Shows it as large as the device (issue #1025). */ onFull?: () => void }) {
+  const { t } = useTranslation();
+  const { canPresent, pointing } = page;
+  return (
+    <section className="flex flex-col gap-2 rounded-lg border p-3" data-testid="operator-html">
+      <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <MousePointerClick className="size-4 shrink-0" aria-hidden />
+        {canPresent ? t("screens.operator.html.live") : t("screens.operator.html.watch")}
+        {pointing ? <PointerTools pointing={pointing} /> : null}
+        {onFull ? (
+          <Button size="icon" variant="ghost" className={cn("size-8", !pointing && "ml-auto")} aria-label={t("screens.operator.tablet.full")} title={t("screens.operator.tablet.full")} onClick={onFull} data-testid="operator-html-full">
+            <Maximize2 />
+          </Button>
+        ) : null}
+      </div>
+      <HtmlPage {...page} className="w-full rounded-md" />
+    </section>
+  );
+}
+
+interface HtmlPageProps {
   deck: SetItemDeck;
   slide: DeckSlide;
   step: number;
@@ -63,8 +75,10 @@ export function HtmlPanel({
   pointing: PanelPointing | null;
   onPage: (page: number) => void;
   onPresent: (presenting: SyncPresenting) => void;
-}) {
-  const { t } = useTranslation();
+}
+
+/** The page itself, alone: in its panel, or most of a tablet (issue #1025). */
+export function HtmlPage({ deck, slide, step, presenting, canPresent, pointing, onPage, onPresent, className }: HtmlPageProps & { className?: string }) {
   // What was sent from here, ahead of the session's answer, so quick taps aren't lost.
   const mine = useRef<{ key: string; acts: HtmlAct[] }>({ key: "", acts: [] });
   const key = `${presenting.itemId}:${presenting.slide}`;
@@ -91,20 +105,13 @@ export function HtmlPanel({
   if (mine.current.key !== key) mine.current = { key, acts: [] };
   const { width, height } = deck.document.size;
   return (
-    <section className="flex flex-col gap-2 rounded-lg border p-3" data-testid="operator-html">
-      <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        <MousePointerClick className="size-4 shrink-0" aria-hidden />
-        {canPresent ? t("screens.operator.html.live") : t("screens.operator.html.watch")}
-        {pointing ? <PointerTools pointing={pointing} /> : null}
-      </div>
-      <div className="relative w-full overflow-hidden rounded-md bg-black" style={{ aspectRatio: `${width} / ${height}` }}>
-        <DeckHtmlHere.Provider value={control}>
-          <DeckPointingHere.Provider value={pointing?.here ?? null}>
+    <div className={cn("relative overflow-hidden bg-black", className)} style={{ aspectRatio: `${width} / ${height}` }}>
+      <DeckHtmlHere.Provider value={control}>
+        <DeckPointingHere.Provider value={pointing?.here ?? null}>
           <DeckSlideView deck={deck.document} slide={slide} look={{ files: deck.files, brand: deck.brand ?? null }} step={step} />
-          </DeckPointingHere.Provider>
-        </DeckHtmlHere.Provider>
-      </div>
-    </section>
+        </DeckPointingHere.Provider>
+      </DeckHtmlHere.Provider>
+    </div>
   );
 }
 

@@ -171,7 +171,7 @@ export function PhoneSharingButton({ sharing, title, compact = false }: { sharin
     <>
       <Button variant="outline" onClick={() => setOpen(true)} title={t("screens.phones.title")} data-testid="phones-open">
         <Globe />
-        <span className={compact ? "@max-3xl:sr-only" : undefined}>{t("screens.phones.title")}</span>
+        <span className={compact ? "sr-only" : undefined}>{t("screens.phones.title")}</span>
       </Button>
       <PhoneSharingDialog sharing={sharing} title={title} open={open} onOpenChange={setOpen} />
     </>

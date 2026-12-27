@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
 import { ScreenChoices } from "@oneverse/operator/components/screen-choices";
-import { screenBorrowing } from "#/lib/operator-host";
+import { screenBorrowing } from "@oneverse/operator/lib/api-host";
+import { apiClient } from "#/lib/api-client";
 
 /** A set put on a screen lasts the day: a rehearsal, then the service. */
 const SHOWN_HOURS = 12;
@@ -19,7 +20,7 @@ const SHOWN_HOURS = 12;
 export function ShowOnScreenDialog({ setId, open, onOpenChange }: { setId: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation();
   const [shown, setShown] = useState<ScreenSummary | null>(null);
-  const borrowing = useMemo(() => screenBorrowing(setId, true), [setId]);
+  const borrowing = useMemo(() => screenBorrowing(apiClient, setId, true), [setId]);
   return (
     <Dialog
       open={open}

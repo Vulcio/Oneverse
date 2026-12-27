@@ -136,6 +136,15 @@ function emit(next: Partial<SyncState>) {
 let socket: WebSocket | null = null;
 let retry: ReturnType<typeof setTimeout> | null = null;
 let retries = 0;
+
+/** Tries the connection again now (issue #1025), rather than when it would by itself. */
+export function reconnectSync() {
+  if (!state.setId || state.status === "on") return;
+  if (retry) clearTimeout(retry);
+  retry = null;
+  retries = 0;
+  connect();
+}
 let pingTimer: ReturnType<typeof setInterval> | null = null;
 let resyncTimer: ReturnType<typeof setInterval> | null = null;
 let samples: ClockSample[] = [];

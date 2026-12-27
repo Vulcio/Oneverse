@@ -17,9 +17,10 @@ const OFF: OperatorLive = { ready: false, error: null, session: null, stage: nul
  * (no metronome, no stems). Songverse's console uses its own sync client.
  * `token` gives the API token, null when signed out. On Oneverse Pulse's own
  * page (issue #247), `apiUrl` is Pulse's and `pass` the pass the cloud signed:
- * the device enters with it instead of signing in.
+ * the device enters with it instead of signing in. `onSetChanged`: the set
+ * isn't what this device loaded any more.
  */
-export function createLiveClient({ apiUrl, token, pass }: { apiUrl: string; token: () => Promise<string | null>; pass?: () => string | null }) {
+export function createLiveClient({ apiUrl, token, pass, onSetChanged }: { apiUrl: string; token: () => Promise<string | null>; pass?: () => string | null; onSetChanged?: () => void }) {
   let state = OFF;
   let setId: string | null = null;
   let socket: WebSocket | null = null;
@@ -142,6 +143,9 @@ export function createLiveClient({ apiUrl, token, pass }: { apiUrl: string; toke
       case "ack":
         if (commands.receive(message)) emit({});
         return;
+      case "set-changed":
+        if (message.setId === setId) onSetChanged?.();
+        return;
       // One of the set's quizzes changed (issue #709).
       case "quiz":
         emit({ quizChanged: (state.quizChanged ?? 0) + 1 });
@@ -184,6 +188,13 @@ export function createLiveClient({ apiUrl, token, pass }: { apiUrl: string; toke
       presentRev += 1;
       presentShown = presenting;
       emit({});
+    },
+    reconnect() {
+      if (!setId || state.ready) return;
+      if (retry) clearTimeout(retry);
+      retries = 0;
+      socket?.close();
+      connect();
     },
     hold(on) {
       if (state.canPresent) commands.submit({ kind: "hold", on }, session?.epoch);
