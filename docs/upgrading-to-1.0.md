@@ -50,7 +50,7 @@ old database. What was done since step 2 is lost.
 - **The Grid view is for global admins only,** while its bars are reworked. In
   0.9.0 everyone had it. To keep it for everyone: Admin > Features > Grid view >
   **Everyone**, or `FEATURES_FOR_EVERYONE=gridView`. Set exports, Oneverse
-  Slides, quizzes and the backing band start for admins too.
+  Slides, quizzes, the backing band and sets' public links start for admins too.
 - **AI apps can connect** (Claude, ChatGPT and others), each person allowing
   their own, with their own rights. It's on: turn it off in Admin > Agents, or
   with `AGENTS_ENABLED=false`.
@@ -104,6 +104,7 @@ API tests run against 1.0.
 | `TECHNICIAN`, `MEDIA_OPERATOR`, `SOUND_ENGINEER` as an event's part | The team's leaders (`leaders`), line-up part `LEAD`; refused as parts |
 | Someone without an account on a line-up with only `guestName` | `guestEmail` is needed too |
 | A preset's `title`, `place` | Not kept on an event type |
+| `GET /musicbrainz/recordings/search`, `/musicbrainz/recordings/{mbid}`, `/musicbrainz/works/{mbid}` | Gone: no app used them |
 
 **Answers and rules that changed**
 

@@ -5,7 +5,7 @@ description: What each version brings, newest first.
 
 What changed in each version, newest first. When your server is updated, its admins can tell you about it under the bell (see [Announcements](/admin/#announcements)).
 
-## Next version (0.10)
+## 1.0
 
 ### AI apps
 

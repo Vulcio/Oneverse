@@ -61,5 +61,5 @@ for (const area of areas) {
 }
 out.push("## Images", "");
 const version = tag.replace(/^v/, "");
-out.push(`Each app's image is \`ghcr.io/${repo.split("/")[0].toLowerCase()}/oneverse-<app>:${version}\` (api, songverse, planiverse, oneverse, screen, docs, site). How to pin one and roll back: Deploy.md.`);
+out.push(`Each app's image is \`ghcr.io/${repo.split("/")[0].toLowerCase()}/oneverse-<app>:${version}\` (api, songverse, planiverse, oneverse, screen, slides, docs, site). How to pin one and roll back: Deploy.md.`);
 process.stdout.write(`${out.join("\n")}\n`);
