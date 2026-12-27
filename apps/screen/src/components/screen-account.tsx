@@ -5,5 +5,6 @@ import { oneverseUrl } from "@oneverse/app/public-env";
 export const screenAccount = (): RailAccount => ({
   settings: <a href={`${oneverseUrl()}/settings/account`} />,
   docs: "screens",
+  theme: true,
   onSignOut: () => (window.location.href = "/auth/sign-out"),
 });

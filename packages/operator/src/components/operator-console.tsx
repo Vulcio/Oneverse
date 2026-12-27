@@ -70,7 +70,7 @@ export function OperatorConsole({ back, notice, renderRail, ...set }: OperatorCo
   return (
     <ConsoleProvider {...set} phone={phone} onFull={phone ? undefined : () => setFull({ itemId: presented, open: true })}>
       <OperatorPresetsProvider>
-        <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground" data-testid="operator" data-layout={phone ? "phone" : "desk"}>
+        <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground" data-operator data-testid="operator" data-layout={phone ? "phone" : "desk"}>
           {notice}
           <div className="flex min-h-0 flex-1">
             <Shell back={back} renderRail={renderRail} phone={phone} sideways={sideways} full={open && !phone} onFullClose={() => setFull({ itemId: presented, open: false })} />

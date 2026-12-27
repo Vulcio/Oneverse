@@ -383,6 +383,8 @@ La vue s'ouvre en **Simple** : le déroulé, les diapositives, ce qui est à l'�
 
 La barre latérale contient les outils : **Déroulé**, **Chants**, **Bible** et **Slides** pour choisir quoi afficher, puis **Minuteurs**, **Messages** et **Écrans**. Chacun s'ouvre à côté des diapositives ; appuyez à nouveau pour le replier.
 
+Dans Oneverse Screen, le menu sous votre photo, en bas de la barre latérale, choisit clair, sombre ou comme l'appareil, comme dans les autres applications (voir [Apparence](/fr/account/)).
+
 ### Qui pilote les écrans
 
 Appuyez sur une diapositive et elle est à l'écran. Si personne ne pilote encore le déroulé, ce premier appui prend les écrans pour vous ; si quelqu'un présente depuis Live, vous envoyez des diapositives à ses côtés : chacune fait avancer les écrans depuis ce qu'ils montrent, si bien qu'un « suivant » pressé ici et dans Live au même moment les fait avancer une fois. Le bouton avec des personnes, en haut, dit qui pilote les écrans (**Vous**, **Vous seul**, le nom de qui mène). Appuyez dessus pour changer :
@@ -440,6 +442,8 @@ Le prédicateur demande un chant qui n'est pas dans le déroulé. En Avancé, pr
 Il n'est pas ajouté au déroulé. **Retour au déroulé**, en bas, ramène exactement à la diapositive que vous avez quittée, et **Suivante** aussi après sa dernière diapositive ; une deuxième recherche entre-temps garde la première place. Une fois que les écrans l'ont quitté, il disparaît du déroulé, où il était marqué **Seulement aujourd'hui**. Pour l'avoir pour de bon, appuyez sur **Garder dans le déroulé** ; **Ajouter après cet élément**, dans la recherche, le met dans le déroulé sans l'afficher.
 
 **Chants**, **Bible** et **Slides** dans la barre latérale font de même sans quitter la page, en Simple aussi : ce que vous choisissez s'ouvre pour que vous le voyiez, et un appui sur sa diapositive l'affiche. Seul qui peut modifier le déroulé peut y ajouter quelque chose ainsi.
+
+Dans le déroulé d'une équipe, un chant ou une présentation à vous demande d'abord quoi faire : le partager, ou le déplacer dans l'équipe.
 
 ### Minuteurs et messages
 

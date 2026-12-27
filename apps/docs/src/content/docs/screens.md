@@ -383,6 +383,8 @@ The view opens in **Simple**: the set, the slides, what's on the screens and wha
 
 The sidebar holds the tools: **Set**, **Songs**, **Bible** and **Slides** to choose what to show, then **Timers**, **Messages** and **Screens**. Each opens beside the slides; press it again to fold it away.
 
+In Oneverse Screen, the menu under your picture, at the foot of the sidebar, chooses light, dark or as the device is, as in the other apps (see [Appearance](/account/)).
+
 ### Who runs the screens
 
 Press a slide and it's on the screens. If nobody runs the set yet, that first press takes the screens for you; if a leader presents from Live, you send slides beside them: each one moves the screens on from what they show now, so a Next pressed here and in Live at the same moment moves them once. The button with people on it, at the top, says who runs the screens (**You**, **Only you**, the leader's name). Press it to change that:
@@ -440,6 +442,8 @@ The preacher asks for a song that isn't in the set. In Advanced, press **Ctrl K*
 It isn't added to the set. **Back to the set**, along the bottom, returns to the very slide you left, and so does **Next** after its last slide; a second search meanwhile keeps the first place. Once the screens leave it, it's gone from the running order, where it was marked **Only today**. To have it for good, press **Keep in the set**; **Add after this item**, in the search, puts it in the set without showing it.
 
 **Songs**, **Bible** and **Slides** in the sidebar do the same without leaving the page, in Simple too: what you pick opens for you to look at, and a press on its slide puts it up. Only someone who can edit the set can add to it this way.
+
+In a team's set, a song or a presentation that's your own first asks what to do: share it, or move it to the team.
 
 ### Timers and messages
 

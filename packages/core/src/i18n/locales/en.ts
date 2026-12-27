@@ -922,8 +922,6 @@ const en = {
         keep: "Keep in the set",
         back: "Back to the set",
         backShort: "Back",
-        songNotShared: "That song isn't shared with this set's team: add it from the set's page first.",
-        deckNotShared: "That presentation isn't shared with this set's team: add it from the set's page first.",
       },
       template: {
         change: "Change the template",

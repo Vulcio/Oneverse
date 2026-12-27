@@ -140,7 +140,7 @@ export function NextPicture({ className }: { className?: string }) {
         type="button"
         disabled={!canPresent || !forward}
         onClick={moves.on}
-        className={cn("group relative rounded-lg border-2 border-transparent text-left enabled:hover:border-primary disabled:cursor-not-allowed", forward?.kind === "send" && "border-dashed border-amber-500")}
+        className={cn("group relative rounded-lg border-2 border-transparent bg-black bg-clip-padding text-left enabled:hover:border-primary disabled:cursor-not-allowed", forward?.kind === "send" && "border-dashed border-amber-500")}
         data-testid="operator-next-slide"
         aria-label={forward ? t("screens.operator.goNext", { title: forward.item.title }) : t("screens.operator.noNext")}
       >

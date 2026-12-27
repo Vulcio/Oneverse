@@ -1,13 +1,13 @@
 @import "tailwindcss";
-/* The shared tokens, theme and base styles (packages/ui); a screen is always dark (__root.tsx). */
+/* The shared tokens, theme and base styles (packages/ui); a screen is always dark, the console and a phone's page as chosen (__root.tsx). */
 @import "@oneverse/ui/theme.css";
 /* The screen's classes (packages/screen), and the shared pages' (packages/app). */
 @source "../../../../packages/screen/src";
 @source "../../../../packages/operator/src";
 @source "../../../../packages/app/src";
 
-/* The operator's console is as dark as the screens it runs: a neutral dark grey. Only the console's pages: a screen's own look is its template's. */
-:root.dark:has([data-app-frame]) {
+/* The operator's console in the dark: a neutral grey, near the screens it runs. Its list of sets (the apps' frame) and a set's console, over the whole window; a screen's own look is its template's. */
+:root.dark:has([data-app-frame], [data-operator]) {
   --background: oklch(0.2 0.004 250);
   --foreground: oklch(0.96 0 0);
   --card: oklch(0.24 0.005 250);

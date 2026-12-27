@@ -12,6 +12,7 @@ import { setItemView } from "@oneverse/screen/lib/set-items";
 import type { OperatorFinding } from "../host";
 import { useConsole } from "../lib/console";
 import { FOUND_ITEM, readFound, useFinding, type Found, type FoundKind } from "../lib/find";
+import { AccessQuestion } from "./operator-access";
 import { StagePicture, useMainLook } from "./operator-program";
 import { NoWords, useStepLabel } from "./operator-slides";
 
@@ -58,10 +59,11 @@ function FindList({ kind, finding, onAdded }: { kind: FoundKind; finding: Operat
     if (one.types) {
       setQuery(one.types);
       input.current?.focus();
-    } else if (one.item && (await unplanned.add(one.item, { slide: null }))) onAdded?.();
+    } else if (one.item && (await unplanned.add(one.item, one.label, { slide: null }))) onAdded?.();
   };
   return (
     <div className="flex min-h-0 flex-col gap-2" data-testid="operator-find-panel" data-kind={kind}>
+      <AccessQuestion />
       <div className="flex items-center gap-1.5">
         <Input ref={input} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t(`screens.operator.find.placeholder.${kind}`)} aria-label={t(`screens.operator.find.placeholder.${kind}`)} type="search" data-testid="operator-find-field" />
         {kind === "bible" ? <VersionPicker bible={bible} /> : null}
@@ -118,10 +120,10 @@ function FindAll({ finding, onClose }: { finding: OperatorFinding; onClose: () =
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const show = async (from = slide) => {
-    if (picked?.item && (await unplanned.add(picked.item, { slide: from }))) onClose();
+    if (picked?.item && (await unplanned.add(picked.item, picked.label, { slide: from, search: true }))) onClose();
   };
   const add = async () => {
-    if (picked?.item && (await unplanned.add(picked.item, { slide: null, planned: true }))) onClose();
+    if (picked?.item && (await unplanned.add(picked.item, picked.label, { slide: null, planned: true, search: true }))) onClose();
   };
   const ready = !!picked?.item && !unplanned.busy;
   const typeOn = (text: string) => {
@@ -146,6 +148,7 @@ function FindAll({ finding, onClose }: { finding: OperatorFinding; onClose: () =
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <AccessQuestion search />
       <div className="flex items-center gap-2 border-b px-3">
         <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <input

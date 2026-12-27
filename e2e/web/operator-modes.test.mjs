@@ -3,7 +3,8 @@
 // next slide; what Advanced left on the screens said, and brought back. Advanced: a slide looked at before it's sent; Ctrl K finds a song nobody planned,
 // previewed, shown, then back to the very slide the set was left on; a screen's template changed for the set. On a
 // phone, one list and a big Next, the tools in a sheet, a clicker held sideways. On a tablet, an HTML presentation
-// takes the whole page by itself.
+// takes the whole page by itself. In the Screen app, light or dark as chosen there, read either way; one's own song
+// in a team's set asks first (issue #1027).
 import { chromium } from "playwright";
 import { API, SCREEN, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 import { htmlDeck } from "../lib/html-deck.mjs";
@@ -214,6 +215,66 @@ try {
     await tablet.getByTestId("operator-bar").waitFor();
     await on(slides.id, 2);
     await tablet.context().close();
+  });
+
+  await step("in the Screen app, light or dark from the account's menu, its slides readable either way", async () => {
+    page = desk;
+    await desk.goto(`${SCREEN}/operate/${set.id}?item=${one.id}`);
+    await desk.getByTestId("operator-mode-simple").waitFor({ timeout: 15000 });
+    await desk.getByTestId("operator-mode-simple").click();
+    await tile(desk, 0).filter({ hasText: "Opening one" }).waitFor();
+    for (const theme of ["dark", "light"]) {
+      await desk.getByTestId("user-menu").click();
+      await desk.getByTestId(`theme-${theme}`).click();
+      await desk.keyboard.press("Escape");
+      const seen = await desk.evaluate(() => {
+        const paint = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        const light = (color) => {
+          paint.clearRect(0, 0, 1, 1);
+          paint.fillStyle = color;
+          paint.fillRect(0, 0, 1, 1);
+          const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3).map((one) => (one / 255 <= 0.04045 ? one / 255 / 12.92 : ((one / 255 + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const slide = document.querySelector('[data-testid="operator-slide"]');
+        const [ink, tile, page] = [getComputedStyle(slide).color, getComputedStyle(slide).backgroundColor, getComputedStyle(document.querySelector('[data-testid="operator"]')).backgroundColor].map(light);
+        return { contrast: (Math.max(ink, tile) + 0.05) / (Math.min(ink, tile) + 0.05), dark: page < 0.2 };
+      });
+      if (seen.dark !== (theme === "dark") || seen.contrast < 7) throw new Error(`${theme}: ${JSON.stringify(seen)}`);
+    }
+  });
+
+  await step("a window made as large as the desk's keeps every button of the top bar working", async () => {
+    for (const size of [{ width: 700, height: 800 }, { width: 1100, height: 700 }, { width: 1920, height: 1080 }]) {
+      await desk.setViewportSize(size);
+      for (const mode of ["advanced", "simple"]) {
+        await desk.getByTestId(`operator-mode-${mode}`).click({ timeout: 5000 });
+        await desk.locator(`[data-testid="operator-mode-${mode}"][aria-pressed="true"]`).waitFor();
+      }
+    }
+    await desk.setViewportSize({ width: 1440, height: 900 });
+  });
+
+  await step("one's own song in a team's set: asked first, left out or shared and shown", async () => {
+    const team = await api(leader, "POST", "/teams", { name: `Modes team ${stamp}` });
+    const teams = await api(leader, "POST", "/setlists", { name: `Modes team set ${stamp}`, teamId: team.id });
+    const teamSong = await api(leader, "POST", "/song-versions", { title: `Teams ${stamp}`, language: "en", teamId: team.id, content: "Team one\n", contentFormat: "CHORDPRO" });
+    await api(leader, "POST", `/setlists/${teams.id}/items`, { songVersionId: teamSong.id });
+    await desk.goto(`${SCREEN}/operate/${teams.id}`);
+    const pick = async () => {
+      const panel = await operatorTool(desk, "songs");
+      await panel.getByTestId("operator-find-field").fill(`Surprise ${stamp}`);
+      await panel.getByTestId("operator-find-result").filter({ hasText: `Surprise ${stamp}` }).first().click();
+      await desk.getByTestId("operator-access").waitFor();
+    };
+    await desk.getByTestId("operator-mode-simple").waitFor({ timeout: 15000 });
+    await pick();
+    await desk.keyboard.press("Escape");
+    await desk.getByTestId("operator-access").waitFor({ state: "detached" });
+    if ((await api(leader, "GET", `/setlists/${teams.id}`)).items.length !== 1) throw new Error("added without an answer");
+    await pick();
+    await desk.getByTestId("operator-access-share").click();
+    await desk.getByTestId("operator-looked").filter({ hasText: `Surprise ${stamp}` }).waitFor({ timeout: 10000 });
   });
 
   await step("no page errors", async () => {

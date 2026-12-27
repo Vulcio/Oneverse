@@ -921,8 +921,6 @@ const fr: Messages = {
         keep: "Garder dans le déroulé",
         back: "Retour au déroulé",
         backShort: "Retour",
-        songNotShared: "Ce chant n'est pas partagé avec l'équipe du déroulé : ajoutez-le d'abord depuis la page du déroulé.",
-        deckNotShared: "Cette présentation n'est pas partagée avec l'équipe du déroulé : ajoutez-la d'abord depuis la page du déroulé.",
       },
       template: {
         change: "Changer de modèle",

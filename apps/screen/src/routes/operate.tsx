@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { createI18n, loadLocale } from "@oneverse/app/i18n";
 import { getSession } from "@oneverse/app/server-auth";
+import { useAccountTheme } from "@oneverse/app/components/account-cards";
 import { AppFrame } from "@oneverse/app/components/app-frame";
 import type { AppSession } from "@oneverse/app/session";
 import { screenAccount } from "#/components/screen-account";
@@ -27,6 +28,8 @@ function OperateLayout() {
   const { session } = Route.useRouteContext();
   // Per locale, not a module-level one (see createI18n).
   const i18n = useMemo(() => createI18n(session.locale), [session.locale]);
+  // Light or dark as the account says (issue #1027).
+  useAccountTheme(session.theme);
   return (
     <I18nextProvider i18n={i18n}>
       <ScreenFrame session={session} />
