@@ -147,17 +147,20 @@ export async function call(who, method, path, body) {
 /** An API call as `who`; returns just the parsed body. */
 export const api = async (who, method, path, body) => (await call(who, method, path, body ?? undefined)).body;
 
+/** The sidebar kept beside the page (issue #1000), for the suites that go around by it; `signIn` does it. Before the page is first opened. */
+export async function pinSidebar(p) {
+  await p.addInitScript(() => {
+    try {
+      localStorage.getItem("oneverse.sidebarPinned") ?? localStorage.setItem("oneverse.sidebarPinned", "true");
+    } catch {
+      // A sandboxed frame (a preview): no storage, and no sidebar.
+    }
+  });
+}
+
 /** Signs `who` in through Oneverse's sign-in form, where the web app sends them (issue #303). */
 export async function signIn(p, who, { pinned = true } = {}) {
-  // The sidebar kept beside the page, for the suites that go around by it (issue #1000).
-  if (pinned)
-    await p.addInitScript(() => {
-      try {
-        localStorage.getItem("oneverse.sidebarPinned") ?? localStorage.setItem("oneverse.sidebarPinned", "true");
-      } catch {
-        // A sandboxed frame (a preview): no storage, and no sidebar.
-      }
-    });
+  if (pinned) await pinSidebar(p);
   await p.goto(WEB);
   await p.waitForURL(`${ONEVERSE}/sign-in**`);
   await p.waitForLoadState("networkidle");

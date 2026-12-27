@@ -1,6 +1,6 @@
 // Browser test for set sharing (issue #7).
 import { chromium } from "playwright";
-import { ONEVERSE, SP, WEB, api, finish, sidebarEntry, signIn, sql, stamp, stepper, tag, user } from "../lib/harness.mjs";
+import { ONEVERSE, SP, WEB, api, finish, pinSidebar, sidebarEntry, signIn, sql, stamp, stepper, tag, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -47,6 +47,7 @@ await step("owner creates a share link", async () => {
 
 page = guestPage;
 await step("signed-out guest sees what's shared and a way to sign in", async () => {
+  await pinSidebar(guestPage);
   await guestPage.goto(inviteUrl);
   await guestPage.waitForLoadState("networkidle");
   await guestPage.getByText(`Sunday ${tag}`).waitFor();
