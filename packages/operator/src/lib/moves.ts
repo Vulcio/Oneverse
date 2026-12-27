@@ -24,12 +24,13 @@ export type OperatorMoves = ReturnType<typeof useOperatorMoves>;
  */
 export function useOperatorMoves({ items, itemId, onLook, careful = false }: { items: OperatorItem[]; itemId: string | null; onLook: (itemId: string) => void; careful?: boolean }) {
   const { session, stage, canPresent, canOperate, ready } = useLive();
-  const { present: presentScreens, sendStage } = useOperatorHost();
+  const { present: presentScreens, sendStage, takeScreens } = useOperatorHost();
   const [checking, setChecking] = useState(false);
   const [picked, setPicked] = useState<OperatorPlace | null>(null);
   // What was last sent, until the server's answer comes back: a press again before it goes on from there, not from
   // a state the screens have already left (Black twice quickly: black, then back).
   const sent = useRef<{ presenting?: SyncPresenting | null; layers?: { hidden: ScreenSwitchableLayer[]; title: boolean } }>({});
+  const waiting = useRef<SyncPresenting | null>(null);
   useEffect(() => {
     sent.current.presenting = undefined;
   }, [session?.presenting]);
@@ -46,8 +47,18 @@ export function useOperatorMoves({ items, itemId, onLook, careful = false }: { i
     // With what its slides say (issue #247).
     const next = shown && { ...shown, slideKey: itemOf(shown.itemId)?.key };
     sent.current.presenting = next;
-    presentScreens(next);
+    // Nobody runs the set yet: the first slide takes the screens, then goes up once they're this device's.
+    if (session) return presentScreens(next);
+    if (!next) return;
+    waiting.current = next;
+    takeScreens("shared");
   };
+  useEffect(() => {
+    const first = waiting.current;
+    if (!session || !first) return;
+    waiting.current = null;
+    presentScreens(first);
+  }, [session, presentScreens]);
   const put = (place: OperatorPlace) => {
     if (!canPresent) return;
     setPicked(null);

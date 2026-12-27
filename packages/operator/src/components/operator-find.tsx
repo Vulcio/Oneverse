@@ -128,7 +128,8 @@ function FindAll({ finding, onClose }: { finding: OperatorFinding; onClose: () =
     setQuery(text);
     input.current?.focus();
   };
-  // The arrows go down the list from the field, each result seen beside it; Enter puts it up, or types a book's name.
+  // The arrows go down the list from the field, each result seen beside it; Enter puts up what's seen - never what's
+  // still being looked for - or types a book's name.
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const at = found.indexOf(picked!);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -139,7 +140,7 @@ function FindAll({ finding, onClose }: { finding: OperatorFinding; onClose: () =
       }
     } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
       if (picked?.types) typeOn(picked.types);
-      else if (moves.canPresent && view && slides.length) void show();
+      else if (moves.canPresent && !searching && view && slides.length) void show();
     } else return;
     event.preventDefault();
   };

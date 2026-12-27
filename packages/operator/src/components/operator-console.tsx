@@ -25,7 +25,7 @@ import { LeftOn, ToolContent, toolWidth, useRailItems, useTools } from "./operat
 const PHONE = "(max-width: 639px)";
 const SIDEWAYS = "(max-height: 480px) and (max-width: 1000px) and (orientation: landscape)";
 /** From here, what's on the screens has a column of its own beside the slides. */
-const WIDE = "(min-width: 1180px)";
+const WIDE = "(min-width: 1240px)";
 
 export interface OperatorConsoleProps {
   copy: SetlistOfflineCopy;
@@ -185,7 +185,7 @@ function Desk({ back, renderRail }: { back?: ReactNode; renderRail: (items: Rail
             </div>
             <SlidesBoard />
             {advanced && (panels.timers || panels.messages) ? (
-              <div className="mt-auto grid gap-3 pt-4 @3xl:grid-flow-col @3xl:auto-cols-fr">
+              <div className="mt-auto grid gap-3 pt-4 @2xl:grid-flow-col @2xl:auto-cols-fr">
                 {panels.timers ? <TimersStrip send={moves.send} onMore={() => open("timers")} /> : null}
                 {panels.messages ? <MessagesStrip send={moves.send} onMore={() => open("messages")} /> : null}
               </div>

@@ -129,6 +129,9 @@ function useSetScreens(expected: ScreenSummary[] | null): SetScreen[] {
   const { members } = useLive();
   return useMemo(() => {
     const connected = members.filter((member): member is SyncMember & { screen: true } => !!member.screen);
+    // As the API lists them, so they don't change places as they come and go.
+    const place = (id: string) => (expected ?? []).findIndex((screen) => screen.id === id);
+    connected.sort((a, b) => place(a.id) - place(b.id));
     return [
       ...connected.map((member) => ({ id: member.id, name: member.name, connected: true, lastSeenAt: null, borrowed: expected?.find((screen) => screen.id === member.id)?.borrowed ?? null })),
       ...(expected ?? []).filter((screen) => !connected.some((member) => member.id === screen.id)).map((screen) => ({ id: screen.id, name: screen.name, connected: false, lastSeenAt: screen.lastSeenAt, borrowed: screen.borrowed ?? null })),

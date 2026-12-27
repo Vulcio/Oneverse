@@ -23,7 +23,7 @@ import { useRunningTime } from "./operator-tools";
  * the same of its pointer, so its system tells; it opens it with a button.
  */
 export function isTablet(): boolean {
-  if (typeof navigator === "undefined" || navigator.maxTouchPoints < 2) return false;
+  if (typeof navigator === "undefined" || navigator.maxTouchPoints < 1) return false;
   // An iPad says it's a Mac, which has no touch screen.
   return /iPad|Macintosh|Android/.test(navigator.userAgent);
 }

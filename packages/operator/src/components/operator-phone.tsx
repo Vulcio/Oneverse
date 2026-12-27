@@ -90,8 +90,8 @@ export function PhoneConsole({ back, sideways }: { back?: ReactNode; sideways: b
         <MediaControls slides={moves.item?.slides ?? []} presenting={presenting} onPresent={present} />
         <MovesOn titleOf={(id) => items.find((one) => one.itemId === id)?.title} compact className="border-0 px-1" />
         <div className="grid grid-cols-3 gap-2">
-          <WordsButton className="h-11 px-1" />
-          <BlackButton className="h-11 px-1" />
+          <WordsButton className="h-11 gap-1.5 px-1" />
+          <BlackButton className="h-11 gap-1.5 px-1" />
           <Button variant="outline" className="h-11 px-1" onClick={() => setTools("all")} data-testid="operator-phone-tools">
             <LayoutGrid />
             {t("screens.operator.tools.button")}
@@ -127,7 +127,9 @@ function PhoneItem({ item }: { item: OperatorItem }) {
       <ul className="flex flex-col gap-1.5">
         {item.slides.map((slide, index) => {
           const pass = item.chart?.passes[slide.passIndex];
-          const label = pass ? passName(pass, pass.section, pass.section.number, (type) => t(`chart.sections.${type}`)) : [t(slide.aside ? "screens.hiddenSlide" : "screens.slideNumber", { number: index + 1 }), labelOf(deck, slide)?.said].filter(Boolean).join(" · ");
+          const step = labelOf(deck, slide);
+          // An HTML presentation's page has its title for words already.
+          const label = pass ? passName(pass, pass.section, pass.section.number, (type) => t(`chart.sections.${type}`)) : [t(slide.aside ? "screens.hiddenSlide" : "screens.slideNumber", { number: index + 1 }), step?.kind === "page" && slide.lines.length ? null : step?.said].filter(Boolean).join(" · ");
           const live = presenting?.itemId === item.itemId && presenting.slide === index;
           const state = live ? "live" : picked?.itemId === item.itemId && picked.slide === index ? "ready" : forward?.kind !== "send" && forward?.item.itemId === item.itemId && forward.slide === index ? "next" : null;
           const timed = live && !!auto && autoProgress(auto, auto.slideSince, 0) !== null;

@@ -180,7 +180,7 @@ export function SlidesBoard() {
   // The whole canvas (issue #831), for a deck whose view flies over it: a slide pressed is flown to.
   const flies = !!viewDeck && viewDeck.document.slides.some((one) => one.transition?.effect === "canvas" || one.overview);
   const live = here !== null ? viewDeck?.document.slides.find((one) => one.id === slides[here]?.deck?.slideId) : undefined;
-  const gridStyle: CSSProperties = { gridTemplateColumns: display.columns === "auto" ? `repeat(auto-fill, minmax(min(100%, ${advanced ? 200 : 250}px), 1fr))` : `repeat(${display.columns}, minmax(0, 1fr))` };
+  const gridStyle: CSSProperties = { gridTemplateColumns: display.columns === "auto" ? `repeat(auto-fill, minmax(min(100%, ${advanced ? 200 : 220}px), 1fr))` : `repeat(${display.columns}, minmax(0, 1fr))` };
   const autoplay = copy.set.items.find((one) => one.id === item.itemId)?.autoplay !== false;
 
   return (
@@ -413,20 +413,26 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, state, seconds, ti
           {display.grouped ? null : <span className="truncate">{name}</span>}
           {end}
         </span>
-      ) : tag || display.numbers || state || seconds !== undefined ? (
+      ) : tag || display.numbers || state || seconds !== undefined || label?.kind === "page" ? (
         <span className="flex items-center gap-1 px-2.5 pt-2">
+          {/* An HTML presentation's page goes by its own title. */}
+          {label?.kind === "page" ? (
+            <span className={cn("truncate text-xs font-semibold", !dark && "text-muted-foreground")} data-testid="operator-slide-step" data-html-page="">
+              {label.said}
+            </span>
+          ) : null}
           {tag && pass ? <span className={cn("truncate text-xs font-semibold", dark ? "text-[var(--section-line)]" : color === "none" ? "text-muted-foreground" : "text-[var(--section-ink)]")}>{name}</span> : null}
           {end}
         </span>
       ) : null}
       {deckSlide && deck ? (
         // A deck's slide (issue #646), drawn as the screens show it.
-        <span className="relative m-1.5 flex-1 overflow-hidden rounded bg-black" data-testid="operator-deck-slide">
+        <span className="relative m-1.5 overflow-hidden rounded bg-black" style={{ aspectRatio: `${deck.document.size.width} / ${deck.document.size.height}` }} data-testid="operator-deck-slide">
           {/* A slide's build (issue #652): a tile a click, each as it ends. */}
           <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, calendars: deck.calendars, quizzes: deck.quizzes, quizRuns }} step={slide.deck?.step ?? 0} />
           {/* A Quiz slide's steps are named (issue #714): Join, 2 · Asking, Leaderboard… */}
-          {label ? (
-            <span className={cn("absolute top-1 right-1 rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white", label.kind === "page" && "left-1 truncate")} data-testid="operator-slide-step" data-html-page={label.kind === "page" ? "" : undefined} data-quiz-step={label.kind === "quiz" ? "" : undefined}>
+          {label && label.kind !== "page" ? (
+            <span className="absolute top-1 right-1 rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white" data-testid="operator-slide-step" data-quiz-step={label.kind === "quiz" ? "" : undefined}>
               {label.said}
             </span>
           ) : null}

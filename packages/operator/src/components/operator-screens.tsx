@@ -72,7 +72,7 @@ export function ScreensView() {
           ))}
         </div>
       ) : null}
-      <ul className={cn("grid gap-3", display.previews && display.screens === "grid" ? "grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]" : "grid-cols-1")}>
+      <ul className={cn("grid gap-3", display.previews && display.screens === "grid" ? "grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]" : "grid-cols-1")}>
         {shown.map((screen) => (
           <li key={screen.id}>
             <ScreenTile screen={screen} picture={display.previews} />

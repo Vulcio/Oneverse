@@ -1,4 +1,4 @@
-import { readSyncLayers, setItemDeck, slidesInOrder, type ScreenTheme, type ScreenThemeAsset, type SetlistOfflineCopy, type SetScreenLooks, type SyncPresenting } from "@oneverse/core";
+import { readSyncLayers, setItemDeck, slidesInOrder, type ScreenTheme, type ScreenThemeAsset, type ScreenWidgetKind, type SetlistOfflineCopy, type SetScreenLooks, type SyncPresenting } from "@oneverse/core";
 import { ChevronRight, Highlighter, Pointer } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -45,11 +45,16 @@ export function StagePicture({ presenting, look, theme, assets, copy: other, now
   );
 }
 
-/** The screen the live and next pictures are drawn as: the first one connected, else the first of the set. */
+/** What a template for the people on the stage has, and the room's doesn't. */
+const STAGE_WIDGETS: ScreenWidgetKind[] = ["next-slide", "next-section", "next-song", "next-item", "message", "count-up", "notes"];
+
+/** The screen the live and next pictures are drawn as: one the room sees rather than the stage's own, connected if there is one. */
 export function useMainLook(): Look | null {
   const { screens, looks } = useConsole();
-  const main = screens.find((screen) => screen.connected) ?? screens[0];
-  return looks?.screens.find((look) => look.id === main?.id) ?? looks?.screens[0] ?? null;
+  const known = looks?.screens ?? [];
+  const connected = known.filter((look) => screens.some((screen) => screen.id === look.id && screen.connected));
+  const from = connected.length ? connected : known;
+  return from.find((look) => !look.theme.grid?.widgets.some((widget) => STAGE_WIDGETS.includes(widget.kind))) ?? from[0] ?? null;
 }
 
 /** What's on the screens, in words: "Be Thou My Vision · 5 of 8". */
