@@ -20,6 +20,8 @@ import { McpDeckTools } from "./mcp-deck-tools.js";
 import { McpOrganizationTools } from "./mcp-organization-tools.js";
 import { McpCatalogTools } from "./mcp-catalog-tools.js";
 import { AGENT_WRITE_SCOPE } from "../auth/oauth-clients.js";
+import { PlaysService, type PlayCounts } from "../plays/plays.service.js";
+import { McpPlayTools } from "./mcp-play-tools.js";
 
 /** Who's asking, and through which app: the person, as the agent acts for them (issue #751). */
 export interface AgentCaller {
@@ -55,12 +57,25 @@ export class McpTools {
     private readonly organizationTools: McpOrganizationTools,
     private readonly catalogTools: McpCatalogTools,
     private readonly access: AccessPolicyService,
+    private readonly plays: PlaysService,
+    private readonly playTools: McpPlayTools,
   ) {}
 
   register(server: McpServer, caller: AgentCaller): void {
     const { user } = caller;
     const app = songverseUrl();
     const tool = toolMaker(server);
+    /** How often each work was sung by the person's teams (issue #1028), per team. */
+    const playsOf = async (workIds: string[]) => {
+      const teams = await this.plays.teamsOf(user);
+      const counts = await this.plays.counts(
+        teams.map((team) => team.id),
+        workIds,
+      );
+      const names = new Map(teams.map((team) => [team.id, team.name]));
+      return (workId: string): (PlayCounts & { team: string; teamId: string })[] =>
+        [...(counts.get(workId) ?? new Map<string, PlayCounts>())].map(([teamId, one]) => ({ teamId, team: names.get(teamId) ?? teamId, ...one }));
+    };
 
     tool(
       "whoami",
@@ -94,7 +109,7 @@ export class McpTools {
     tool(
       "search_songs",
       "Search songs",
-      "Searches the songs the person can see: their own, their teams', songbooks shared with them and the catalogue. Matches titles, artists, composers, lyricists and CCLI numbers (ignoring accents and punctuation, and forgiving misspellings), or the words of the songs with inLyrics. Returns ids for get_song.",
+      "Searches the songs the person can see: their own, their teams', songbooks shared with them and the catalogue. Matches titles, artists, composers, lyricists and CCLI numbers (ignoring accents and punctuation, and forgiving misspellings), or the words of the songs with inLyrics. Each song says how often the person's teams sang it in the last 6 months, and when last. Returns ids for get_song.",
       z.strictObject({
         query: z.string().trim().max(200).optional().describe("What to look for: a title, an artist or writer, a CCLI number, or words of the song with inLyrics"),
         inLyrics: z.boolean().optional().describe("Search the songs' words instead (at least three letters)"),
@@ -115,6 +130,7 @@ export class McpTools {
           pageSize: args.pageSize ?? 20,
           references: true,
         });
+        const played = await playsOf([...new Set(result.items.map((song) => song.workId))]);
         return {
           total: result.total,
           page: result.page,
@@ -132,6 +148,8 @@ export class McpTools {
             sharedBy: song.sharedBy?.team?.name ?? song.sharedBy?.displayName,
             songbookReferences: song.songbookReferences,
             lyricsMatch: song.lyricsMatch,
+            // How often the person's teams sang it lately (any version counts); get_song has more.
+            playedByTeams: played(song.workId).map((one) => ({ team: one.team, last6Months: one.last6Months, lastPlayed: one.lastPlayed })),
             url: `${app}/library/${song.id}`,
           })),
         };
@@ -141,12 +159,14 @@ export class McpTools {
     tool(
       "get_song",
       "Get a song",
-      "One song the person can see: its details, credits, key, tempo and time signature, and its chart (lyrics and chords) as ChordPro, in the order it's sung.",
+      "One song the person can see: its details, credits, key, tempo and time signature, its chart (lyrics and chords) as ChordPro, in the order it's sung, and how often each of the person's teams sang it (last 3, 6 and 12 months, ever, and when last).",
       z.strictObject({ songId: z.string().trim().min(1).max(100).describe("The song's id, from search_songs or get_set") }),
       async ({ songId }) => {
         const song = await this.songs.findOne(user, songId);
         const chordPro = await this.songs.exportChordPro(songId);
         const defaults = readSongDocument(song.documentJson).defaults;
+        const { workId } = await this.prisma.client.songVersion.findUniqueOrThrow({ where: { id: songId }, select: { workId: true } });
+        const played = await playsOf([workId]);
         return {
           id: song.id,
           title: song.title,
@@ -166,6 +186,8 @@ export class McpTools {
           canEdit: song.canEdit,
           revision: readSongDocument(song.documentJson).revision,
           chordPro,
+          // How often each of the person's teams sang it (any version counts), from its sets and imported plays.
+          playedByTeams: played(workId),
           url: `${app}/library/${song.id}`,
         };
       },
@@ -286,6 +308,8 @@ export class McpTools {
     this.organizationTools.register(server, caller);
     // Songbook catalogues: read by everyone, tagged by server admins (issue #37).
     this.catalogTools.register(server, caller);
+    // The songs teams sang (issue #1028): their imports, for those who run a team.
+    this.playTools.register(server, caller);
     // Oneverse Slides (step 5), while Admin > Features keeps it to some (its routes' @Feature("slides")).
     if (caller.features.includes("slides")) this.deckTools.register(server, caller);
   }

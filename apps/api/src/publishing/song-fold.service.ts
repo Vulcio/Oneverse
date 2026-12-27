@@ -195,6 +195,8 @@ export class SongFoldService {
       });
     }
     await tx.setlistItem.updateMany({ where: { songVersionId: songId }, data: { songVersionId: targetId } });
+    // The plays it was sung in (issue #1028) follow it, into the other song's work.
+    await tx.songPlay.updateMany({ where: { songVersionId: songId }, data: { songVersionId: targetId, workId: target.workId } });
 
     // Songbooks: one entry per song and songbook.
     for (const entry of await tx.songbookEntry.findMany({ where: { songVersionId: songId }, select: { id: true, songbookId: true } })) {
@@ -243,6 +245,7 @@ export class SongFoldService {
     await tx.songVersion.updateMany({ where: { parentVersionId: songId }, data: { parentVersionId: targetId } });
     if (song.workId !== target.workId) {
       await tx.songVersion.updateMany({ where: { workId: song.workId, NOT: { id: songId } }, data: { workId: target.workId } });
+      await tx.songPlay.updateMany({ where: { workId: song.workId }, data: { workId: target.workId } });
     }
 
     // References that don't cascade, then the song, and its Work if nothing's left in it.

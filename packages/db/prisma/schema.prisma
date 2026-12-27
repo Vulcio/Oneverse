@@ -269,22 +269,23 @@ enum AuditAction {
 // ============================================================
 
 model User {
-  id                    String    @id @default(cuid())
-  email                 String    @unique
+  id                    String           @id @default(cuid())
+  email                 String           @unique
   displayName           String
   // The name in two parts (issue #540), shown joined as displayName; null until
   // they set it, displayName split at its first space meanwhile.
   firstName             String?
   lastName              String?
   avatarUrl             String?
+  songPlayImports       SongPlayImport[]
   // What the operator's console keeps at hand for their own sets (issue #358), as Team.operatorPresets.
   operatorPresets       Json?
   // Required by the BetterAuth Prisma adapter. Mapped from BetterAuth's
   // "emailVerified" field; displayName/avatarUrl are mapped from BetterAuth's
   // "name"/"image" via the adapter's field-mapping config (see apps/web auth.ts)
   // rather than renaming these columns.
-  emailVerified         Boolean   @default(false)
-  isGlobalAdmin         Boolean   @default(false)
+  emailVerified         Boolean          @default(false)
+  isGlobalAdmin         Boolean          @default(false)
   // Signed up with a request for an organisation (issue #533): until a
   // global admin approves it, they only see where it stands.
   awaitingApprovalSince DateTime?
@@ -292,9 +293,9 @@ model User {
   // organisation's songbooks to read. Without it, Songverse is theirs only
   // through a team that uses it (or as a global admin, or on a server
   // without organisations).
-  personalSongverse     Boolean   @default(false)
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+  personalSongverse     Boolean          @default(false)
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
 
   // Moderation (Admin > Users). A banned user can't sign in; their content
   // is untouched.
@@ -856,6 +857,9 @@ model Team {
   managedResources       Resource[]              @relation("ResourceManagers")
   // Its own Songverse Sonic server for its songs' stems (issue #300).
   sonicServer            SonicServer?
+  // The songs it sang (issue #1028), and the batches of them imported.
+  songPlays              SongPlay[]
+  songPlayImports        SongPlayImport[]
   // A Bible in its members' sidebar (issue #310), turned on by its admins.
   bible                  Boolean                 @default(false)
   // Songs played often (issue #335): how far back a song's plays in its sets
@@ -1184,6 +1188,7 @@ model Work {
 
   // Relations
   versions    SongVersion[]    @relation("WorkVersions")
+  plays       SongPlay[]
   identifiers WorkIdentifier[]
 }
 
@@ -1426,6 +1431,7 @@ model SongVersion {
   auditEvents       AuditEvent[]
   songRequests      SongRequest[]
   setlistItems      SetlistItem[]
+  plays             SongPlay[]
   ownershipRequests SongOwnershipRequest[]
   userNotes         Note[] // notes on it (issue #256); not the song's `notes` field
   revisions         SongVersionRevision[]
@@ -1731,6 +1737,8 @@ model Setlist {
   editRequests      SetEditRequest[]
   // Its sessions run live (issue #247).
   liveSessions      LiveSession[]
+  // The songs played from it (issue #1028).
+  songPlays         SongPlay[]
   /// Its quizzes played from Live (issue #709).
   quizRuns          QuizRun[]
   /// Its public link (issue #818).
@@ -1812,8 +1820,8 @@ model TeamEvent {
   // A calendar on a slide may show it (issue #650), on a public link too.
   onScreens                 Boolean   @default(false)
   // Its picture (issue #947), a stored object, and what's shown of one from Media ({crop?, focus?}); an organisation's event has its own.
-  pictureStorageKey String?
-  pictureUse Json?
+  pictureStorageKey         String?
+  pictureUse                Json?
   // What it asks of the team besides positions (issue #605): how many lead it each date (their
   // line-up key is LEAD; 0, nobody leads), whether one of its admins confirms or names them, the
   // people it needs at least and at most (leaders and positions included), whether a date misses
@@ -1872,33 +1880,33 @@ model TeamEvent {
 // and the groups it needs - each its own TeamEvent, with the parts it asks
 // that group for, filled by the group's admins.
 model OrganizationEvent {
-  id               String    @id @default(cuid())
-  organizationId   String
-  title            String
-  date             DateTime  @db.Date
-  startTime        String
-  durationMinutes  Int       @default(90)
-  timeZone         String
-  place            String?
+  id                String    @id @default(cuid())
+  organizationId    String
+  title             String
+  date              DateTime  @db.Date
+  startTime         String
+  durationMinutes   Int       @default(90)
+  timeZone          String
+  place             String?
   // Where it takes place (issue #320): one of the organisation's locations.
-  locationId       String?
-  note             String?
-  repeatEveryWeeks Int?
-  repeatUntil      DateTime? @db.Date
+  locationId        String?
+  note              String?
+  repeatEveryWeeks  Int?
+  repeatUntil       DateTime? @db.Date
   // Who's in charge of it.
-  hostUserId       String?
+  hostUserId        String?
   // Whether its dates get a set (issue #578): one per date, the same for every group it needs.
-  withSet          Boolean   @default(true)
+  withSet           Boolean   @default(true)
   // A calendar on a slide may show it (issue #650).
-  onScreens        Boolean   @default(false)
+  onScreens         Boolean   @default(false)
   // Its picture (issue #947), as TeamEvent's.
   pictureStorageKey String?
-  pictureUse Json?
+  pictureUse        Json?
   // The organisation's type it was made from (issue #650), for a calendar of some types only.
-  typeId           String?
-  createdByUserId  String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  typeId            String?
+  createdByUserId   String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   host             User?             @relation("OrganizationEventHost", fields: [hostUserId], references: [id], onDelete: SetNull)
@@ -1993,44 +2001,45 @@ model Registration {
 // Music leader and gets a set, "Meeting" gets none. A new event
 // picked from it copies its title, usual timing, parts and withSet.
 model TeamEventType {
-  id              String   @id @default(cuid())
+  id                String   @id @default(cuid())
   // A team's own type, or (issue #528) an organisation's, offered to all its groups: one or the other.
-  teamId          String?
-  organizationId  String?
-  name            String
-  startTime       String?
-  durationMinutes Int?
-  callMinutes     Int?
+  teamId            String?
+  organizationId    String?
+  name              String
+  startTime         String?
+  durationMinutes   Int?
+  callMinutes       Int?
   // [{ part, position, name, count }], as TeamEvent.parts.
-  parts           Json
+  parts             Json
   // The teams it needs (issue #605): [{ teamId, leaders, leadSupervised, joinSupervised, peopleMin,
   // peopleMax, required, takesGuests, clashesWith }], teamId "own" for the team using a team's own type.
-  teams           Json     @default("[]")
-  withSet         Boolean  @default(true)
+  teams             Json     @default("[]")
+  withSet           Boolean  @default(true)
   // The segments each date's set starts with (issue #887): [{ name: "Welcome" }, { name: "Worship" }].
-  segments        Json     @default("[]")
+  segments          Json     @default("[]")
   // An organisation's type (issue #578): the groups that edit its events' sets; empty, every group that uses Songverse.
-  editingTeamIds  String[] @default([])
+  editingTeamIds    String[] @default([])
   // Where its events usually are (issue #559, from the organisations' presets it replaced).
-  locationId      String?
+  locationId        String?
   // Whether its events start shown on screens (issue #650).
-  onScreens       Boolean  @default(false)
+  onScreens         Boolean  @default(false)
   // Their colour on a calendar shown there (issue #291), a key of ENTITY_COLORS; null: none.
-  color           String?
+  color             String?
   // The picture of its events without one (issue #947), as TeamEvent's.
   pictureStorageKey String?
-  pictureUse Json?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  pictureUse        Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
-  team         Team?           @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  organization Organization?   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  location     Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  team               Team?               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  organization       Organization?       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location           Location?           @relation(fields: [locationId], references: [id], onDelete: SetNull)
   // Its usual rooms (issue #563).
-  rooms        Room[]          @relation("TeamEventTypeRooms")
+  rooms              Room[]              @relation("TeamEventTypeRooms")
   // Its usual resources (issue #564).
-  resources    EventResource[]
-  events       TeamEvent[]
+  resources          EventResource[]
+  events             TeamEvent[]
+  songPlays          SongPlay[]
   organizationEvents OrganizationEvent[]
 
   @@unique([teamId, name])
@@ -2178,38 +2187,40 @@ model UserAway {
 // deleted isn't made again (a cancelled date's empty set is deleted with
 // setCreatedAt cleared, so it comes back if the date does).
 model TeamEventDate {
-  id           String    @id @default(cuid())
-  eventId      String
-  date         DateTime  @db.Date
-  cancelled    Boolean   @default(false)
-  startTime    String?
-  title        String?
+  id                String    @id @default(cuid())
+  eventId           String
+  date              DateTime  @db.Date
+  cancelled         Boolean   @default(false)
+  startTime         String?
+  title             String?
   // Its set; an organisation's event (issue #578): the same set for every group's date that day.
-  setlistId    String?
-  setCreatedAt DateTime?
+  setlistId         String?
+  setCreatedAt      DateTime?
   // When an admin told the people signed up that its set is ready (issue #235).
-  setReadyAt   DateTime?
+  setReadyAt        DateTime?
   // What this date asks for besides its event's parts (issue #549): the instruments its music lead
   // asks for from the set, [{ part, position, name, count, openTo }] as TeamEvent.parts.
-  asks         Json?
+  asks              Json?
   // The day its series put it on, when it was moved to this one (issue #576): it keeps its answers, line-up and set.
-  movedFrom    DateTime? @db.Date
+  movedFrom         DateTime? @db.Date
+  // When its songs went in the play record (issue #1028): once, the first time it was over.
+  playsRecordedAt   DateTime?
   // This date only (issue #578): whether the team edits its set, against its event's editsSet; null follows the event.
-  editsSet     Boolean?
+  editsSet          Boolean?
   // The series it's in (issue #612), if any, and its own part of it ("Week 2: Peace"). An organisation's
   // event: the same on every group's date that day.
-  seriesId     String?
-  seriesPart   String?
+  seriesId          String?
+  seriesPart        String?
   // This date's own picture (issue #947), before its event's. An organisation's event: the same on every group's date that day.
   pictureStorageKey String?
-  pictureUse Json?
+  pictureUse        Json?
   // A usual rehearsal's date (issue #635), keyed by the date it's for: replaced by one planned
   // for that date only (hidden), or cancelled (shown cancelled).
-  replaced     Boolean   @default(false)
+  replaced          Boolean   @default(false)
   // This date only (issue #605): its leaders and people, against its event's; null follows the event.
-  leaders      Int?
-  peopleMin    Int?
-  peopleMax    Int?
+  leaders           Int?
+  peopleMin         Int?
+  peopleMax         Int?
 
   event   TeamEvent    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   setlist Setlist?     @relation(fields: [setlistId], references: [id], onDelete: SetNull)
@@ -5460,4 +5471,64 @@ model QuizAnswer {
 
   @@unique([participantId, questionId])
   @@index([runId, questionId])
+}
+
+enum SongPlaySource {
+  SET
+  IMPORT
+}
+
+/// A song a team sang (issue #1028, part of #464): written from its past event dates' sets, once each, or
+/// imported (an AI app on the MCP, from a spreadsheet). The song may be gone since: its title and CCLI are kept as text.
+model SongPlay {
+  id            String         @id @default(cuid())
+  teamId        String
+  date          DateTime       @db.Date
+  /// The song, and its work so any version counts; null when it was deleted, or an import matched none.
+  songVersionId String?
+  workId        String?
+  title         String
+  ccli          String?
+  /// The event's type: the type itself, and its name as it was (an import's unmatched name too).
+  typeId        String?
+  typeName      String?
+  /// The key it was played in, and its place in the set (from 1).
+  key           String?
+  position      Int?
+  source        SongPlaySource
+  /// A set's: the set and the date it was played on.
+  setlistId     String?
+  eventDateId   String?
+  /// An import's batch: undone with it.
+  importId      String?
+  createdAt     DateTime       @default(now())
+
+  team        Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  songVersion SongVersion?    @relation(fields: [songVersionId], references: [id], onDelete: SetNull)
+  work        Work?           @relation(fields: [workId], references: [id], onDelete: SetNull)
+  type        TeamEventType?  @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  setlist     Setlist?        @relation(fields: [setlistId], references: [id], onDelete: SetNull)
+  import      SongPlayImport? @relation(fields: [importId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, date])
+  @@index([teamId, workId])
+  @@index([songVersionId])
+  @@index([importId])
+}
+
+/// One import of past plays (issue #1028): who, through which app, how many.
+model SongPlayImport {
+  id              String   @id @default(cuid())
+  teamId          String
+  createdByUserId String?
+  /// The app it came through ("Claude"), when an AI app did it.
+  viaApp          String?
+  note            String?
+  createdAt       DateTime @default(now())
+
+  team      Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdBy User?      @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  plays     SongPlay[]
+
+  @@index([teamId])
 }

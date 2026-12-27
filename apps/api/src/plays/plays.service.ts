@@ -1,0 +1,352 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { readSongDocument, transposeKey } from "@oneverse/core";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { AccessPolicyService } from "../access/access-policy.service.js";
+import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
+import { SongVersionsService } from "../song-versions/song-versions.service.js";
+import { currentAgent } from "../agents/agent-context.js";
+
+/** The most plays one import takes. */
+export const PLAYS_PER_IMPORT = 200;
+/** How many past dates one pass of the record writes, so a first run over years of dates goes in steps. */
+const DATES_PER_PASS = 200;
+
+const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+const startOfTodayUtc = () => {
+  const now = new Date();
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+};
+/** A title or a name compared loosely: no accents, case or punctuation. */
+export const foldText = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+const digits = (ccli: string) => ccli.replace(/\D/g, "");
+
+/** One past play, as an import gives it: a song by id, or by CCLI number or title (and artist). */
+export interface PlayRow {
+  date: string;
+  songId?: string;
+  ccli?: string;
+  title?: string;
+  artist?: string;
+  eventType?: string;
+  key?: string;
+  position?: number;
+}
+
+/** What a row came to: the song it matched, or why not. */
+export interface RowResult {
+  row: number;
+  date: string;
+  outcome: "matched" | "unmatched" | "alreadyRecorded" | "refused";
+  song?: { id: string; title: string; matchedBy: "id" | "ccli" | "title" };
+  /** Unmatched: the songs it could be, to pick from and send again by id. */
+  candidates?: { id: string; title: string; artists: string[] }[];
+  eventType?: { id: string | null; name: string };
+  reason?: string;
+}
+
+/** How often a song was sung by a team: over the last 3, 6 and 12 months, ever, and when last. */
+export interface PlayCounts {
+  last3Months: number;
+  last6Months: number;
+  last12Months: number;
+  total: number;
+  lastPlayed: string;
+}
+
+/**
+ * The songs teams sang (issue #1028, part of #464). Each past event date with
+ * a set goes in the record once, the first time it's over (the Worker, every
+ * few hours); an organisation's event's shared set counts for each group whose
+ * date it is. Past plays can also be imported in batches, by whoever runs the
+ * team, and a batch taken back whole.
+ */
+@Injectable()
+export class PlaysService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: AccessPolicyService,
+    private readonly songs: SongVersionsService,
+  ) {}
+
+  /** Writes the plays of past event dates not recorded yet; how many dates it did. Runs until none are left. */
+  async recordPastDates(): Promise<number> {
+    let done = 0;
+    for (;;) {
+      const count = await this.recordSome();
+      done += count;
+      if (count < DATES_PER_PASS) return done;
+    }
+  }
+
+  private async recordSome(): Promise<number> {
+    const dates = await this.prisma.client.teamEventDate.findMany({
+      where: { playsRecordedAt: null, cancelled: false, replaced: false, setlistId: { not: null }, date: { lt: new Date(startOfTodayUtc()) }, event: { rehearsalForId: null } },
+      select: {
+        id: true,
+        date: true,
+        setlistId: true,
+        event: { select: { teamId: true, typeId: true, type: { select: { name: true } } } },
+        setlist: {
+          select: {
+            items: {
+              where: { kind: "SONG", songVersionId: { not: null } },
+              orderBy: { position: "asc" },
+              select: { transposeSteps: true, songVersion: { select: { id: true, workId: true, title: true, ccli: true, documentJson: true } } },
+            },
+          },
+        },
+      },
+      orderBy: { date: "asc" },
+      take: DATES_PER_PASS,
+    });
+    for (const date of dates) {
+      const items = date.setlist?.items.filter((item) => item.songVersion) ?? [];
+      await this.prisma.client.$transaction([
+        this.prisma.client.songPlay.createMany({
+          data: items.map((item, index) => {
+            const song = item.songVersion!;
+            const key = readSongDocument(song.documentJson).defaults.key;
+            return {
+              teamId: date.event.teamId,
+              date: date.date,
+              songVersionId: song.id,
+              workId: song.workId,
+              title: song.title,
+              ccli: song.ccli,
+              typeId: date.event.typeId,
+              typeName: date.event.type?.name ?? null,
+              key: key ? (transposeKey(key, item.transposeSteps) ?? key) : null,
+              position: index + 1,
+              source: "SET" as const,
+              setlistId: date.setlistId,
+              eventDateId: date.id,
+            };
+          }),
+        }),
+        this.prisma.client.teamEventDate.update({ where: { id: date.id }, data: { playsRecordedAt: new Date() } }),
+      ]);
+    }
+    return dates.length;
+  }
+
+  /** Whoever runs the team: its admins, its organisation's, the server's - as for its events. */
+  private async assertRuns(user: AuthenticatedUser, teamId: string) {
+    const team = await this.prisma.client.team.findUnique({ where: { id: teamId }, select: { id: true, name: true, organizationId: true } });
+    if (!team) throw new NotFoundException("No such team");
+    if (!(await this.access.runsTeam(user, teamId))) throw new ForbiddenException("Only the team's admins (or its organisation's) record its plays");
+    return team;
+  }
+
+  /**
+   * Imports past plays for a team: each row's song found among those the
+   * person can see (by id, else CCLI number, else the exact title, and the
+   * artist when given), its event type among the team's and its
+   * organisation's by name. A row already in the record (the same song on the
+   * same date) is left out. With `dryRun`, nothing is written: it says what
+   * each row would be. Unmatched rows are kept by their title unless
+   * `skipUnmatched`, so a song added later still knows it was sung.
+   */
+  async importPlays(user: AuthenticatedUser, teamId: string, rows: PlayRow[], options: { dryRun?: boolean; skipUnmatched?: boolean; note?: string } = {}) {
+    const team = await this.assertRuns(user, teamId);
+    if (rows.length === 0) throw new BadRequestException(["plays must have at least one row"]);
+    if (rows.length > PLAYS_PER_IMPORT) throw new BadRequestException([`plays must have at most ${PLAYS_PER_IMPORT} rows: send the rest in another import`]);
+    const today = isoDate(new Date(startOfTodayUtc()));
+
+    const types = await this.prisma.client.teamEventType.findMany({
+      where: { OR: [{ teamId }, ...(team.organizationId ? [{ organizationId: team.organizationId }] : [])] },
+      select: { id: true, name: true, teamId: true },
+    });
+    // The team's own type first, when its organisation has one of the same name.
+    const typeByName = new Map<string, { id: string; name: string }>();
+    for (const type of [...types].sort((a, b) => Number(!!a.teamId) - Number(!!b.teamId))) typeByName.set(foldText(type.name), type);
+
+    const visible = await this.access.songsVisibleTo(user);
+    const songCache = new Map<string, Awaited<ReturnType<typeof this.matchSong>>>();
+    const results: (RowResult & { data?: { songVersionId: string | null; workId: string | null; title: string; ccli: string | null; typeId: string | null; typeName: string | null; key: string | null; position: number | null; date: Date } })[] = [];
+    for (const [index, row] of rows.entries()) {
+      const result: (typeof results)[number] = { row: index + 1, date: row.date, outcome: "matched" };
+      results.push(result);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date) || Number.isNaN(Date.parse(`${row.date}T00:00:00Z`))) {
+        Object.assign(result, { outcome: "refused", reason: "date must be YYYY-MM-DD" });
+        continue;
+      }
+      if (row.date >= today) {
+        Object.assign(result, { outcome: "refused", reason: "only past dates can be recorded" });
+        continue;
+      }
+      if (!row.songId && !row.ccli?.trim() && !row.title?.trim()) {
+        Object.assign(result, { outcome: "refused", reason: "a row needs a songId, a ccli or a title" });
+        continue;
+      }
+      const cacheKey = JSON.stringify([row.songId, row.ccli, row.title && foldText(row.title), row.artist && foldText(row.artist)]);
+      if (!songCache.has(cacheKey)) songCache.set(cacheKey, await this.matchSong(user, visible, row));
+      const match = songCache.get(cacheKey)!;
+      if ("refused" in match) {
+        Object.assign(result, { outcome: "refused", reason: match.refused });
+        continue;
+      }
+      const typeName = row.eventType?.trim() || null;
+      const type = typeName ? typeByName.get(foldText(typeName)) : undefined;
+      if (typeName) result.eventType = { id: type?.id ?? null, name: type?.name ?? typeName };
+      if (match.song) result.song = { id: match.song.id, title: match.song.title, matchedBy: match.by };
+      else Object.assign(result, { outcome: "unmatched", candidates: match.candidates });
+      result.data = {
+        songVersionId: match.song?.id ?? null,
+        workId: match.song?.workId ?? null,
+        title: match.song?.title ?? row.title?.trim() ?? `CCLI ${digits(row.ccli ?? "")}`,
+        ccli: match.song?.ccli ?? (row.ccli ? digits(row.ccli) || null : null),
+        typeId: type?.id ?? null,
+        typeName: type?.name ?? typeName,
+        key: row.key?.trim() || null,
+        position: row.position ?? null,
+        date: new Date(`${row.date}T00:00:00Z`),
+      };
+    }
+
+    // Left out: what the record has already (the same song, or title, on the same day), or a row twice in this import.
+    const datesIn = [...new Set(results.flatMap((result) => (result.data ? [result.data.date.getTime()] : [])))].map((time) => new Date(time));
+    const existing = datesIn.length
+      ? await this.prisma.client.songPlay.findMany({ where: { teamId, date: { in: datesIn } }, select: { date: true, workId: true, title: true } })
+      : [];
+    const playKey = (date: Date, workId: string | null, title: string) => `${isoDate(date)}|${workId ?? `title:${foldText(title)}`}`;
+    const seen = new Set(existing.map((play) => playKey(play.date, play.workId, play.title)));
+    for (const result of results) {
+      if (!result.data) continue;
+      const key = playKey(result.data.date, result.data.workId, result.data.title);
+      if (seen.has(key)) {
+        result.outcome = "alreadyRecorded";
+        delete result.data;
+      } else seen.add(key);
+    }
+
+    const toWrite = results.filter((result) => result.data && (result.outcome === "matched" || (result.outcome === "unmatched" && !options.skipUnmatched)));
+    const summary = {
+      matched: results.filter((result) => result.outcome === "matched").length,
+      unmatched: results.filter((result) => result.outcome === "unmatched").length,
+      alreadyRecorded: results.filter((result) => result.outcome === "alreadyRecorded").length,
+      refused: results.filter((result) => result.outcome === "refused").length,
+    };
+    const rowsOut = results.map(({ data: _data, ...rest }) => rest);
+    if (options.dryRun || toWrite.length === 0) return { team: { id: team.id, name: team.name }, written: 0, dryRun: !!options.dryRun, ...summary, rows: rowsOut, importId: null };
+
+    const batch = await this.prisma.client.$transaction(async (tx) => {
+      const created = await tx.songPlayImport.create({ data: { teamId, createdByUserId: user.id, viaApp: currentAgent()?.name ?? null, note: options.note?.trim() || null }, select: { id: true } });
+      await tx.songPlay.createMany({ data: toWrite.map((result) => ({ ...result.data!, teamId, source: "IMPORT" as const, importId: created.id })) });
+      return created;
+    });
+    return { team: { id: team.id, name: team.name }, written: toWrite.length, dryRun: false, ...summary, rows: rowsOut, importId: batch.id };
+  }
+
+  /** The song a row names, among those the person can see. */
+  private async matchSong(
+    user: AuthenticatedUser,
+    visible: Awaited<ReturnType<AccessPolicyService["songsVisibleTo"]>>,
+    row: PlayRow,
+  ): Promise<
+    | { refused: string }
+    | { song: { id: string; title: string; workId: string; ccli: string | null }; by: "id" | "ccli" | "title"; candidates?: undefined }
+    | { song: null; by?: undefined; candidates: { id: string; title: string; artists: string[] }[] }
+  > {
+    const select = { id: true, title: true, workId: true, ccli: true } as const;
+    if (row.songId) {
+      const song = await this.prisma.client.songVersion.findFirst({ where: { AND: [{ id: row.songId }, visible] }, select });
+      return song ? { song, by: "id" } : { refused: `no song ${row.songId} the person can see` };
+    }
+    const ccli = row.ccli ? digits(row.ccli) : "";
+    if (ccli) {
+      const song = await this.prisma.client.songVersion.findFirst({ where: { AND: [{ ccli }, visible] }, select, orderBy: { createdAt: "asc" } });
+      if (song) return { song, by: "ccli" };
+    }
+    const title = row.title?.trim();
+    if (!title) return { song: null, candidates: [] };
+    const found = await this.songs.findVisibleToUser(user, { q: title, page: 1, pageSize: 8 });
+    const wanted = foldText(title);
+    const artist = row.artist ? foldText(row.artist) : null;
+    const artistsOf = (song: (typeof found.items)[number]) => song.artists.map((one) => one.source).filter((name): name is string => !!name);
+    const exact = found.items.filter((song) => foldText(song.title) === wanted || (song.alternateTitle && foldText(song.alternateTitle) === wanted));
+    const byArtist = artist ? exact.filter((song) => artistsOf(song).some((name) => foldText(name).includes(artist) || artist.includes(foldText(name)))) : exact;
+    // One song by that title (and artist) - or several versions of one work: the first is as good as any for counting.
+    const works = new Set(byArtist.map((song) => song.workId));
+    if (byArtist.length > 0 && works.size === 1) {
+      const song = byArtist[0]!;
+      return { song: { id: song.id, title: song.title, workId: song.workId, ccli: song.ccli }, by: "title" };
+    }
+    return { song: null, candidates: (byArtist.length ? byArtist : found.items).slice(0, 5).map((song) => ({ id: song.id, title: song.title, artists: artistsOf(song) })) };
+  }
+
+  /** A team's imports, newest first: when, who, through which app, how many plays. */
+  async imports(user: AuthenticatedUser, teamId: string) {
+    const team = await this.assertRuns(user, teamId);
+    const imports = await this.prisma.client.songPlayImport.findMany({
+      where: { teamId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { id: true, createdAt: true, viaApp: true, note: true, createdBy: { select: { displayName: true } }, _count: { select: { plays: true } }, plays: { select: { date: true }, orderBy: { date: "asc" } } },
+    });
+    return {
+      team: { id: team.id, name: team.name },
+      imports: imports.map((one) => ({
+        id: one.id,
+        at: one.createdAt.toISOString(),
+        by: one.createdBy?.displayName ?? null,
+        viaApp: one.viaApp,
+        note: one.note,
+        plays: one._count.plays,
+        from: one.plays[0] ? isoDate(one.plays[0].date) : null,
+        to: one.plays.at(-1) ? isoDate(one.plays.at(-1)!.date) : null,
+      })),
+    };
+  }
+
+  /** Takes an import back: its plays leave the record. */
+  async undoImport(user: AuthenticatedUser, importId: string) {
+    const batch = await this.prisma.client.songPlayImport.findUnique({ where: { id: importId }, select: { id: true, teamId: true, _count: { select: { plays: true } } } });
+    if (!batch) throw new NotFoundException("No such import");
+    await this.assertRuns(user, batch.teamId);
+    await this.prisma.client.songPlayImport.delete({ where: { id: importId } });
+    return { importId, removed: batch._count.plays };
+  }
+
+  /**
+   * How often songs were sung, by work (any version counts), in each of the
+   * given teams: the plays before today, over the last 3, 6 and 12 months.
+   */
+  async counts(teamIds: string[], workIds: string[]): Promise<Map<string, Map<string, PlayCounts>>> {
+    const byWork = new Map<string, Map<string, PlayCounts>>();
+    if (teamIds.length === 0 || workIds.length === 0) return byWork;
+    const today = startOfTodayUtc();
+    const since = (months: number) => {
+      const day = new Date(today);
+      day.setUTCMonth(day.getUTCMonth() - months);
+      return day.getTime();
+    };
+    const [m3, m6, m12] = [since(3), since(6), since(12)];
+    const plays = await this.prisma.client.songPlay.findMany({ where: { teamId: { in: teamIds }, workId: { in: workIds }, date: { lt: new Date(today) } }, select: { teamId: true, workId: true, date: true } });
+    for (const play of plays) {
+      const teams = byWork.get(play.workId!) ?? new Map<string, PlayCounts>();
+      byWork.set(play.workId!, teams);
+      const counts = teams.get(play.teamId) ?? { last3Months: 0, last6Months: 0, last12Months: 0, total: 0, lastPlayed: "" };
+      teams.set(play.teamId, counts);
+      const time = play.date.getTime();
+      counts.total += 1;
+      if (time >= m3) counts.last3Months += 1;
+      if (time >= m6) counts.last6Months += 1;
+      if (time >= m12) counts.last12Months += 1;
+      const day = isoDate(play.date);
+      if (day > counts.lastPlayed) counts.lastPlayed = day;
+    }
+    return byWork;
+  }
+
+  /** The teams whose plays the person sees: the ones they're in (as they see the team's sets). */
+  async teamsOf(user: AuthenticatedUser): Promise<{ id: string; name: string }[]> {
+    const memberships = await this.prisma.client.teamMembership.findMany({ where: { userId: user.id }, select: { team: { select: { id: true, name: true } } } });
+    return memberships.map((one) => one.team);
+  }
+}

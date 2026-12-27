@@ -19,7 +19,7 @@ When an app named itself as it connected, without proof of where it comes from, 
 
 ## What it can do
 
-- Find songs (by title, words, artist, key…), and read one: its chart as ChordPro, key, tempo, time signature and credits.
+- Find songs (by title, words, artist, key…), and read one: its chart as ChordPro, key, tempo, time signature and credits, and how often each of your teams sang it (the last 3, 6 and 12 months, ever, and when last).
 - List your songbooks and read one's songs.
 - List your sets, coming or all, and read one: its songs in order, with keys, and its other items.
 - Read your calendar: the dates you're in, your answers and positions, one date's line-up, and the open places you could take. If you run a team, every member's answer for a date.
@@ -40,6 +40,7 @@ If you let it change things, it can also:
 - For an organisation you're an admin of: make an [event](/organizations/#events) for several of its teams at once, with its host and what it asks of each team, change it, cancel a date or move it to another day for every team, and add a team. Its host can change their event the same way. Each team's line-up is filled as for a team you run. Members, roles and the organisation's settings stay in Oneverse.
 - Make a presentation in Oneverse Slides, in your team's brand: slides from the page layouts, or of its own design, with text, shapes and buttons that open another slide; topics laid out on one [canvas](/slides/#the-canvas) the view flies over; [animations and transitions](/slides/#animations-and-transitions). It checks its own work as it goes.
 - Change a presentation you may change: add slides, change or copy one, put them in another order, take some out, and change what's on them, their backgrounds and their movement. Everything stays editable in Oneverse Slides.
+- For a team you run: add the songs it sang in the past, from a spreadsheet you give it (an export of the planning tool you used before, a list kept by hand). It matches each row to a song by its CCLI number or title and shows you what it found and what it didn't before it adds anything; a song it can't find is kept by its title. Songs of your team's past dates with a set are counted on their own, each date once it's over. Each import can be taken back whole.
 - Find [free pictures](/slides/#free-pictures) and put them on slides, always with who took them. Pictures of your own you add in Oneverse Slides; it can then use them on the slides.
 
 Every change an AI app makes to a song is in the song's **History**, marked with the app's name ("Brice via Claude"), and can be undone there like any other. A presentation's saves keep the app's name the same way.

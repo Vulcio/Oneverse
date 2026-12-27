@@ -3,6 +3,7 @@
 "api/admin-roles": 2,
 "api/agent-organizations": 2,
 "api/agent-plan-slides": 4,
+"api/agent-plays": 2,
 "api/agent-writes": 4,
 "api/agents": 4,
 "api/announcements": 5,
