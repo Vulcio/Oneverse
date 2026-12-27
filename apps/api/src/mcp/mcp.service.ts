@@ -3,7 +3,7 @@ import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 import { createMcpHandler, McpServer, type McpHttpHandler } from "@modelcontextprotocol/server";
 import type { Request as ExpressRequest, Response as ExpressResponse } from "express";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { AGENT_READ_SCOPE, apiResource, mcpResource } from "../auth/oauth-clients.js";
+import { AGENT_READ_SCOPE, AGENT_SCOPES, apiResource, mcpResource } from "../auth/oauth-clients.js";
 import { userForToken } from "../common/guards/jwt-auth.guard.js";
 import { sendWebResponse, toWebRequest } from "../common/web-fetch.js";
 import { serverVersion } from "../common/version.js";
@@ -68,6 +68,9 @@ export class McpService implements OnModuleDestroy {
         jwksUrl: `http://localhost:${port}/api/auth/jwks`,
         jwtVerifyOptions: { requiredClaims: ["azp"] },
         requiredScopes: [AGENT_READ_SCOPE],
+        // What an app connecting asks the person for: MCP clients take it from the 401 (issue #1019),
+        // which says only what's required unless told, so none would ask to make changes.
+        challengeScopes: AGENT_SCOPES,
       },
       (request, claims) => this.answer(request, claims),
     );
