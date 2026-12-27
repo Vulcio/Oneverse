@@ -1913,6 +1913,7 @@ const en = {
     itemCount_one: "{{count}} item",
     itemCount_other: "{{count}} items",
     closeSidebar: "Close the sidebar",
+    keepSidebarOpen: "Keep the sidebar open",
     panel: "{{section}} list",
     rail: "Apps and sections",
     libraryHome: "Overview",

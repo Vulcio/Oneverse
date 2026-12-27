@@ -118,6 +118,9 @@
   background-image: var(--app-panel);
 }
 
+/* A tablet held upright (issue #1000): UPRIGHT_TABLET in components/sidebar.tsx, before the page's code runs. */
+@custom-variant upright-tablet (@media (min-width: 768px) and (max-width: 1100px) and (orientation: portrait));
+
 /* A rail (issue #668) names its items, unless they don't all fit (data-rail-compact, set by the rail) or the screen is very narrow: then icons alone. */
 @custom-variant rail-compact {
   @media (max-width: 359px) {

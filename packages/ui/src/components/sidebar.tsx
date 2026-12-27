@@ -7,10 +7,12 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type CSSProperties,
 } from "react";
 import { useIsMobile } from "../hooks/use-mobile";
+import { createDeviceStore } from "../lib/device-store";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { Separator } from "./separator";
@@ -23,6 +25,24 @@ const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 
+/** A tablet held upright: room for a page, not for a page and a sidebar (issue #1000). `upright-tablet:` in theme.css is the same. */
+const UPRIGHT_TABLET = "(min-width: 768px) and (max-width: 1100px) and (orientation: portrait)";
+
+function useUprightTablet(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia(UPRIGHT_TABLET);
+      query.addEventListener("change", changed);
+      return () => query.removeEventListener("change", changed);
+    },
+    () => window.matchMedia(UPRIGHT_TABLET).matches,
+    () => false,
+  );
+}
+
+/** The sidebar kept open beside the page on an upright tablet, chosen on this device. */
+const sidebarPinned = createDeviceStore<boolean>("oneverse.sidebarPinned", { fallback: false, parse: (raw) => raw === "true", format: (pinned) => (pinned ? "true" : null) });
+
 type SidebarContextValue = {
   state: "expanded" | "collapsed";
   open: boolean;
@@ -31,6 +51,11 @@ type SidebarContextValue = {
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
+  /** On an upright tablet: it can be pinned, and unpinned it's over the page (`floating`), closed when the page opens. */
+  canPin: boolean;
+  pinned: boolean;
+  setPinned: (pinned: boolean) => void;
+  floating: boolean;
 };
 
 const SidebarContext = createContext<SidebarContextValue | null>(null);
@@ -44,17 +69,33 @@ export function useSidebar(): SidebarContextValue {
 function SidebarProvider({ className, style, children, ...props }: ComponentProps<"div">) {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = useState(false);
-  const [open, setOpenState] = useState(true);
+  const [beside, setBeside] = useState(true);
+  const [over, setOver] = useState(false);
+  const canPin = useUprightTablet();
+  const pinned = sidebarPinned.use();
+  const floating = canPin && !pinned;
+  const open = floating ? over : beside;
 
   useEffect(() => {
     const match = document.cookie.match(new RegExp(`(?:^|; )${SIDEBAR_COOKIE_NAME}=([^;]*)`));
-    if (match?.[1]) setOpenState(match[1] === "true");
+    if (match?.[1]) setBeside(match[1] === "true");
   }, []);
 
-  const setOpen = useCallback((value: boolean) => {
-    setOpenState(value);
+  const keepBeside = useCallback((value: boolean) => {
+    setBeside(value);
     document.cookie = `${SIDEBAR_COOKIE_NAME}=${value}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
   }, []);
+  // Over the page, it's open for a moment: nothing to remember.
+  const setOpen = floating ? setOver : keepBeside;
+  const setPinned = useCallback(
+    (value: boolean) => {
+      sidebarPinned.set(value);
+      if (value) keepBeside(true);
+      // Unpinned, it stays until the page is touched.
+      setOver(!value);
+    },
+    [keepBeside],
+  );
 
   const toggleSidebar = useCallback(() => {
     return isMobile ? setOpenMobile((v) => !v) : setOpen(!open);
@@ -74,8 +115,8 @@ function SidebarProvider({ className, style, children, ...props }: ComponentProp
   const state = open ? "expanded" : "collapsed";
 
   const value = useMemo<SidebarContextValue>(
-    () => ({ state, open, setOpen, openMobile, setOpenMobile, isMobile, toggleSidebar }),
-    [state, open, setOpen, openMobile, isMobile, toggleSidebar],
+    () => ({ state, open, setOpen, openMobile, setOpenMobile, isMobile, toggleSidebar, canPin, pinned, setPinned, floating }),
+    [state, open, setOpen, openMobile, isMobile, toggleSidebar, canPin, pinned, setPinned, floating],
   );
 
   return (

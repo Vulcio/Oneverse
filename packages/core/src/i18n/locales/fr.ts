@@ -1911,6 +1911,7 @@ const fr: Messages = {
     itemCount_one: "{{count}} élément",
     itemCount_other: "{{count}} éléments",
     closeSidebar: "Fermer la barre latérale",
+    keepSidebarOpen: "Garder la barre latérale ouverte",
     panel: "Liste : {{section}}",
     rail: "Applications et rubriques",
     libraryHome: "Aperçu",

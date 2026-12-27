@@ -375,5 +375,58 @@ await step("the Songs panel's filter searches as the Library does (issue #424): 
   if (await songs.getByRole("link", { name: `12. Aardvark psalm ${stamp}` }).count()) throw new Error("not filtered by its reference");
 });
 
+await step("a tablet held upright: over the page, closed by touching it or opening a song; pinned, it stays (issue #1000)", async () => {
+  await page.close();
+  const context = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true });
+  page = await context.newPage();
+  await signIn(page, me);
+  await page.goto(`${WEB}/sets/${set.id}`);
+  await until("collapsed");
+  await page.waitForFunction(() => window.__appReady?.toString().length < 20);
+  const inset = () => page.locator('[data-slot="sidebar-inset"]').boundingBox();
+  const before = await inset();
+  const toggle = page.locator('[data-slot="sidebar-trigger"]').first();
+  await toggle.tap();
+  await page.getByTestId("sidebar-overlay").waitFor();
+  if ((await inset()).width !== before.width) throw new Error("the page moved");
+  // Touched itself, it stays; its close button closes it.
+  await page.touchscreen.tap(250, 1100);
+  if ((await state()) !== "expanded") throw new Error("closed by touching the panel");
+  await page.getByTestId("sidebar-close").tap();
+  await until("collapsed");
+  // Touching the page closes it, and what was touched still works.
+  await toggle.tap();
+  await until("expanded");
+  await page.getByRole("button", { name: /^Notifications/ }).last().tap();
+  await until("collapsed");
+  await page.locator('[data-slot="popover-content"], [data-slot="dropdown-menu-content"], [role="dialog"], [role="menu"]').first().waitFor();
+  await page.keyboard.press("Escape");
+  await toggle.tap();
+  await panel().getByRole("link", { name: /Aardvark hymn/ }).first().tap();
+  await page.waitForURL(/\/songs\//);
+  await until("collapsed");
+  // Pinned: beside the page, whatever is touched, after a reload too.
+  await toggle.tap();
+  await page.getByTestId("sidebar-pin").tap();
+  await page.waitForFunction((w) => document.querySelector('[data-slot="sidebar-inset"]').getBoundingClientRect().width < w - 280, before.width);
+  await page.touchscreen.tap(700, 1000);
+  await page.reload();
+  await page.locator('[data-testid="sidebar-pin"][aria-pressed="true"]').waitFor();
+  await until("expanded");
+  await page.waitForTimeout(400);
+  // The same in Live.
+  await page.goto(`${WEB}/sets/${set.id}/live/${items[0].id}`);
+  await page.getByTestId("live-next").waitFor();
+  await until("expanded");
+  // Unpinned, over the page again until it's touched. Sideways, beside it as on a laptop.
+  await page.getByTestId("sidebar-pin").tap();
+  await page.getByTestId("sidebar-overlay").waitFor();
+  await page.touchscreen.tap(700, 1000);
+  await until("collapsed");
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await until("expanded");
+  if (await page.getByTestId("sidebar-pin").count()) throw new Error("a pin where it never closes");
+});
+
 await browser.close();
 finish();

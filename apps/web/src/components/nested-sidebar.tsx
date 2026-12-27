@@ -93,6 +93,9 @@ const SECTION_PATHS: [string, Section][] = [
 ];
 const sectionOf = (pathname: string): Section | null => SECTION_PATHS.find(([path]) => pathname === path || pathname.startsWith(`${path}/`))?.[1] ?? null;
 
+/** A song's own page, wherever it was opened from. */
+const SONG_PAGE = /^\/(library\/c[a-z0-9]{20,}|sets\/[^/]+\/(songs|live)\/)/;
+
 /** What can be pinned to the rail, beside its group (issue #672). */
 type RailPin = "songbooks" | "teams" | "organizations" | "people" | "metronome" | "tuner" | "bible" | "operator";
 const RAIL_PINS: RailPin[] = ["songbooks", "teams", "organizations", "people", "metronome", "tuner", "bible", "operator"];
@@ -223,7 +226,7 @@ export function NestedSidebar({
   setlists: SetlistSummary[];
 }) {
   const { t } = useTranslation();
-  const { isMobile, state, open, setOpen, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, state, open, setOpen, openMobile, setOpenMobile, floating, pinned } = useSidebar();
   // A song opened from a songbook stays in the songbook (issue #80).
   const { section, fromSongbook, pathname } = useSidebarSection();
   const groups = useRailGroups(session, teams, pathname, fromSongbook);
@@ -290,8 +293,28 @@ export function NestedSidebar({
   const rail = <Rail session={session} groups={groups} panel={shown} pathname={pathname} phone={isMobile} onPick={pick} onPreview={isMobile ? undefined : setPreview} />;
 
   const panelOpen = open || dragging;
-  // The panel hidden: one pointed at shows over the page.
-  const overlay = !isMobile && !panelOpen && preview !== null;
+  // The panel hidden: one pointed at shows over the page; on an upright tablet, unpinned, always.
+  const overlay = !isMobile && (panelOpen ? floating : preview !== null);
+  // Over the page on a tablet (issue #1000): touching the page closes it, and still does what it does there.
+  // Menus and dialogs, the panel's too, are drawn outside the page; the header's button closes it itself.
+  const floatingOpen = floating && open;
+  useEffect(() => {
+    if (!floatingOpen) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target?.closest('[data-slot="sidebar-wrapper"]') || box.current?.contains(target) || target.closest('[data-slot="sidebar-trigger"]')) return;
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [floatingOpen, setOpen]);
+  // A song opened from it: there to be read, so it closes. A set or a songbook lists its songs in it.
+  const lastPage = useRef(pathname);
+  useEffect(() => {
+    if (lastPage.current === pathname) return;
+    lastPage.current = pathname;
+    if (floating && SONG_PAGE.test(pathname)) setOpen(false);
+  }, [pathname, floating, setOpen]);
   // Leaving the overlay, the hidden panel is already closed: no width to slide back from, or the page jumps (issue #674).
   const wasOverlay = useRef(false);
   const fromOverlay = wasOverlay.current && !overlay;
@@ -321,7 +344,7 @@ export function NestedSidebar({
     >
       {rail}
       <div
-        className={cn(overlay ? "absolute top-0 left-full z-40 h-full w-72 border-r bg-app-panel shadow-lg" : "overflow-hidden", !overlay && !fromOverlay && "transition-[width] duration-200 ease-linear", !overlay && (panelOpen ? "w-72" : "w-0"))}
+        className={cn(overlay ? "absolute top-0 left-full z-40 h-full w-72 border-r bg-app-panel shadow-lg" : "overflow-hidden", !overlay && !fromOverlay && "transition-[width] duration-200 ease-linear", !overlay && (panelOpen ? "w-72" : "w-0"), !overlay && !pinned && "upright-tablet:w-0")}
         aria-hidden={!panelOpen && !overlay}
         inert={!panelOpen && !overlay}
         data-testid={overlay ? "sidebar-overlay" : undefined}
@@ -730,7 +753,8 @@ const PanelCloseContext = createContext<() => void>(() => {});
 function PanelClose() {
   const { t } = useTranslation();
   const close = useContext(PanelCloseContext);
-  return (
+  const { isMobile, canPin, pinned, setPinned } = useSidebar();
+  const closeButton = (
     <button
       type="button"
       onClick={close}
@@ -741,6 +765,27 @@ function PanelClose() {
     >
       <X />
     </button>
+  );
+  if (isMobile || !canPin) return closeButton;
+  // On an upright tablet it closes by itself, unless pinned (issue #1000).
+  return (
+    <span className="flex shrink-0 items-center">
+      <button
+        type="button"
+        onClick={() => setPinned(!pinned)}
+        aria-pressed={pinned}
+        aria-label={t("nav.keepSidebarOpen")}
+        title={t("nav.keepSidebarOpen")}
+        data-testid="sidebar-pin"
+        className={cn(
+          "flex size-8 items-center justify-center rounded-md text-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-10 [&>svg]:size-4.5",
+          pinned && "bg-sidebar-accent [&>svg]:fill-current",
+        )}
+      >
+        <Pin />
+      </button>
+      {closeButton}
+    </span>
   );
 }
 
