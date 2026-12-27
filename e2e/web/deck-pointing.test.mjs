@@ -147,8 +147,9 @@ try {
     page = desk;
     await signIn(desk, maker);
     await desk.goto(`${WEB}/sets/${set.id}/operate?item=${itemId}`);
+    // Under the picture of what's on the screens: opened with the laser in hand (issue #1025).
     await desk.getByTestId("operator-point").click();
-    await desk.getByTestId("operator-laser").click();
+    await desk.locator('[data-testid="operator-laser"][aria-pressed="true"]').waitFor();
     await panel.scrollIntoViewIfNeeded();
     await desk.mouse.move(...(await spot(panel, [0.2, 0.3])));
     await desk.mouse.move(...(await spot(panel, [0.75, 0.6])), { steps: 20 });

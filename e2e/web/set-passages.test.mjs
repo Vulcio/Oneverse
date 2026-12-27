@@ -162,11 +162,10 @@ try {
     page = desk;
     await desk.goto(`${WEB}/sets/${set.id}/operate?item=${passageId}`);
     await desk.getByTestId("operator-slides").getByTestId("operator-slide").nth(1).getByText("green pastures.").waitFor({ timeout: 10000 });
-    await desk.getByText(`2. Psalms 23:1-2 (${abbreviation})`).first().waitFor();
-    // What's up (issue #358), above the slides and in Screens & layers.
+    await desk.getByTestId("operator-rundown-item").filter({ hasText: `Psalms 23:1-2 (${abbreviation})` }).waitFor();
+    // What's up (issue #358), beside the slides, in words and as a picture.
     await desk.getByTestId("operator-state-presenting").getByText(`Psalms 23:1-2 (${abbreviation}) · 2 of 2`).waitFor({ timeout: 10000 });
-    await desk.getByTestId("operator-drawer-open").click();
-    await desk.getByTestId("operator-on-screens").getByText("He maketh me to lie down in green", { exact: false }).waitFor();
+    await desk.getByTestId("operator-on-screens").getByText("He maketh me to lie down in green", { exact: false }).first().waitFor();
   });
 
   await step("its Bible no longer allowed on screens: the operator's page says so", async () => {

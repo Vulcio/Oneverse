@@ -99,12 +99,14 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Screens and the Bible
 
+- The operator's view is new, in two modes. **Simple** has the set, the slides, what's on and what's next, and a big **Next**; **Advanced** keeps each screen, the timers, the messages and a search on the page. On a phone it's one list with Next at the thumb, and a clicker held sideways; on a tablet, an HTML presentation takes the whole screen (see [The media operator](/screens/#the-media-operator)).
+- Show something nobody planned from the operator's view: find a song, a passage or a presentation, look at it, put it up, then go back to the very slide you left (see [Something nobody planned](/screens/#something-nobody-planned)). Change a screen's template there too, for this set or for good.
 - Run the video or the sound that's on the screens from the operator's view or Live, a file's or YouTube's: pause, stop, start again, move in it, change its speed, turn its sound off, and pick its subtitles or none (see [Running a video or a sound](/screens/#running-a-video-or-a-sound)).
 - A video file in several languages, or with subtitles: they're found in the file as you add it, or added from others, and picked while it's on the screens (see [A video's languages and subtitles](/sets/#a-videos-languages-and-subtitles)).
 - Coming events on a screen, around the words or alone in a lobby: a **Calendar** widget for templates, as a list, a week, by type of event in its colour, one line going by along the bottom, or one event at a time with its picture large. It follows each change at once (see [A calendar of coming events](/screens/#a-calendar-of-coming-events)).
 - Set up a first screen in minutes; templates with calmer built-in effects, bigger words and settings that hide when they have no effect.
 - Screens keep going when the network drops, and their keys can move the slides for everyone.
-- Borrow a screen for a set from the operator's console; the running order can sit on the left, along the top or out of the way.
+- Borrow a screen for a set from the operator's console.
 - Bible passages: books named as each version names them, verses picked from a grid, search through YouVersion.
 
 ### For admins

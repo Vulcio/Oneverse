@@ -5,6 +5,7 @@
 import { chromium } from "playwright";
 import { SCREEN, WEB, api, call, check, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
+import { letGo, operatorAdvanced } from "../lib/operator.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -58,6 +59,7 @@ try {
   };
   const [hall, foyer] = [await screenPage(), await screenPage()];
   const desk = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  await operatorAdvanced(desk);
   const errors = [];
   for (const one of [hall, foyer, desk]) one.on("pageerror", (error) => errors.push(error.message));
   const screens = {};
@@ -126,8 +128,7 @@ try {
     await signIn(desk, admin);
     await desk.goto(`${WEB}/sets/${set.id}/operate`);
     await desk.getByTestId("operator-control").waitFor();
-    await desk.getByTestId("operator-drawer-open").click();
-    const drawer = desk.getByTestId("operator-drawer");
+    const drawer = desk.getByTestId("operator-side");
     await drawer.locator('[data-testid="operator-screen-tile"][data-state="following"]').getByText(`Foyer ${stamp}`).first().waitFor({ timeout: 10000 });
     const foyerTile = drawer.locator('[data-testid="operator-screen-tile"][data-state="following"]').filter({ hasText: `Foyer ${stamp}` });
     await foyerTile.getByTestId("operator-screen-layer-overlays").click();
@@ -146,7 +147,7 @@ try {
 
   await step("Clear: the content gone until the next slide, then back by itself; Shift+W the same", async () => {
     page = desk;
-    const drawer = desk.getByTestId("operator-drawer");
+    const drawer = desk.getByTestId("operator-side");
     await drawer.getByTestId("operator-clear").click();
     await drawer.locator('[data-testid="operator-layer-content"][data-state="cleared"]').waitFor({ timeout: 5000 });
     await waitLayers(hall, { content: false, overlays: true });
@@ -162,7 +163,7 @@ try {
     await drawer.locator('[data-testid="operator-clear"][data-state="cleared"]').click();
     await waitLayers(hall, { overlays: true });
     // The keys, with nothing focused.
-    await desk.getByRole("heading", { name: "Operator" }).click();
+    await letGo(desk);
     await desk.keyboard.press("Shift+W");
     await waitLayers(hall, { content: false });
     leading.send({ type: "update", presenting: { itemId: item.id, slide: 0, black: false } });

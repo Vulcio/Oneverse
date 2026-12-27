@@ -129,7 +129,7 @@ Someone whose role lets them **Move the screens on** (see [Roles](/admin/#roles)
 
 ### When the set moves on by itself
 
-An item can start the next one, a presentation can play by its slides' times and a segment can repeat (see [Moving on by itself](/sets/#moving-on-by-itself)). While the next move is on its way, the panel in Live and the operator's view say what comes and when: **Next slide in 0:12**, **Notices in 0:45**. In the operator's view, a line also goes round the slide on the screens as its time passes, whole when the set moves on; the item that starts the next one has the same line in **Running order**.
+An item can start the next one, a presentation can play by its slides' times and a segment can repeat (see [Moving on by itself](/sets/#moving-on-by-itself)). While the next move is on its way, the panel in Live and the operator's view say what comes and when: **Next slide in 0:12**, **Notices in 0:45**. In the operator's view, a line also goes round the slide on the screens as its time passes, whole when the set moves on; the item that starts the next one has the same line in the running order.
 
 - **Hold** stops the time where it is, on every device; **Continue** lets it go on from there.
 - **Go now** doesn't wait.
@@ -371,28 +371,47 @@ Whoever runs the screens during a service - the media operator - has a view of t
 
 The same console is at **screen.oneverse.top/operate**, without Songverse: sign in with your Oneverse account, then pick a set under **Run the screens**. It runs the screens, their timer, messages and layers, but never the metronome or the stems.
 
-![The operator view: who runs the screens, the set, and the song's slides](../../assets/screenshots/en/operator-view.jpg)
+![The operator view in Simple: the set, the song's slides, what's on the screens and what's next](../../assets/screenshots/en/operator-view.jpg)
+
+### Simple and Advanced
+
+The view opens in **Simple**: the set, the slides, what's on the screens and what's next, and along the bottom what you press all the time. **Advanced**, at the top right, keeps every control on the page: each screen and its layers, the timers, the messages, a button for each section, the notes, the search and the keyboard shortcuts. Switching never changes what the screens show, and this device remembers your choice.
+
+![The operator view in Advanced: each screen, the timers and the messages on the page](../../assets/screenshots/en/operator-advanced.jpg)
+
+**Panels**, in Advanced, picks what stays open: **Section buttons**, **Timers**, **Messages**, **Each screen and its layers**. If something set in Advanced is still up when you go back to Simple - a message to the stage, a hidden layer, the title card - a line at the top says so, with **Bring back** to undo it.
+
+The sidebar holds the tools: **Set**, **Songs**, **Bible** and **Slides** to choose what to show, then **Timers**, **Messages** and **Screens**. Each opens beside the slides; press it again to fold it away.
 
 ### Who runs the screens
 
-You can send slides as soon as the operator view opens, beside the leader's Live: each slide sent moves the screens on from what they show now, so a Next pressed here and in Live at the same moment moves them once. The bar at the top says who runs the screens now, and lets you take them:
+Press a slide and it's on the screens. If nobody runs the set yet, that first press takes the screens for you; if a leader presents from Live, you send slides beside them: each one moves the screens on from what they show now, so a Next pressed here and in Live at the same moment moves them once. The button with people on it, at the top, says who runs the screens (**You**, **Only you**, the leader's name). Press it to change that:
 
-- **Take the screens** - the bar shows everyone that you run them; Live keeps presenting too.
+- **Take the screens** - everyone sees that you run them; Live keeps presenting too.
 - **Take them alone** - only you send slides. In Live, the present panel says who runs the screens, and its controls wait until you **Give them back**.
 - **Share with Live** and **Run them alone** switch between the two; **Give them back** returns the screens to the leader.
 - **Take full control** leads the set as well: the metronome, the stems and the song everyone follows, as in Live.
 
-Under it, a line says where things stand at a glance: what's on the screens (the song and its slide, or **Black**), how many screens follow the set, each screen set to show it that isn't connected (*Lobby isn't connected*, in amber), and **Sending…** while a change you made is still on its way. A screen's chip opens **Screens & layers**.
+Beside it, **2 screens on** counts the screens that follow the set, and names one set to show it that isn't connected (*Lobby isn't connected*, in amber). Press it to see them.
 
-If you close the operator view, the screens go back to the leader. If your connection drops instead (the Wi-Fi at the desk, a reload), they wait a minute for you, still yours alone if you had taken them alone, and the operator view takes them back when it reconnects; the bar and Live say you lost your connection meanwhile. Not back within the minute, they go back to the leader.
+If you close the operator view, the screens go back to the leader. If your connection drops instead (the Wi-Fi at the desk, a reload), they wait a minute for you, still yours alone if you had taken them alone, and the operator view takes them back when it reconnects; the view and Live say you lost your connection meanwhile. Not back within the minute, they go back to the leader.
 
 ### The set and its slides
 
-The slides come first. On a laptop, the **Running order** is a column on the left and the slides fill the rest; on a tablet held upright, or a phone, the running order is a row you scroll above them. **Display** puts it where you want it on this device: **On the left**, **Along the top** (a row of cards above the slides), or **Hidden**, when Songverse's sidebar already lists the set's songs. **Timers & messages** is a tab beside **Slides**. What's on the screens, and the screens themselves, are in **Screens & layers** (below).
+**Set**, in the sidebar, is the running order: every item of the set, with its number of slides. The one on the screens is marked **On screens**, with its slide and how far it's come. Pick an item to see its slides; its screen button puts its first slide up at once. To change the order, go back to the set's page.
 
-The **Running order** lists every item of the set, with its number of slides. The one on the screens is marked **On screens**, with its slide. Pick an item to see its slides; its screen button puts its first slide up at once. In Songverse, the sidebar lists the set's songs too, as in Live: the one on the screens is marked **Now**, and the ones the screens have moved past are ticked as played (**Start from the top** clears them).
+The slides of the item you picked show as tiles, coloured by their section (verse, chorus, bridge…), the one on the screens marked **Live** and the one after it **Next**. A tile sends its slide to every screen. A part without words, such as an intro, has a blank tile, *Music, no words*. A presentation's slide that moves on by itself says how many seconds it stays, and a line goes round it as its time passes.
 
-The slides of the item looked at show as tiles, coloured by their section (verse, chorus, bridge…). A tile sends its slide to every screen; the arrows (**Next slide** and back) step through them, and **Black screen** and **Stop presenting** work as in Live. Above them, a song's sections in the order they're sung - *Verse 1*, *Chorus*, *Verse 2* - jump to the section's first slide; the keys **1** to **9** do the same, for the song on the screens.
+Along the bottom:
+
+- **Next** - the big button: it says what comes, and puts it up. Past an item's last slide, it goes to the next item. **Back** goes the other way.
+- **Words off** - takes the words off the screens until the next slide; **Words back** returns them at once.
+- **Black screen** - all black, then **Picture back**.
+- In Advanced, **Check first**: a slide you press is shown to you under **Ready to send**, and goes on the screens when you press **Send**. **Stop presenting** is there too.
+
+If the connection drops, the bar says **Not connected** in place of Next: the screens keep their slide, and **Try again** reconnects.
+
+In Advanced, a song's sections stand above its slides in the order they're sung - *Verse 1*, *Chorus*, *Verse 2* - and jump to the section's first slide; the keys **1** to **9** do the same, for the song on the screens.
 
 **Display**, at the top, sets how the slides look on this device - a laptop at the desk and a tablet by the stage each keep theirs:
 
@@ -403,16 +422,28 @@ The slides of the item looked at show as tiles, coloured by their section (verse
 
 **Back to the defaults** undoes it all.
 
-Tick **Notes** to show the song's notes under the slides they're on: **All notes**, or only those of the people holding one of the team's [positions](/organizations/#positions) (*Media's notes*), for the cues meant for you.
+In Advanced, tick **Notes** to show the song's notes under the slides they're on: **All notes**, or only those of the people holding one of the team's [positions](/organizations/#positions) (*Media's notes*), for the cues meant for you.
 
 ### What's on the screens, and what's next
 
-At the top of **Screens & layers**:
+Beside the slides, or above them on a narrower screen, two pictures drawn as the audience sees them. In Advanced, drag the column's left edge to make it wider or narrower (the arrow keys move it too, and a double click puts it back).
 
 - **On the screens** - the slide the screens show now, its song and section, whether they're black or their words hidden, and the message over them, if there's one.
 - **Next** - the slide the screens go to next: the song's next one, or the next item's first after its last. Press it to put it up (the right arrow does the same). At the end of the set, it says **End of the set**.
 
+When a presentation is on, **Laser pointer** and **Highlighter** are under the pictures (see [Pointing at the slide](/slides/#pointing-at-the-slide)).
+
+### Something nobody planned
+
+The preacher asks for a song that isn't in the set. In Advanced, press **Ctrl K** (**Cmd K** on a Mac) or the search at the top, and type a title, some words, or a passage such as *John 3:16*. **All**, **Songs**, **Bible** and **Slides** narrow it down. The one picked is shown with its slides, to you alone; choose the slide to start from, then **Enter** or **Show on the screens**.
+
+It isn't added to the set. **Back to the set**, along the bottom, returns to the very slide you left, and so does **Next** after its last slide; a second search meanwhile keeps the first place. Once the screens leave it, it's gone from the running order, where it was marked **Only today**. To have it for good, press **Keep in the set**; **Add after this item**, in the search, puts it in the set without showing it.
+
+**Songs**, **Bible** and **Slides** in the sidebar do the same without leaving the page, in Simple too: what you pick opens for you to look at, and a press on its slide puts it up. Only someone who can edit the set can add to it this way.
+
 ### Timers and messages
+
+**Timers** and **Messages**, in the sidebar, hold everything below. Advanced also keeps the timers and the quick messages under the slides, a press each: a message pressed again is taken off, and **More** opens the rest.
 
 - **Timer** - the main timer: what the **Countdown** and **Count up** widgets show when their time comes from **The media operator** and they name no timer. Pick a length (1, 3, 5, 10, 15 or 30 minutes, or type one and **Set**), or **Count up**; then **Start** and **Pause**, **Reset**, a minute less or more (**-** and **+**), or **Clear**. Past zero, a countdown turns red.
 - **Named timers** - several timers at once, each with its name: the service's count up, the sermon's countdown, the announcements'. Press one of the team's timers to start it (pressed again, it starts over); each then has its own **Start** and **Pause**, **Reset**, a minute more, and a cross to take it away. A widget shows one by its name: **Which timer, by its name**, in the widget's settings (see [Widgets](/screens/#widgets)). A widget that names none shows the main timer, or the first named one while there's no main timer.
@@ -424,9 +455,7 @@ A song of the set can carry its own timer (**Timer on the screens**, on the [set
 
 ### Screens and layers
 
-**Screens & layers**, at the top right, opens a panel down the right, beside the slides rather than over them, like the **Display** panel. Drag its left edge to make it wider or narrower (the arrow keys move it too, and a double click puts it back); this device keeps the width. On a phone, it opens at the bottom. The slides, the sidebar and the keyboard keep working while it's open.
-
-From the top, it has what's on the screens and what's next (above), the layers of every screen, then each screen.
+**Screens**, in the sidebar, has the layers of every screen, then each screen. In Advanced, on a wide window, they stay on the page instead, under what's on and what's next.
 
 **All screens** is a row of the layers the screens draw (see [Layers](/screens/#layers)), top first, each an icon: **Masks**, **Overlays**, **Content**, **Media** and **Video input**. Hover one for its name. A layer pressed in is shown; press it to hide it, and again to show it. Off **Content**, the screens show the background alone (for a video or a quiet moment) while the slides keep moving; off **Media**, the words show on the base colour. Then:
 
@@ -436,25 +465,46 @@ From the top, it has what's on the screens and what's next (above), the layers o
 
 **Screens** draws every screen of the set as it looks now: its own template, the slide on it, its timers and messages, black or not, and the layers it shows. Beside its name, its details: its template, the layers it never shows, and *effects off* on a screen that can't keep up. A screen set to show the set that isn't connected is there too, greyed, with when it was last seen. The icons beside **Screens** show them all in a **Grid**, or **One** at a time with a tab for each, and hide or show the pictures: hidden, each screen is a row with its name and its layers, for a small laptop.
 
+#### A screen's template
+
+The button under a screen's picture has its template's name. Press it to pick another: each is drawn with the slide on now, and the one you press is used at once. **Songs**, **Bible** and **Slides** each have their own. The change is for this set only: the screen goes back to its own template when it shows another set, after twelve hours at most, or with **Back to** its name. **Always use it** keeps the new one for good, for whoever manages the screen.
+
+#### Borrowing a screen
+
 **Borrow a screen**, the screen icon beside **Screens**, puts this set on another of your screens for a while - the lobby TV, or the side screens of a hall another set uses - if you can edit the set. It lists the screens you may put a set on (yours, your teams' and organisations'), with what each one shows now. Pick how long - **1 hour**, **3 hours**, **6 hours** or **12 hours** - then **Borrow**: the screen shows the set at once, and its tile says **Borrowed until** the time. Its arrow gives it back sooner. While someone else presents on that screen, you're asked before taking it over. Either way, it goes back to what it showed before, its set, the day's set or its location's, by itself. In **Screens**, its tile says who borrowed it and until when, with **Give it back**; a change to its set there ends the borrowing.
+
+#### One screen's layers
 
 Under each screen, the same row of layers, for that screen alone: the stage monitor without the words for a moment, the lobby without the media. A change for one screen is its own; a change for all screens reaches it too. Its reset icon puts it back like all screens.
 
-![Screens & layers: the overlays cleared until the next slide](../../assets/screenshots/en/operator-layers.jpg)
+![The Screens panel: the overlays cleared until the next slide](../../assets/screenshots/en/operator-layers.jpg)
 
 A layer a screen leaves out in its own settings stays off there, whatever the panel says.
 
 Someone whose role lets them **Route the screens** (see [Roles](/admin/#roles)) - the tech at the desk, say - opens the operator view too, from Live's Sync panel, and gets these screens and layers alone: they change what the screens draw, but don't present, nor run the timer or messages. While someone runs the screens alone, only they change the layers, the set's leader included; the rest comes back when they give them back.
 
+### On a phone
+
+On a phone, the view is always Simple: what's on the screens at the top, the whole set as one list of slides, and a big **Next** at your thumb. Press a slide of the item that's on and it goes up; a slide of another item is only looked at first, and Next becomes **Send**, so a slip of the thumb changes nothing. **Tools** opens the songs, the Bible, the presentations, the timers, the messages and the screens.
+
+Turn the phone sideways and it's a clicker: what's on, and Next as large as it gets.
+
+![The operator view on a phone: the set as one list, and Next at the thumb](../../assets/screenshots/en/operator-phone.jpg)
+
+### An HTML presentation on a tablet
+
+When an [HTML presentation](/slides/#html-presentations) goes on the screens, a tablet shows it as large as it can by itself, to touch as you talk. Along the bottom, choose what your finger does - **Touch** its buttons, **Pointer** or **Highlighter** - then **Pages** to go to one by its name, **Black**, and **Back** and **Next** in the corners. **More** has **Next on the left**, for a left hand. The arrow, **Back to the set**, returns to the running order; **Show it as large as this device**, above the slides, opens it again - on a computer too.
+
 ### Keyboard shortcuts
 
-The keyboard runs the screens too. The keyboard button beside **Screens & layers** lists the shortcuts:
+The keyboard runs the screens too, in Simple as in Advanced. The keyboard button, at the top in Advanced, lists the shortcuts:
 
 | Keys | What they do |
 | --- | --- |
 | → ↓ Page Down | Next slide, into the next song after the last one |
 | ← ↑ Page Up | Previous slide, back into the previous song |
-| Enter | Put up the song you're looking at |
+| Enter | Put up the song you're looking at, or send the slide you're checking |
+| Ctrl K | Find something to show, in Advanced |
 | Home, End | First or last slide of the song |
 | 1 to 9 | That section of the song on the screens (1 = the first) |
 | B or . | Black screen, or back |

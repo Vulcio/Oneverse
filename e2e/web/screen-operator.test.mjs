@@ -8,6 +8,7 @@
 import { chromium } from "playwright";
 import { SCREEN, WEB, api, call, check, finish, sidebarGo, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
+import { changeControl, letGo, operatorAdvanced, operatorTool, takeScreens } from "../lib/operator.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -123,6 +124,7 @@ const browser = await chromium.launch();
 try {
   const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   const desk = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  await operatorAdvanced(desk);
   const errors = [];
   for (const one of [tv, desk]) one.on("pageerror", (error) => errors.push(error.message));
 
@@ -148,24 +150,15 @@ try {
     await desk.getByTestId("set-operate").click();
     await desk.waitForURL(`${WEB}/sets/${set.id}/operate`);
     await desk.getByTestId("operator-control").waitFor();
-    // Live mode (issue #277), the set's songs in the sidebar.
+    // Live mode (issue #277), the set's songs in the sidebar's Set panel (issue #1025).
     if ((await desk.evaluate(() => localStorage.getItem("songverse.mode"))) !== "live") throw new Error("not in Live mode");
-    if ((await desk.getByTestId("sidebar-operate-item").count()) !== 3) throw new Error("the sidebar doesn't list the set's songs");
-    // The screens connected, in the drawer.
-    await desk.getByTestId("operator-drawer-open").click();
-    await desk.getByTestId("operator-drawer").locator('[data-testid="operator-screen-tile"][data-state="following"]').getByText(`Stage ${stamp}`).first().waitFor({ timeout: 10000 });
-    // Beside the page, as the Display panel is (issue #278): the page makes room rather than going under it.
-    await desk.waitForTimeout(400);
-    const panel = await desk.getByTestId("operator-drawer").boundingBox();
-    const bar = await desk.getByTestId("operator-control").boundingBox();
-    if (!panel || !bar || bar.x + bar.width > panel.x + 1) throw new Error(`the panel covers the page: ${JSON.stringify({ panel, bar })}`);
-    await desk.getByTestId("operator-drawer-close").click();
-    await desk.getByTestId("operator-drawer").waitFor({ state: "detached" });
-    // Beside the sidebar on a laptop (issue #358): the running order in a column, the slides first, the timers and messages a tab away.
-    await desk.locator('[data-testid="operator"][data-columns="2"]').waitFor();
-    await desk.locator('[data-testid="operator-rundown"]:not([data-strip])').waitFor();
+    if ((await (await operatorTool(desk, "set")).getByTestId("operator-rundown-item").count()) !== 3) throw new Error("the sidebar doesn't list the set's songs");
+    // Advanced on a laptop (issue #1025): the running order in its panel, the slides, and the screens in a column of their own.
+    await desk.getByTestId("operator-side").locator('[data-testid="operator-screen-tile"][data-state="following"]').getByText(`Stage ${stamp}`).first().waitFor({ timeout: 10000 });
     await desk.getByTestId("operator-slides").waitFor();
-    await desk.getByTestId("operator-tab-stage").click();
+    const [panel, main, side] = await Promise.all(["operator-panel", "operator-main", "operator-side"].map((id) => desk.getByTestId(id).boundingBox()));
+    if (!panel || !main || !side || panel.x + panel.width > main.x + 1 || main.x + main.width > side.x + 2) throw new Error(`one covers another: ${JSON.stringify({ panel, main, side })}`);
+    await operatorTool(desk, "timers");
     await desk.getByTestId("operator-timer").waitFor();
   });
 
@@ -195,6 +188,7 @@ try {
 
   await step("a quick message, then one typed, then cleared", async () => {
     page = desk;
+    await operatorTool(desk, "messages");
     await desk.getByTestId("operator-quick-wrapUp").click();
     page = tv;
     await tv.getByTestId("widget-message").getByText("Wrap up").waitFor({ timeout: 5000 });
@@ -209,7 +203,7 @@ try {
     page = tv;
     await tv.getByTestId("widget-message").waitFor({ state: "detached", timeout: 5000 });
     page = desk;
-    await desk.getByTestId("operator-tab-slides").click();
+    await operatorTool(desk, "set");
   });
 
   await step("the slides (issue #275): sent without taking the screens (issue #305), then taken, shared; a tile sends its slide", async () => {
@@ -218,15 +212,15 @@ try {
     await tiles.first().waitFor();
     // Split control (issue #305): whoever can edit the set presents beside the leader, no need to take the screens first.
     if (await tiles.first().isDisabled()) throw new Error("slides couldn't be sent before taking the screens");
-    await desk.getByTestId("operator-take-shared").click();
-    await desk.locator('[data-testid="operator-control"][data-control="shared"]').waitFor();
+    await takeScreens(desk);
     await tiles.first().click();
     page = tv;
     await tv.getByTestId("widget-current-slide").getByText("A line here").waitFor({ timeout: 10000 });
     page = desk;
     await desk.locator('[data-testid="operator-slide"][aria-current="true"]').waitFor();
-    // The sidebar marks the item on the screens.
-    await desk.locator('[data-testid="sidebar-operate-item"]:has([data-testid="sidebar-now"])').getByText(`Opening ${stamp}`).waitFor();
+    // The running order marks the item on the screens.
+    await operatorTool(desk, "set");
+    await desk.locator('[data-testid="operator-rundown-item"][data-live]').getByText(`Opening ${stamp}`).waitFor();
   });
 
   await step("alone: the leader's Live can't present; given back, it can", async () => {
@@ -236,28 +230,24 @@ try {
     leading.send({ type: "lead" });
     await leading.next((m) => m.type === "session" && m.leading);
     page = desk;
-    await desk.getByTestId("operator-control-switch").click();
-    await desk.locator('[data-testid="operator-control"][data-control="exclusive"]').waitFor();
+    await changeControl(desk, "switch", "exclusive");
     await leading.next((m) => m.type === "session" && m.session?.screens?.exclusive);
     leading.send({ type: "update", presenting: { itemId: items[1].id, slide: 0, black: false } });
     const refused = await leading.next((m) => m.type === "error");
     if (refused?.code !== "forbidden") throw new Error(JSON.stringify(refused));
-    await desk.getByTestId("operator-control-release").click();
-    await desk.locator('[data-testid="operator-control"][data-control="none"]').waitFor();
+    await changeControl(desk, "release", "none");
     leading.drain();
     leading.send({ type: "update", presenting: { itemId: items[1].id, slide: 0, black: false } });
     const moved = await leading.next((m) => m.type === "session" && m.session?.presenting?.itemId === items[1].id);
     if (!moved) throw new Error("the leader couldn't present once given back");
     leading.send({ type: "update", presenting: { itemId: items[0].id, slide: 0, black: false } });
     leading.close();
-    await desk.getByTestId("operator-take-shared").click();
-    await desk.locator('[data-testid="operator-control"][data-control="shared"]').waitFor();
+    await takeScreens(desk);
   });
 
   await step("layers: the content hidden, then a title card over everything", async () => {
     page = desk;
-    await desk.getByTestId("operator-drawer-open").click();
-    const drawer = desk.getByTestId("operator-drawer");
+    const drawer = desk.getByTestId("operator-side");
     // A layer's toggle follows the stage the server sends back.
     const toggleLayer = async (name, on) => {
       await drawer.getByTestId(`operator-layer-${name}`).click();
@@ -276,16 +266,13 @@ try {
     page = tv;
     await tv.getByTestId("screen-overlay").waitFor({ state: "detached", timeout: 5000 });
     await tv.getByTestId("widget-current-slide").waitFor();
-    // The panel open, the page still takes taps and keys.
+    // Nothing focused, the keys do it too.
     page = desk;
-    await desk.getByRole("heading", { name: "Operator" }).click();
-    await drawer.waitFor();
+    await letGo(desk);
     await desk.keyboard.press("t");
     await tv.getByTestId("screen-overlay").waitFor({ timeout: 5000 });
     await desk.keyboard.press("t");
     await tv.getByTestId("screen-overlay").waitFor({ state: "detached", timeout: 5000 });
-    await desk.getByTestId("operator-drawer-open").click();
-    await drawer.waitFor({ state: "detached" });
   });
 
   await step("the keyboard (issue #277): the arrows into the next song and back, black, layers, stop, Enter", async () => {
@@ -301,8 +288,7 @@ try {
     await desk.getByTestId("operator-slide").first().focus();
     await desk.keyboard.press("ArrowRight");
     await at(items[1].id).waitFor({ timeout: 10000 });
-    await desk.locator('[data-testid="sidebar-operate-item"]:has([data-testid="sidebar-now"])').getByText(`Sermon song ${stamp}`).waitFor();
-    await desk.getByTestId("sidebar-operate-item").filter({ hasText: `Opening ${stamp}` }).getByTestId("sidebar-played").waitFor();
+    await desk.locator('[data-testid="operator-rundown-item"][data-live]').getByText(`Sermon song ${stamp}`).waitFor();
     await desk.keyboard.press("ArrowLeft");
     await at(items[0].id).waitFor({ timeout: 10000 });
     await desk.keyboard.press("b");
@@ -337,7 +323,7 @@ try {
     await desk.keyboard.press("s");
     await at("").waitFor({ timeout: 5000 });
     // Enter, with nothing focused (a focused button keeps its own): the song looked at, put up again.
-    await desk.getByRole("heading", { name: "Operator" }).click();
+    await letGo(desk);
     await desk.keyboard.press("Enter");
     await at(items[0].id).waitFor({ timeout: 5000 });
     await desk.getByTestId("operator-keys").click();
@@ -349,22 +335,19 @@ try {
   await step("what's up and what's next (issue #358): the slide on the screens, the next one sent by its tile", async () => {
     page = desk;
     const at = (item) => tv.locator(`[data-testid="screen-showing"][data-item="${item}"]`);
-    // At the top of Screens & layers.
-    await desk.getByTestId("operator-drawer-open").click();
-    await desk.getByTestId("operator-on-screens").getByText("A line here").waitFor({ timeout: 5000 });
+    // Beside the slides.
+    await desk.getByTestId("operator-on-screens").getByText("A line here").first().waitFor({ timeout: 5000 });
     await desk.getByTestId("operator-state-presenting").getByText(`Opening ${stamp}`).waitFor();
     await desk.locator('[data-testid="operator-state-screens"][data-count="1"]').waitFor();
     await desk.getByTestId("operator-next-slide").getByText(`Sermon song ${stamp}`).waitFor();
     await desk.getByTestId("operator-next-slide").click();
     await at(items[1].id).waitFor({ timeout: 5000 });
     await desk.locator('[data-testid="operator-rundown-item"][data-live]').getByText(`Sermon song ${stamp}`).waitFor({ timeout: 5000 });
-    await desk.getByRole("heading", { name: "Operator" }).click();
+    await letGo(desk);
     await desk.keyboard.press("b");
     await desk.locator('[data-testid="operator-on-screens"][data-state="black"]').waitFor({ timeout: 5000 });
     await desk.keyboard.press("b");
     await desk.locator('[data-testid="operator-on-screens"][data-state="shown"]').waitFor({ timeout: 5000 });
-    await desk.getByTestId("operator-drawer-close").click();
-    await desk.getByTestId("operator-drawer").waitFor({ state: "detached" });
   });
 
   await step("the running order and section jumps (issue #358): a song looked at, its sections by a press or a digit", async () => {
@@ -378,7 +361,7 @@ try {
     await tv.getByTestId("widget-current-slide").getByText("Chorus line here").waitFor({ timeout: 5000 });
     page = desk;
     await desk.locator('[data-testid="operator-section"][aria-current="true"]').getByText("Chorus").waitFor();
-    await desk.getByRole("heading", { name: "Operator" }).click();
+    await letGo(desk);
     await desk.keyboard.press("3");
     page = tv;
     await tv.getByTestId("widget-current-slide").getByText("Second verse line").waitFor({ timeout: 5000 });
@@ -389,10 +372,7 @@ try {
     // The set's last slide: nothing next.
     page = desk;
     await desk.keyboard.press("End");
-    await desk.getByTestId("operator-drawer-open").click();
     await desk.getByTestId("operator-next-slide").getByText("End of the set").waitFor({ timeout: 5000 });
-    await desk.getByTestId("operator-drawer-close").click();
-    await desk.getByTestId("operator-drawer").waitFor({ state: "detached" });
     // Back to the first song for what follows.
     await desk.getByTestId("operator-rundown-item").filter({ hasText: `Opening ${stamp}` }).click();
     await desk.getByTestId("operator-slide").first().click();
@@ -401,7 +381,7 @@ try {
 
   await step("named timers (issue #358): one started from the built-in ones, shown by an unnamed countdown once there's no main timer", async () => {
     page = desk;
-    await desk.getByTestId("operator-tab-stage").click();
+    await operatorTool(desk, "timers");
     await desk.getByTestId("operator-timer-clear").click();
     await desk.getByTestId("operator-timer-readout").getByText("–:––").waitFor({ timeout: 5000 });
     await desk.locator('[data-testid="operator-timer-preset"][data-name="Sermon"]').click();
@@ -440,24 +420,23 @@ try {
     const saved = await api(leader, "GET", `/setlists/${set.id}/operator-presets`);
     if (saved.timers?.at(-1)?.name !== `Offering ${stamp}` || saved.timers.at(-1).duration !== 120 || saved.messages?.join() !== `Pray for ${stamp}`) throw new Error(JSON.stringify(saved));
     // The message card has them too, without a reload.
+    await operatorTool(desk, "messages");
     await desk.locator("[data-quick]").getByText(`Pray for ${stamp}`).click();
     page = tv;
     await tv.getByTestId("widget-message").getByText(`Pray for ${stamp}`).waitFor({ timeout: 5000 });
     page = desk;
-    await desk.getByTestId("operator-drawer-open").click();
     await desk.getByTestId("operator-on-screens-message").getByText(`Pray for ${stamp}`).waitFor();
-    await desk.getByTestId("operator-drawer-close").click();
-    await desk.getByTestId("operator-drawer").waitFor({ state: "detached" });
     await desk.getByTestId("operator-message-clear").click();
+    await operatorTool(desk, "timers");
     await desk.locator(`[data-testid="operator-timer-preset"][data-name="Offering ${stamp}"]`).click();
     await desk.locator(`[data-testid="operator-named-timer"][data-name="Offering ${stamp}"]`).getByTestId("operator-named-timer-readout").getByText(/^(2:00|1:5\d)$/).waitFor({ timeout: 5000 });
     // Back to the built-in ones.
     await desk.getByTestId("operator-presets-edit").click();
     await dialog.getByTestId("operator-presets-built-in").click();
     await dialog.waitFor({ state: "detached", timeout: 5000 });
-    await desk.getByTestId("operator-quick-wrapUp").waitFor();
+    await desk.locator('[data-testid="operator-messages-strip"]').getByText("Wrap up").waitFor();
     await desk.locator(`[data-testid="operator-named-timer"][data-name="Offering ${stamp}"]`).getByTestId("operator-named-timer-remove").click();
-    await desk.getByTestId("operator-tab-slides").click();
+    await operatorTool(desk, "set");
   });
 
   await step("a screen of the set that isn't connected (issue #358): named as missing", async () => {
@@ -471,22 +450,19 @@ try {
     await lobby.context().close();
     await desk.getByTestId("operator-state-missing").getByText(`Lobby ${stamp}`).waitFor({ timeout: 20000 });
     await desk.getByTestId("operator-state-missing").click();
-    await desk.locator('[data-testid="operator-drawer"] [data-testid="operator-screen-tile"][data-state="missing"]').getByText(`Lobby ${stamp}`).first().waitFor();
-    await desk.getByTestId("operator-drawer-close").click();
-    await desk.getByTestId("operator-drawer").waitFor({ state: "detached" });
+    await desk.locator('[data-testid="operator-side"] [data-testid="operator-screen-tile"][data-state="missing"]').getByText(`Lobby ${stamp}`).first().waitFor();
   });
 
-  await step("the screens as they are, in Screens & layers (issue #358): a picture of each, a layer cleared on one of them, one screen at a time", async () => {
+  await step("the screens as they are, beside the slides (issue #358): a picture of each, a layer cleared on one of them, one screen at a time", async () => {
     page = desk;
-    await desk.getByTestId("operator-drawer-open").click();
-    const view = desk.getByTestId("operator-drawer").getByTestId("operator-screens-view");
+    const view = desk.getByTestId("operator-side").getByTestId("operator-screens-view");
     const stageTile = view.locator('[data-testid="operator-screen-tile"][data-state="following"]').filter({ hasText: `Stage ${stamp}` });
     // Drawn with its own template, showing the slide on the screens.
     await stageTile.getByTestId("screen-grid").first().waitFor({ timeout: 10000 });
     await stageTile.getByTestId("widget-current-slide").waitFor();
     await view.locator('[data-testid="operator-screen-tile"][data-state="missing"]').filter({ hasText: `Lobby ${stamp}` }).getByTestId("operator-screen-missing").waitFor();
     // Its details: its template.
-    await stageTile.getByTestId("operator-screen-details").getByText("Stage display").waitFor();
+    await stageTile.getByTestId("operator-screen-template").getByText("Stage display").waitFor();
     // Its content cleared there alone, until the next slide; the screen and its picture follow.
     await stageTile.getByTestId("operator-screen-clear").click();
     await stageTile.locator('[data-testid="operator-screen-layer-content"][data-state="cleared"]').waitFor({ timeout: 5000 });
@@ -513,21 +489,17 @@ try {
     await desk.getByTestId("operator-screens-previews").click();
     await desk.getByTestId("operator-screens-grid").click();
     await stageTile.getByTestId("screen-grid").first().waitFor();
-    // What's on the screens and what's next sits at the top of the drawer.
-    await view.getByTestId("operator-program").waitFor();
     // Its edge dragged: wider, and kept for next time.
-    const before = (await desk.getByTestId("operator-drawer").boundingBox()).width;
-    const edge = await desk.getByTestId("operator-drawer-resize").boundingBox();
+    const before = (await desk.getByTestId("operator-side").boundingBox()).width;
+    const edge = await desk.getByTestId("operator-side-resize").boundingBox();
     await desk.mouse.move(edge.x + edge.width / 2, edge.y + 200);
     await desk.mouse.down();
     await desk.mouse.move(edge.x - 100, edge.y + 200, { steps: 5 });
     await desk.mouse.up();
-    await desk.waitForFunction((width) => (document.querySelector('[data-testid="operator-drawer"]')?.getBoundingClientRect().width ?? 0) > width + 80, before);
-    const stored = await desk.evaluate(() => JSON.parse(localStorage.getItem("oneverse.operator.display") ?? "{}").drawerWidth);
+    await desk.waitForFunction((width) => (document.querySelector('[data-testid="operator-side"]')?.getBoundingClientRect().width ?? 0) > width + 80, before);
+    const stored = await desk.evaluate(() => JSON.parse(localStorage.getItem("oneverse.operator.display") ?? "{}").sideWidth);
     if (!(stored > before + 80)) throw new Error(`the width wasn't kept: ${stored}`);
-    await desk.getByTestId("operator-drawer-resize").dblclick();
-    await desk.getByTestId("operator-drawer-close").click();
-    await desk.getByTestId("operator-drawer").waitFor({ state: "detached" });
+    await desk.getByTestId("operator-side-resize").dblclick();
   });
 
   await step("the console's Display options (issue #358): grouped by section, colour on the header, capitals, a size, rows of 2, dark; kept on the device", async () => {
@@ -569,30 +541,30 @@ try {
     if (await slides.getByTestId("operator-slide-group").count()) throw new Error("still grouped after the reset");
   });
 
-  await step("the running order (issue #489): along the top as a row of cards, hidden, back on the left; kept on the device", async () => {
+  await step("the sidebar's panels (issue #1025): the running order folded away, back, kept on the device; what Advanced keeps open, chosen", async () => {
     page = desk;
-    const pick = async (where) => {
-      await desk.getByTestId("operator-display").click();
-      await desk.getByTestId(`operator-display-rundown-${where}`).click();
-      await desk.keyboard.press("Escape");
-      await desk.getByTestId("operator-display-menu").waitFor({ state: "detached" });
-    };
-    await pick("top");
-    await desk.locator('[data-testid="operator-columns"][data-rundown="top"]').waitFor();
-    const row = desk.locator('[data-testid="operator-rundown"][data-layout="row"]');
-    await row.waitFor();
-    // Above the slides, each item a card with its put-up button.
-    const [strip, slides] = await Promise.all([row.boundingBox(), desk.getByTestId("operator-slides").boundingBox()]);
-    if (!strip || !slides || strip.y + strip.height > slides.y) throw new Error(`the running order isn't above the slides: ${JSON.stringify({ strip, slides })}`);
-    if ((await row.getByTestId("operator-rundown-card").count()) !== 3 || (await row.getByTestId("operator-rundown-present").count()) !== 3) throw new Error("not a card per item");
-    await row.getByTestId("operator-rundown-item").filter({ hasText: `Opening ${stamp}` }).click();
-    await pick("off");
-    await desk.locator('[data-testid="operator-columns"][data-rundown="off"]').waitFor();
-    if (await desk.getByTestId("operator-rundown").count()) throw new Error("the running order is still shown");
+    const panel = await operatorTool(desk, "set");
+    if ((await panel.getByTestId("operator-rundown-card").count()) !== 3) throw new Error("not a line per item");
+    await desk.getByTestId("operator-tool-set").click();
+    await panel.waitFor({ state: "detached" });
     await desk.reload();
-    await desk.locator('[data-testid="operator-columns"][data-rundown="off"]').waitFor({ timeout: 15000 });
-    await pick("left");
-    await desk.locator('[data-testid="operator-rundown"][data-layout="column"]').waitFor();
+    await desk.getByTestId("operator-slides").waitFor({ timeout: 15000 });
+    if (await desk.getByTestId("operator-panel").count()) throw new Error("the running order came back by itself");
+    await operatorTool(desk, "set");
+    // The screens taken off the page: back among the sidebar's tools.
+    await desk.getByTestId("operator-panels").click();
+    await desk.getByTestId("operator-panel-screens").uncheck();
+    await desk.getByTestId("operator-panel-timers").uncheck();
+    await desk.keyboard.press("Escape");
+    await desk.getByTestId("operator-side").getByTestId("operator-screens-view").waitFor({ state: "detached" });
+    await desk.getByTestId("operator-timers-strip").waitFor({ state: "detached" });
+    await (await operatorTool(desk, "screens")).getByTestId("operator-screens-view").waitFor();
+    await desk.getByTestId("operator-panels").click();
+    await desk.getByTestId("operator-panel-screens").check();
+    await desk.getByTestId("operator-panel-timers").check();
+    await desk.keyboard.press("Escape");
+    await desk.getByTestId("operator-side").getByTestId("operator-screens-view").waitFor();
+    await operatorTool(desk, "set");
   });
 
   await step("the sidebar's Operator: the next set's console", async () => {
@@ -607,17 +579,17 @@ try {
     await desk.getByTestId("operator-control").waitFor({ timeout: 15000 });
   });
 
-  await step("the console's width (issue #358): the running order in a column of its own when wide; on a tablet, a strip above the slides", async () => {
+  await step("the console on a tablet (issues #358, #1025): Simple, what's on and next above the slides, nothing sideways", async () => {
     page = desk;
     const tablet = await (await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true })).newPage();
     tablet.on("pageerror", (error) => errors.push(error.message));
     page = tablet;
     await signIn(tablet, operator);
     await tablet.goto(`${SCREEN}/operate/${set.id}`);
-    await tablet.locator('[data-testid="operator"][data-columns="1"]').waitFor({ timeout: 15000 });
+    await tablet.getByTestId("operator-now").waitFor({ timeout: 15000 });
     await tablet.getByTestId("operator-slides").waitFor({ timeout: 10000 });
-    await tablet.locator('[data-testid="operator-rundown"][data-strip]').waitFor();
-    await tablet.getByTestId("operator-tab-stage").click();
+    if (await tablet.getByTestId("operator-side").count()) throw new Error("a column beside the slides on a tablet");
+    await operatorTool(tablet, "timers");
     await tablet.getByTestId("operator-timer").waitFor();
     const scroll = await tablet.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (scroll > 0) throw new Error(`the tablet's page scrolls sideways by ${scroll}px`);

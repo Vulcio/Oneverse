@@ -30,8 +30,9 @@ export function readTempLook(screen: { setlistId: string | null; tempLook: unkno
 
 /** The screen's changes with one more: its template of that kind for this set, or (null) its own again. Null: none left. */
 export function changedTempLook(screen: { setlistId: string | null; tempLook: unknown }, setlistId: string, kind: ScreenLookKind, pick: TemplatePick | null, now = Date.now()): TempLook | null {
-  const { [kind]: _before, ...rest } = readTempLook(screen, now) ?? { setlistId, until: "" };
-  const next = { ...rest, setlistId, until: new Date(now + TEMP_LOOK_MS).toISOString(), ...(pick && { [kind]: pick }) } as TempLook;
+  const next: TempLook = { ...readTempLook(screen, now), setlistId, until: new Date(now + TEMP_LOOK_MS).toISOString() };
+  if (pick) next[kind] = pick;
+  else delete next[kind];
   return SCREEN_LOOK_KINDS.some((one) => next[one]) ? next : null;
 }
 

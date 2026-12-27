@@ -407,6 +407,7 @@ const LIVE_AUTO = { ...LIVE_SESSION, auto: { itemId: "item_1", slide: 2, since: 
 const LIVE_HELD = { ...LIVE_SESSION, auto: { ...LIVE_AUTO.auto, at: null, pausedAt: 2000, held: true } };
 const LIVE_PLAYBACK = { slide: "sld_a", from: 2, to: 3, element: "el_video", playing: false, position: 12.5, at: 900, speed: 1 };
 const LIVE_PLAYS = { ...LIVE_SESSION, presenting: { itemId: "item_1", slide: 2, black: false, playback: LIVE_PLAYBACK } };
+const LIVE_UNPLANNED = { ...LIVE_SESSION, presenting: { itemId: "item_extra", slide: 0, black: false, from: { itemId: "item_1", slide: 2 } } };
 const LIVE_PRESSED = { ...LIVE_SESSION, presenting: { itemId: "item_1", slide: 2, black: false, pressed: { slide: "sld_a", from: 2, to: 3, list: [{ on: "el_button", step: 0 }, { on: "el_piece", step: 0, act: { kind: "input", path: "#key", value: "4" } }] } } };
 const LIVE_CUER = { ...LIVE_SINGER, canCue: true };
 const LIVE_ROUTER = { ...LIVE_SINGER, canRoute: true };
@@ -3751,6 +3752,8 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "someone else can't mark songs played for everyone", args: [LIVE_SESSION, LIVE_SINGER, { kind: "tempo", played: ["item_1"] }, 1000] },
           { name: "taking over the lead keeps the songs played", args: [{ ...LIVE_SESSION, played: ["item_1"] }, { ...LIVE_EDITOR, userId: "u_b", name: "Bea", device: "i:2" }, { kind: "lead" }, 1000] },
           { name: "a presentation's next step: what was pressed on the slide is kept", args: [LIVE_PRESSED, LIVE_OPERATOR, { kind: "present", presenting: { itemId: "item_1", slide: 3, black: false } }, 1000] },
+          { name: "something unplanned's next slide: where the set was left is kept (issue #1025)", args: [LIVE_UNPLANNED, LIVE_OPERATOR, { kind: "present", presenting: { itemId: "item_extra", slide: 1, black: false } }, 1000] },
+          { name: "back in the set: it's forgotten", args: [LIVE_UNPLANNED, LIVE_OPERATOR, { kind: "present", presenting: { itemId: "item_1", slide: 2, black: false } }, 1000] },
           { name: "a slide past its steps: what was pressed goes", args: [LIVE_PRESSED, LIVE_OPERATOR, { kind: "present", presenting: { itemId: "item_1", slide: 4, black: false } }, 1000] },
           { name: "whoever presents pauses the slide's video (issue #995)", args: [LIVE_SESSION, LIVE_PRESENTER, { kind: "present", presenting: { itemId: "item_1", slide: 2, black: false, playback: LIVE_PLAYBACK }, basedOn: 4 }, 1000] },
           { name: "a video played 5 times as fast is refused", args: [LIVE_SESSION, LIVE_PRESENTER, { kind: "present", presenting: { itemId: "item_1", slide: 2, black: false, playback: { ...LIVE_PLAYBACK, speed: 5 } } }, 1000] },

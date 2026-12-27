@@ -1146,6 +1146,172 @@
           }
         },
         {
+          "name": "something unplanned's next slide: where the set was left is kept (issue #1025)",
+          "args": [
+            {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_extra",
+                "slide": 0,
+                "black": false,
+                "from": {
+                  "itemId": "item_1",
+                  "slide": 2
+                }
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            },
+            {
+              "userId": "u_o",
+              "name": "Olu",
+              "device": "i:3",
+              "canLead": false,
+              "canOperate": true
+            },
+            {
+              "kind": "present",
+              "presenting": {
+                "itemId": "item_extra",
+                "slide": 1,
+                "black": false
+              }
+            },
+            1000
+          ],
+          "expected": {
+            "ok": true,
+            "changed": true,
+            "session": {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 8,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_extra",
+                "slide": 1,
+                "black": false,
+                "from": {
+                  "itemId": "item_1",
+                  "slide": 2
+                }
+              },
+              "presentingRev": 5,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            }
+          }
+        },
+        {
+          "name": "back in the set: it's forgotten",
+          "args": [
+            {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_extra",
+                "slide": 0,
+                "black": false,
+                "from": {
+                  "itemId": "item_1",
+                  "slide": 2
+                }
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            },
+            {
+              "userId": "u_o",
+              "name": "Olu",
+              "device": "i:3",
+              "canLead": false,
+              "canOperate": true
+            },
+            {
+              "kind": "present",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              }
+            },
+            1000
+          ],
+          "expected": {
+            "ok": true,
+            "changed": true,
+            "session": {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 8,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 5,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            }
+          }
+        },
+        {
           "name": "a slide past its steps: what was pressed goes",
           "args": [
             {

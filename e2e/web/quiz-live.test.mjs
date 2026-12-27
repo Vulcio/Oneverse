@@ -6,6 +6,7 @@
 // hand leaves it (issue #713).
 import { chromium } from "playwright";
 import { API, SCREEN, WEB, addToSet, api, closeAddToSet, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { takeScreens } from "../lib/operator.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -59,10 +60,8 @@ try {
     page = desk;
     await desk.getByTestId("set-operate").click();
     await desk.waitForURL(`${WEB}/sets/${set.id}/operate`);
-    await desk.getByTestId("operator-tab-slides").click();
     await tiles.nth(2).waitFor();
-    await desk.getByTestId("operator-take-shared").click();
-    await desk.locator('[data-testid="operator-control"][data-control="shared"]').waitFor();
+    await takeScreens(desk);
     await tiles.first().click();
     await desk.locator('[data-testid="operator-quiz-run"][data-phase="lobby"]').waitFor({ timeout: 10000 });
     page = tv;

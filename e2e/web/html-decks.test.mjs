@@ -9,6 +9,7 @@
 import { chromium } from "playwright";
 import { API, ONEVERSE, SCREEN, SLIDES, WEB, api, finish, stamp, stepper, user } from "../lib/harness.mjs";
 import { flyingHtmlDeck, htmlDeck, movingHtmlDeck } from "../lib/html-deck.mjs";
+import { takeScreens } from "../lib/operator.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -124,10 +125,8 @@ try {
     page = desk;
     await desk.goto(`${WEB}/sets/${set.id}/operate`);
     await desk.waitForURL(`${WEB}/sets/${set.id}/operate`);
-    await desk.getByTestId("operator-tab-slides").click();
     await tiles.nth(2).waitFor();
-    await desk.getByTestId("operator-take-shared").click();
-    await desk.locator('[data-testid="operator-control"][data-control="shared"]').waitFor();
+    await takeScreens(desk);
     await tiles.first().click();
     await panel.waitFor({ timeout: 10000 });
     await shown(panel, "Welcome");
@@ -291,10 +290,8 @@ try {
 
   await step("the console: pressed on the slide there, the slide it goes to is presented", async () => {
     await desk.goto(`${WEB}/sets/${linkedSet.id}/operate`);
-    await desk.getByTestId("operator-tab-slides").click();
     await tiles.nth(2).waitFor();
-    await desk.getByTestId("operator-take-shared").click();
-    await desk.locator('[data-testid="operator-control"][data-control="shared"]').waitFor();
+    await takeScreens(desk);
     await tiles.first().click();
     const links = desk.getByTestId("operator-links");
     await links.getByTestId("deck-go-to").last().click({ timeout: 10000 });
@@ -307,12 +304,11 @@ try {
     document.slides[3].hidden = true;
     await api(maker, "PATCH", `/decks/${editable.id}`, { document });
     await desk.reload();
-    await desk.getByTestId("operator-tab-slides").click();
     const current = desk.locator('[aria-current="true"]');
     await desk.locator('[data-testid="operator-slide"][data-hidden]').waitFor();
     await desk.getByText("Hidden slides, opened by a button").waitFor();
     if ((await tiles.count()) !== 3) throw new Error(`${await tiles.count()} tiles`);
-    if ((await desk.getByTestId("operator-control").getAttribute("data-control")) !== "shared") await desk.getByTestId("operator-take-shared").click();
+    await takeScreens(desk);
     await tiles.nth(1).click();
     await tiles.nth(1).and(current).waitFor();
     if (!(await desk.getByTestId("operator-next").isDisabled())) throw new Error("Next goes on to the hidden slide");

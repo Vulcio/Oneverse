@@ -3,6 +3,7 @@
 // given back, or by itself when the time is up. Only someone who can edit the set borrows for it.
 import { chromium } from "playwright";
 import { SCREEN, WEB, api, call, check, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { operatorTool } from "../lib/operator.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -46,8 +47,7 @@ try {
     await signIn(desk, leader);
     await desk.goto(`${WEB}/sets/${concert.id}/operate`);
     await desk.getByTestId("operator-control").waitFor({ timeout: 15000 });
-    await desk.getByTestId("operator-drawer-open").click();
-    const drawer = desk.getByTestId("operator-drawer");
+    const drawer = await operatorTool(desk, "screens");
     await drawer.getByTestId("operator-borrow").click();
     const list = desk.getByTestId("operator-borrow-list");
     await list.getByTestId("operator-borrow-hours").selectOption("1");

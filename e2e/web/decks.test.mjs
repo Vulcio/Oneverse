@@ -8,6 +8,7 @@ import { chromium } from "playwright";
 import sharp from "sharp";
 import { API, SCREEN, WEB, addToSet, api, closeAddToSet, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
+import { operatorAdvanced } from "../lib/operator.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -38,6 +39,7 @@ const browser = await chromium.launch();
 let leading;
 try {
   const desk = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  await operatorAdvanced(desk);
   const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   const errors = [];
   for (const one of [desk, tv]) one.on("pageerror", (error) => errors.push(error.message));

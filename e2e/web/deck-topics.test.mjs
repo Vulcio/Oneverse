@@ -4,6 +4,7 @@
 // a flight passes the slides near its way; a small slide on a big one is seen on it. No page errors.
 import { chromium } from "playwright";
 import { ONEVERSE, SLIDES, WEB, api, call, check, finish, stamp, stepper, user } from "../lib/harness.mjs";
+import { takeScreens } from "../lib/operator.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -149,11 +150,9 @@ try {
     await api(maker, "POST", `/setlists/${set.id}/items`, { deckId: deck.id });
     await page.goto(`${WEB}/sets/${set.id}/operate`);
     await page.waitForURL(`${WEB}/sets/${set.id}/operate`);
-    await page.getByTestId("operator-tab-slides").click();
     const tiles = page.getByTestId("operator-slide");
     await tiles.nth(9).waitFor();
-    await page.getByTestId("operator-take-shared").click();
-    await page.locator('[data-testid="operator-control"][data-control="shared"]').waitFor();
+    await takeScreens(page);
     await tiles.nth(1).click();
     await tiles.nth(1).and(page.locator('[aria-current="true"]')).waitFor();
     await page.getByTestId("operator-canvas").click();

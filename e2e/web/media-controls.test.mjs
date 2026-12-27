@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { API, ONEVERSE, SCREEN, WEB, api, check, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
+import { takeScreens } from "../lib/operator.mjs";
 
 const tmp = mkdtempSync("/tmp/media-controls-");
 execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=10,noise=alls=30:allf=t", "-f", "lavfi", "-i", "sine=frequency=440", "-t", "60", "-g", "10", "-c:v", "libvpx", "-b:v", "1M", "-deadline", "realtime", "-cpu-used", "8", `${tmp}/film.webm`]);
@@ -126,7 +127,7 @@ try {
     page = desk;
     await signIn(desk, leader);
     await desk.goto(`${WEB}/sets/${set.id}/operate`);
-    await desk.getByTestId("operator-take-shared").click();
+    await takeScreens(desk);
     await put("Film");
     await desk.locator('[data-testid="media-controls"][data-playing="true"][data-heard]').waitFor();
     await controls.getByTestId("media-silent").waitFor();

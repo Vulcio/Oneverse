@@ -350,7 +350,7 @@ In the console, a quiz's tiles are named by step (**Join**, **1 · Asking**, **1
 An HTML presentation imported (see [Your presentations](/slides/#your-presentations)) is one slide showing the file as it is, its pages that slide's steps: in the slide list it's one slide, in Live and the console's tiles one tile a page, named by its heading.
 
 - In **Play**, it's under your hand: tap or click its buttons, open its menus and windows, type in its forms. A button that goes to another of its pages goes there in Play too, and Next carries on from that page; after its last page comes the presentation's next slide. The keys it doesn't use itself (a presentation remote's Page Up and Page Down, **B**) move the slides as usual.
-- In a set, the operator's console shows the page on the screens big above the tiles, live: what you tap, type or open there, every screen does too, and a page you go to with its own buttons is presented (another presenter's console follows). From a tablet on stage or a computer at the back, it's the same. A presentation remote works as for any slide.
+- In a set, the operator's console shows the page on the screens big above the tiles, live: what you tap, type or open there, every screen does too, and a page you go to with its own buttons is presented (another presenter's console follows). On a tablet, it takes the whole screen by itself, with the pointer, the highlighter and Next along the bottom (see [An HTML presentation on a tablet](/screens/#an-html-presentation-on-a-tablet)). A presentation remote works as for any slide.
 - Screens show the page as presented, doing what the presenter did on it. A screen that missed something (it came on late) shows the page again from its start and repeats it all. What's done on one page stays when moving to another (an open window stays open), as on the presenter's.
 
 It runs walled off on every screen: nothing from the internet, no access to anyone's account or to the rest of the screen, and what it would keep on the device lasts only while it's shown. Screens keep the file for when the connection drops. A **Download as PowerPoint** leaves it out (it's counted with the rest).
@@ -396,7 +396,7 @@ In **Play**, among the controls at the bottom, and on the operator's console:
 - **Highlighter** (**H** in Play): draws over the slide. The lines stay for the slide's next steps and go when another slide comes, or with **Wipe the highlights**. They're never part of the presentation, and a screen that comes on later doesn't have them.
 - **Show where I press**: a circle shows where you press something that reacts, such as a button or an HTML piece, so the room sees it. It's on until you turn it off, for this device.
 
-With the laser or the highlighter in hand, a click or a tap never moves the slides: the arrows and a remote still do. Press the tool again, or **Escape** in Play, to put it down. On the console, **Point at the slide** shows any slide large above the tiles to point at, and every screen draws it in the same place. Whoever may move the screens can point.
+With the laser or the highlighter in hand, a click or a tap never moves the slides: the arrows and a remote still do. Press the tool again, or **Escape** in Play, to put it down. On the console, either tool, under what's on the screens, shows any slide large above the tiles to point at, and every screen draws it in the same place. Whoever may move the screens can point.
 
 To show it on the room's screens, with a stage screen and several people moving the slides, put it in a set instead (below).
 
