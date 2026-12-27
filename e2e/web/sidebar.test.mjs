@@ -201,7 +201,6 @@ await step("each list starts with what adds to it; its close button hides the pa
   await railLink(page, "Library").click();
   await until("expanded");
   // With a mouse it stays until closed: no pin.
-  if (await panel().getByTestId("sidebar-pin").count()) throw new Error("a pin where it never closes by itself");
   // Where you are already: its item opens the panel on the set's songs, on the same page (issue #1002); open, it goes to the sets.
   await page.goto(`${WEB}/sets/${set.id}`);
   await page.waitForLoadState("networkidle");
@@ -397,11 +396,41 @@ await step("the Songs panel's filter searches as the Library does (issue #424): 
   if (await songs.getByRole("link", { name: `12. Aardvark psalm ${stamp}` }).count()) throw new Error("not filtered by its reference");
 });
 
+await step("on a computer: closed at first, over the page once opened, closed by a click on the page; pinned, there from the first paint (issue #1000)", async () => {
+  await page.close();
+  page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await signIn(page, me, { pinned: false });
+  await until("collapsed");
+  const width = () => page.locator('[data-slot="sidebar-inset"]').evaluate((one) => one.getBoundingClientRect().width);
+  const before = await width();
+  await railLink(page, "Sets").click();
+  await page.waitForURL(`${WEB}/sets`);
+  await page.getByTestId("sidebar-overlay").waitFor();
+  if ((await width()) !== before) throw new Error("the page moved");
+  await page.mouse.click(1000, 850);
+  await until("collapsed");
+  await page.mouse.move(1000, 700);
+  await page.getByTestId("sidebar-overlay").waitFor({ state: "detached" });
+  await page.keyboard.press("Control+b");
+  await page.getByTestId("sidebar-pin").click();
+  await page.waitForFunction((w) => document.querySelector('[data-slot="sidebar-inset"]').getBoundingClientRect().width < w - 280, before);
+  await page.mouse.click(1000, 850);
+  // Its room is there before the page's code runs.
+  const plain = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 1280, height: 900 } });
+  const early = await plain.newPage();
+  await early.route(/\/assets\/.*\.js/, (route) => route.abort());
+  await early.goto(`${WEB}/sets`, { waitUntil: "domcontentloaded" });
+  const room = await early.locator('[data-slot="sidebar-inset"]').evaluate((one) => one.getBoundingClientRect().width);
+  await plain.close();
+  if (room > before - 280) throw new Error(`${room}px at first, ${before} without it`);
+  if ((await state()) !== "expanded") throw new Error("closed though pinned");
+});
+
 await step("a tablet, either way up: over the page, closed by touching it or opening a song; pinned, it stays (issue #1000)", async () => {
   await page.close();
   const context = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
   page = await context.newPage();
-  await signIn(page, me);
+  await signIn(page, me, { pinned: false });
   await page.goto(`${WEB}/sets/${set.id}`);
   await until("collapsed");
   await page.waitForFunction(() => window.__appReady?.toString().length < 20);

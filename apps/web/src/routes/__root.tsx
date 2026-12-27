@@ -1,5 +1,6 @@
 import { createRootRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { SIDEBAR_SCRIPT } from "@oneverse/ui/components/sidebar";
 import { MODE_SCRIPT } from "#/lib/mode";
 import { AppDocument, appHead } from "@oneverse/app/components/app-document";
 import appCss from "#/styles/app.css?url";
@@ -20,7 +21,7 @@ function RootDocument({ children }: { children: ReactNode }) {
     <AppDocument
       app="web"
       env={["ONEVERSE_URL", "SCREEN_URL", "PLANIVERSE_URL", "SLIDES_URL"]}
-      themeScript={MODE_SCRIPT}
+      themeScript={`${MODE_SCRIPT};${SIDEBAR_SCRIPT}`}
       serviceWorker
       bodyClassName="min-h-screen bg-neutral-50 text-neutral-900 antialiased dark:bg-background dark:text-foreground"
       head={(lang) => <link rel="manifest" href={MANIFESTS[lang] ?? "/manifest.webmanifest"} />}

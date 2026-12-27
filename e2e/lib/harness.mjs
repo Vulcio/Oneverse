@@ -148,7 +148,9 @@ export async function call(who, method, path, body) {
 export const api = async (who, method, path, body) => (await call(who, method, path, body ?? undefined)).body;
 
 /** Signs `who` in through Oneverse's sign-in form, where the web app sends them (issue #303). */
-export async function signIn(p, who) {
+export async function signIn(p, who, { pinned = true } = {}) {
+  // The sidebar kept beside the page, for the suites that go around by it (issue #1000).
+  if (pinned) await p.addInitScript(() => localStorage.getItem("oneverse.sidebarPinned") ?? localStorage.setItem("oneverse.sidebarPinned", "true"));
   await p.goto(WEB);
   await p.waitForURL(`${ONEVERSE}/sign-in**`);
   await p.waitForLoadState("networkidle");

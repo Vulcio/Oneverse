@@ -211,7 +211,8 @@ function useRailGroups(session: AppSession, teams: TeamSummary[], pathname: stri
  * the app's groups, and beside it a panel listing what's in the one you're
  * in (Library's lists, the sets, the songbooks…), one level deep: in a set
  * or a songbook, its songs, with a back button to the list of them.
- * Collapsing it (the header's button, its edge, Ctrl/Cmd B) hides the panel
+ * The panel is over the page while it's used, or beside it when pinned (issue
+ * #1000). Collapsing it (the header's button, its edge, Ctrl/Cmd B) hides it
  * and leaves the rail; pointing at a rail item then shows its panel over the
  * page. On a phone, both are in the menu's sheet.
  */
@@ -227,7 +228,7 @@ export function NestedSidebar({
   setlists: SetlistSummary[];
 }) {
   const { t } = useTranslation();
-  const { isMobile, state, open, setOpen, openMobile, setOpenMobile, floating, pinned } = useSidebar();
+  const { isMobile, state, open, setOpen, openMobile, setOpenMobile, floating } = useSidebar();
   // A song opened from a songbook stays in the songbook (issue #80).
   const { section, fromSongbook, pathname } = useSidebarSection();
   const groups = useRailGroups(session, teams, pathname, fromSongbook);
@@ -301,9 +302,9 @@ export function NestedSidebar({
   const rail = <Rail session={session} groups={groups} panel={shown} pathname={pathname} phone={isMobile} onPick={pick} reopens={reopens} onReopen={reopen} onPreview={isMobile ? undefined : setPreview} />;
 
   const panelOpen = open || dragging;
-  // The panel hidden: one pointed at shows over the page; on a tablet, unpinned, always.
+  // The panel hidden: one pointed at shows over the page; unpinned, always.
   const overlay = !isMobile && (panelOpen ? floating : preview !== null);
-  // Over the page on a tablet (issue #1000): touching the page closes it, and still does what it does there.
+  // Over the page (issue #1000): touching the page closes it, and still does what it does there.
   // Menus and dialogs, the panel's too, are drawn outside the page; the header's button closes it itself.
   const floatingOpen = floating && open;
   useEffect(() => {
@@ -352,7 +353,7 @@ export function NestedSidebar({
     >
       {rail}
       <div
-        className={cn(overlay ? "absolute top-0 left-full z-40 h-full w-72 border-r bg-app-panel shadow-lg" : "overflow-hidden", !overlay && !fromOverlay && "transition-[width] duration-200 ease-linear", !overlay && (panelOpen ? "w-72" : "w-0"), !overlay && !pinned && "tablet:w-0")}
+        className={cn(overlay ? "absolute top-0 left-full z-40 h-full w-72 border-r bg-app-panel shadow-lg" : "overflow-hidden", !overlay && !fromOverlay && "transition-[width] duration-200 ease-linear", !overlay && (panelOpen ? "w-72" : "w-0"), !overlay && !panelOpen && "sidebar-pinned:w-72")}
         aria-hidden={!panelOpen && !overlay}
         inert={!panelOpen && !overlay}
         data-testid={overlay ? "sidebar-overlay" : undefined}
@@ -776,7 +777,7 @@ const PanelCloseContext = createContext<() => void>(() => {});
 function PanelClose() {
   const { t } = useTranslation();
   const close = useContext(PanelCloseContext);
-  const { isMobile, canPin, pinned, setPinned } = useSidebar();
+  const { isMobile, pinned, setPinned } = useSidebar();
   const closeButton = (
     <button
       type="button"
@@ -789,8 +790,8 @@ function PanelClose() {
       <X />
     </button>
   );
-  if (isMobile || !canPin) return closeButton;
-  // On a tablet it closes by itself, unless pinned (issue #1000).
+  if (isMobile) return closeButton;
+  // It closes by itself, unless pinned (issue #1000).
   return (
     <span className="flex shrink-0 items-center">
       <button

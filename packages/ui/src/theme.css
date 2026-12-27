@@ -118,8 +118,8 @@
   background-image: var(--app-panel);
 }
 
-/* A tablet, whichever way it's held (issue #1000): TABLET in components/sidebar.tsx, before the page's code runs. */
-@custom-variant tablet (@media (min-width: 768px) and (pointer: coarse));
+/* The sidebar pinned open (issue #1000), known before the page's code runs: SIDEBAR_SCRIPT in components/sidebar.tsx. */
+@custom-variant sidebar-pinned (html[data-sidebar-pinned] &);
 
 /* A rail (issue #668) names its items, unless they don't all fit (data-rail-compact, set by the rail) or the screen is very narrow: then icons alone. */
 @custom-variant rail-compact {

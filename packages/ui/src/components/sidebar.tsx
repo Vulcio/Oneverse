@@ -7,7 +7,6 @@ import {
   useEffect,
   useMemo,
   useState,
-  useSyncExternalStore,
   type ComponentProps,
   type CSSProperties,
 } from "react";
@@ -25,23 +24,17 @@ const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 
-/** A tablet, whichever way it's held: used by touch, where the page is what's wanted (issue #1000). `tablet:` in theme.css is the same. */
-const TABLET = "(min-width: 768px) and (pointer: coarse)";
+/** Whether it's kept open beside the page, chosen on this device (issue #1000); else it's over the page, for as long as it's used. */
+const PINNED_KEY = "oneverse.sidebarPinned";
+const sidebarPinned = createDeviceStore<boolean>(PINNED_KEY, { fallback: false, parse: (raw) => raw === "true", format: String });
 
-function useIsTablet(): boolean {
-  return useSyncExternalStore(
-    (changed) => {
-      const query = window.matchMedia(TABLET);
-      query.addEventListener("change", changed);
-      return () => query.removeEventListener("change", changed);
-    },
-    () => window.matchMedia(TABLET).matches,
-    () => false,
-  );
-}
-
-/** The sidebar kept open beside the page on a tablet, chosen on this device. */
-const sidebarPinned = createDeviceStore<boolean>("oneverse.sidebarPinned", { fallback: false, parse: (raw) => raw === "true", format: (pinned) => (pinned ? "true" : null) });
+/**
+ * Marks `<html>` before the page paints when the sidebar is pinned and open,
+ * for its room to be there from the start (`sidebar-pinned:` in theme.css):
+ * the server can't know. Goes in the head, with the theme's script.
+ */
+export const SIDEBAR_SCRIPT = `try{if(localStorage.getItem("${PINNED_KEY}")==="true"&&!/(?:^|; )${SIDEBAR_COOKIE_NAME}=false/.test(document.cookie))document.documentElement.dataset.sidebarPinned=""}catch(e){}`;
+const markPinned = (shown: boolean) => document.documentElement.toggleAttribute("data-sidebar-pinned", shown);
 
 type SidebarContextValue = {
   state: "expanded" | "collapsed";
@@ -51,8 +44,7 @@ type SidebarContextValue = {
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
-  /** On a tablet: it can be pinned, and unpinned it's over the page (`floating`), closed when the page opens. */
-  canPin: boolean;
+  /** Kept beside the page. Unpinned, it's over the page (`floating`), closed when the page opens. A phone's is a sheet, neither. */
   pinned: boolean;
   setPinned: (pinned: boolean) => void;
   floating: boolean;
@@ -71,9 +63,8 @@ function SidebarProvider({ className, style, children, ...props }: ComponentProp
   const [openMobile, setOpenMobile] = useState(false);
   const [beside, setBeside] = useState(true);
   const [over, setOver] = useState(false);
-  const canPin = useIsTablet();
   const pinned = sidebarPinned.use();
-  const floating = canPin && !pinned;
+  const floating = !isMobile && !pinned;
   const open = floating ? over : beside;
 
   useEffect(() => {
@@ -83,6 +74,7 @@ function SidebarProvider({ className, style, children, ...props }: ComponentProp
 
   const keepBeside = useCallback((value: boolean) => {
     setBeside(value);
+    markPinned(value);
     document.cookie = `${SIDEBAR_COOKIE_NAME}=${value}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
   }, []);
   // Over the page, it's open for a moment: nothing to remember.
@@ -91,6 +83,7 @@ function SidebarProvider({ className, style, children, ...props }: ComponentProp
     (value: boolean) => {
       sidebarPinned.set(value);
       if (value) keepBeside(true);
+      else markPinned(false);
       // Unpinned, it stays until the page is touched.
       setOver(!value);
     },
@@ -115,8 +108,8 @@ function SidebarProvider({ className, style, children, ...props }: ComponentProp
   const state = open ? "expanded" : "collapsed";
 
   const value = useMemo<SidebarContextValue>(
-    () => ({ state, open, setOpen, openMobile, setOpenMobile, isMobile, toggleSidebar, canPin, pinned, setPinned, floating }),
-    [state, open, setOpen, openMobile, isMobile, toggleSidebar, canPin, pinned, setPinned, floating],
+    () => ({ state, open, setOpen, openMobile, setOpenMobile, isMobile, toggleSidebar, pinned, setPinned, floating }),
+    [state, open, setOpen, openMobile, isMobile, toggleSidebar, pinned, setPinned, floating],
   );
 
   return (
