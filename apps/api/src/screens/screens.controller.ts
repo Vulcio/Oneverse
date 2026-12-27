@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Query, Res, UnauthorizedException, BadRequestException } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Put, Query, Res, UnauthorizedException, BadRequestException } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { AskScreenSchema, BorrowableScreensQuerySchema, BorrowScreenSchema, DateScreensQuerySchema, DeclineScreenRequestSchema, ScreenRequestsQuerySchema, ClaimScreenPairingSchema, ConfirmScreenPairingSchema, PickScreenSetSchema, PickScreenThemeSchema, ScreenCurrentQuerySchema, StartScreenPairingSchema, UpdateScreenSchema } from "@oneverse/core";
+import { AskScreenSchema, BorrowableScreensQuerySchema, BorrowScreenSchema, DateScreensQuerySchema, DeclineScreenRequestSchema, ScreenRequestsQuerySchema, ClaimScreenPairingSchema, ConfirmScreenPairingSchema, PickScreenSetSchema, PickScreenThemeSchema, ScreenCurrentQuerySchema, StartScreenPairingSchema, UpdateScreenSchema, SetScreenTemplateSchema, ScreenTemplatesQuerySchema } from "@oneverse/core";
 import type { Response } from "express";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { Public } from "../common/decorators/public.decorator.js";
@@ -17,6 +17,8 @@ class UpdateScreenDto extends zodDto(UpdateScreenSchema) {}
 class ScreenCurrentQueryDto extends zodDto(ScreenCurrentQuerySchema) {}
 class PickScreenSetDto extends zodDto(PickScreenSetSchema) {}
 class PickScreenThemeDto extends zodDto(PickScreenThemeSchema) {}
+class SetScreenTemplateDto extends zodDto(SetScreenTemplateSchema) {}
+class ScreenTemplatesQueryDto extends zodDto(ScreenTemplatesQuerySchema) {}
 class BorrowScreenDto extends zodDto(BorrowScreenSchema) {}
 class BorrowableScreensQueryDto extends zodDto(BorrowableScreensQuerySchema) {}
 class AskScreenDto extends zodDto(AskScreenSchema) {}
@@ -181,6 +183,19 @@ export class ScreensController {
   @Post(":screenId/borrow")
   borrow(@Param("screenId") screenId: string, @Body() dto: BorrowScreenDto, @SignedIn() user: AuthenticatedUser): ReturnType<ScreensService["borrow"]> {
     return this.screens.borrow(user, screenId, dto);
+  }
+
+  /** The templates it offers in the operator's console (issue #1025), for the set it shows. */
+  @Get(":screenId/templates")
+  templates(@Param("screenId") screenId: string, @Query() query: ScreenTemplatesQueryDto, @SignedIn() user: AuthenticatedUser): ReturnType<ScreensService["templateChoices"]> {
+    return this.screens.templateChoices(user, screenId, query.setlistId);
+  }
+
+  /** One picked there (issue #1025): for that set alone, kept, or the screen's own again. */
+  @Put(":screenId/template")
+  @HttpCode(204)
+  setTemplate(@Param("screenId") screenId: string, @Body() dto: SetScreenTemplateDto, @SignedIn() user: AuthenticatedUser): Promise<void> {
+    return this.screens.setTemplate(user, screenId, dto);
   }
 
   /** A borrowed screen given back now (issue #480). */

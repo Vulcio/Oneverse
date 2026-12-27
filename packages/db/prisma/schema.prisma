@@ -2642,6 +2642,8 @@ model SetlistItem {
   autoNext         Json?
   /// A passage's own screen template (issue #310): {id} a saved one, or {builtIn}. No foreign key: one deleted since is the screen's own again.
   screenTemplate   Json?
+  /// Only for now (issue #1025): put up from the operator's console over the set, passed over by its order, and taken out once the screens leave it.
+  unplanned        Boolean        @default(false)
 
   // Set on a song shared into the set by its owner - when a personal set
   // moves to a team, its owner's songs a team set couldn't otherwise hold.
@@ -4271,6 +4273,11 @@ model Screen {
   // setlistPickedOn }).
   borrowedUntil          DateTime?
   borrowedFrom           Json?
+  // Templates for one set alone (issue #1025), picked in the operator's
+  // console: { setlistId, until, songs?, scripture?, slides? }, each
+  // { themeId, themeTemplate }. Read while it shows that set, until then
+  // (screens/screen-temp-look.ts); its own templates above don't change.
+  tempLook               Json?
   // An organisation's screen (issue #623): the teams whose members put a set
   // on it and borrow it (allowedTeams), and the team whose members - with the
   // organisation's admins and whoever manages its screens - always use it and

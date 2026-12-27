@@ -3,13 +3,14 @@ import type { PrismaService } from "../prisma/prisma.service.js";
 import { setItemsCut } from "./cue-items.js";
 
 /** A set's items as its own moves need them (issue #895), in order; a song asked for (issue #621) isn't one yet. */
-async function autoRows(prisma: PrismaService, setId: string): Promise<(AutoRow & { deck: boolean })[]> {
+async function autoRows(prisma: PrismaService, setId: string): Promise<(AutoRow & { deck: boolean; unplanned: boolean })[]> {
   const items = await prisma.client.setlistItem.findMany({
     where: { setlistId: setId, kind: { not: "REQUEST" } },
     orderBy: { position: "asc" },
-    select: { id: true, deckId: true, deck: { select: { setMedia: true } }, autoplay: true, autoNext: true, timer: true, segment: { select: { id: true, repeats: true } } },
+    select: { id: true, deckId: true, deck: { select: { setMedia: true } }, autoplay: true, autoNext: true, timer: true, unplanned: true, segment: { select: { id: true, repeats: true } } },
   });
-  return items.map(({ deckId, deck, ...item }) => ({ ...item, deck: deckId !== null, loops: setMediaLoops(readSetMedia(deck?.setMedia)), autoNext: readAutoNext(item.autoNext), timer: readItemTimer(item.timer) }));
+  // One put up only for now (issue #1025) is in no segment: nothing leads to it, or on from it.
+  return items.map(({ deckId, deck, ...item }) => ({ ...item, segment: item.unplanned ? null : item.segment, deck: deckId !== null, loops: setMediaLoops(readSetMedia(deck?.setMedia)), autoNext: readAutoNext(item.autoNext), timer: readItemTimer(item.timer) }));
 }
 
 /** What the set does next by itself, from what's presented; see autoTiming. `startTimer`: starts the countdown the next item waits for, as this one comes up, and gives the stage with it. */
@@ -25,7 +26,7 @@ export async function autoMove(
   const plays = row.deck && row.autoplay;
   if (!goesOn && !plays) return null;
   const waits = autoWaitsForTimer(row);
-  const following = goesOn ? autoFollowing(rows, row.id) : [];
+  const following = goesOn ? autoFollowing(rows.filter((one) => !one.unplanned || one === row), row.id) : [];
   // Its own slides when their times count; the next item's, past a presentation with nothing in it.
   const cut = new Map<string, Awaited<ReturnType<typeof setItemsCut>>[number]>();
   const read = async (id: string) => {

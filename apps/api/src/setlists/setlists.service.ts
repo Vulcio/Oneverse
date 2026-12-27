@@ -33,6 +33,7 @@ import { QuizRunsService } from "../quizzes/quiz-runs.service.js";
 import { QuizzesService } from "../quizzes/quizzes.service.js";
 import { templateLayout } from "../screens/screen-templates.js";
 import { announceSetChanged } from "./set-announce.js";
+import { closeGaps } from "./unplanned-items.js";
 import { SetMediaService, setMediaOwner } from "./set-media.service.js";
 import { SongRequests } from "./song-requests.js";
 import { SongRequestLibraryService } from "./song-request-library.service.js";
@@ -370,6 +371,7 @@ export class SetlistsService {
           timer: readItemTimer(item.timer),
           // What starts the next one by itself (issue #895).
           autoNext: readAutoNext(item.autoNext),
+          ...(item.unplanned && { unplanned: true }),
           ...(playsOf && shown && { recentPlays: playsOf(song.workId) }),
           // Its first and last chords as played, where transitions start and lead (issue #217).
           edgeChords: shown ? edgeChords(item) : null,
@@ -546,12 +548,12 @@ export class SetlistsService {
       const place = { setlistId, position, segmentId };
       // A Bible passage (issue #301): its Bible and reference, as that Bible names the book.
       if (passage) {
-        await tx.setlistItem.create({ data: { ...place, kind: "PASSAGE", passage, ...(dto.screenTemplate && { screenTemplate: dto.screenTemplate }) } });
+        await tx.setlistItem.create({ data: { ...place, kind: "PASSAGE", passage, unplanned: !!dto.unplanned, ...(dto.screenTemplate && { screenTemplate: dto.screenTemplate }) } });
         return;
       }
       // A deck of slides (issue #646): shown as it is when the set plays.
       if (dto.deckId) {
-        await tx.setlistItem.create({ data: { ...place, kind: "DECK", deckId: dto.deckId, sharedByUserId } });
+        await tx.setlistItem.create({ data: { ...place, kind: "DECK", deckId: dto.deckId, sharedByUserId, unplanned: !!dto.unplanned } });
         return;
       }
       // Photos or a video of the set's own (issue #906): a deck nothing else shows, its files sent next.
@@ -581,7 +583,7 @@ export class SetlistsService {
       // A team set plays the team's usual arrangement of the song, if it has one.
       const arrangementId = set.ownerTeamId ? await this.arrangements.teamDefaultId(set.ownerTeamId, songVersionId) : null;
       await tx.setlistItem.create({
-        data: { ...place, songVersionId, transposeSteps: dto.transposeSteps ?? 0, arrangementId, sharedByUserId },
+        data: { ...place, songVersionId, transposeSteps: dto.transposeSteps ?? 0, arrangementId, sharedByUserId, unplanned: !!dto.unplanned },
       });
     });
     if (dto.request) await this.songRequests.told(user, set, dto.request);
@@ -607,7 +609,7 @@ export class SetlistsService {
     else {
       await this.prisma.client.$transaction(async (tx) => {
         await this.takeRequest(tx, setlistId, itemId);
-        await this.closeGaps(tx, setlistId);
+        await closeGaps(tx, setlistId);
       });
       await announceSetChanged(setlistId);
     }
@@ -624,12 +626,6 @@ export class SetlistsService {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") throw new ConflictException("Someone else just answered this song request.");
       throw error;
     }
-  }
-
-  /** The set's items numbered from 0 again, after one was taken out. */
-  private async closeGaps(tx: Prisma.TransactionClient, setlistId: string): Promise<void> {
-    const remaining = await tx.setlistItem.findMany({ where: { setlistId }, orderBy: { position: "asc" }, select: { id: true } });
-    await setOrder(tx, "SetlistItem", remaining.map(({ id }) => id));
   }
 
   async updateItem(user: AuthenticatedUser, setlistId: string, itemId: string, dto: UpdateSetlistItemDto) {
@@ -659,6 +655,7 @@ export class SetlistsService {
           ...(dto.transitionNote !== undefined && { transitionNote: dto.transitionNote }),
           ...(dto.timer !== undefined && { timer: dto.timer ?? Prisma.DbNull }),
           ...(dto.autoNext !== undefined && { autoNext: dto.autoNext ?? Prisma.DbNull }),
+        ...(dto.unplanned === false && { unplanned: false }),
           ...(dto.autoplay !== undefined && { autoplay: dto.autoplay }),
           ...(dto.screenTemplate !== undefined && { screenTemplate: dto.screenTemplate ?? Prisma.DbNull }),
         },
@@ -713,6 +710,7 @@ export class SetlistsService {
         ...(dto.transitionChords !== undefined && { transitionChords: dto.transitionChords }),
         ...(dto.timer !== undefined && { timer: dto.timer ?? Prisma.DbNull }),
         ...(dto.autoNext !== undefined && { autoNext: dto.autoNext ?? Prisma.DbNull }),
+        ...(dto.unplanned === false && { unplanned: false }),
       },
       });
     });
@@ -743,7 +741,7 @@ export class SetlistsService {
     this.sets.assertIn(part, segmentId);
     await this.prisma.client.$transaction(async (tx) => {
       await tx.setlistItem.delete({ where: { id: itemId } });
-      await this.closeGaps(tx, setlistId);
+      await closeGaps(tx, setlistId);
     });
     if (deckId) await this.media.drop([deckId]);
     await announceSetChanged(setlistId);
@@ -941,7 +939,8 @@ export class SetlistsService {
     const index = set.items.findIndex((item) => item.id === itemId);
     if (index === -1) throw new NotFoundException("Item not found");
     const item = set.items[index]!;
-    const next = set.items[index + 1];
+    // The one planned next (issue #1025): something put up only for now is passed over, both ways.
+    const next = set.items.slice(index + 1).find((one) => !one.unplanned);
     const song = item.songVersion;
     const shown = !!song && (readable.has(item.id) || inViewersLibrary(song));
     const document = shown ? readSongDocument(song.documentJson) : null;
@@ -960,7 +959,7 @@ export class SetlistsService {
     return {
       set: { ...summarize(set), itemCount: set.items.length, canEdit: access.canEdit, isGuest: access.isGuest },
       canEditItem: access.canEdit || (!!item.segmentId && !!access.segments?.includes(item.segmentId)),
-      item: { id: item.id, position: item.position, transposeSteps: item.transposeSteps, tempoOverride: item.tempoOverride, notes: item.notes, arrangementId: arrangement?.id ?? null, kind: item.kind },
+      item: { id: item.id, position: item.position, transposeSteps: item.transposeSteps, tempoOverride: item.tempoOverride, notes: item.notes, arrangementId: arrangement?.id ?? null, kind: item.kind, ...(item.unplanned && { unplanned: true }) },
       // A text item's (issue #305).
       text: song ? null : readItemText(item.text),
       // A passage's (issue #301), with its verses as `passages` may have them.
@@ -1009,7 +1008,7 @@ export class SetlistsService {
       },
       inLibrary: !!song && inViewersLibrary(song),
       sharedBy: shown && item.sharedBy ? { id: item.sharedBy.id, displayName: item.sharedBy.displayName } : null,
-      previousItemId: set.items[index - 1]?.id ?? null,
+      previousItemId: set.items.slice(0, index).reverse().find((one) => !one.unplanned)?.id ?? null,
       // "JEM 855 · JEM3", for Live's header (issue #59).
       songbookReferences: shown ? ((whole?.references ?? (await this.songbookReferences(user, [song.id]))).get(song.id) ?? []) : [],
       nextItemId: next?.id ?? null,
@@ -1298,7 +1297,7 @@ function edgeChords(item: { transposeSteps: number; songVersion: SongRow; arrang
  * a passage (issue #301), named by its Bible and reference - and none of a
  * song's parts. Shown the same to everyone who opens the set.
  */
-function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQUEST" | "DECK" | "QUIZ"; text: unknown; position: number; segmentId: string | null; notes: string | null; transition: SetTransitionValue | null; transitionNote: string | null; timer: unknown; autoNext: unknown }, passage: SetItemPassage | null) {
+function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQUEST" | "DECK" | "QUIZ"; text: unknown; position: number; segmentId: string | null; notes: string | null; transition: SetTransitionValue | null; transitionNote: string | null; timer: unknown; autoNext: unknown; unplanned: boolean }, passage: SetItemPassage | null) {
   return {
     id: item.id,
     kind: item.kind,
@@ -1313,6 +1312,7 @@ function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQU
     transitionChords: [],
     timer: readItemTimer(item.timer),
     autoNext: readAutoNext(item.autoNext),
+    ...(item.unplanned && { unplanned: true }),
     edgeChords: null,
     song: null,
     inLibrary: false,

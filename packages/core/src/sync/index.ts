@@ -108,6 +108,8 @@ export interface SyncPresenting {
   pressed?: { slide: string; from: number; to: number; list: DeckPress[] };
   /** The slide's video or sound, run by whoever presents (issue #995); kept as `pressed` is. Left out: it plays by itself. */
   playback?: MediaPlayback;
+  /** While something unplanned is up (issue #1025): the slide of the set it came over, to go back to. The session keeps it as long as that item shows. */
+  from?: { itemId: string; slide: number };
 }
 
 /** A screen as it's told what it is (issue #186). */

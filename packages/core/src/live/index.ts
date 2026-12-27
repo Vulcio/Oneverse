@@ -76,6 +76,7 @@ export const SyncPresentingSchema = z.object({
   acts: z.array(HtmlActSchema).max(HTML_DECK_LIMITS.acts).optional(),
   pressed: z.object({ slide: id, from: z.int().min(0).max(9_999), to: z.int().min(0).max(9_999), list: z.array(DeckPressSchema).max(DECK_PRESSES_MAX) }).optional(),
   playback: MediaPlaybackSchema.optional(),
+  from: z.object({ itemId: id, slide: z.int().min(0).max(9_999) }).optional(),
 });
 
 /** The leader's metronome: its timeline, and its settings as the metronome reads them (the rest kept as sent). */
@@ -224,22 +225,24 @@ export function mayRoute(session: LiveSessionState | null, actor: LiveActor): bo
 export function samePresenting(a: SyncPresenting | null, b: SyncPresenting | null): boolean {
   if (!a || !b) return a === b;
   // What the presenter did on an HTML presentation's page (issue #768), pressed on a slide (issue #832) or asked of its video (issue #995) counts too.
-  return a.itemId === b.itemId && a.slide === b.slide && a.line === b.line && a.black === b.black && a.slideKey === b.slideKey && JSON.stringify(a.acts ?? []) === JSON.stringify(b.acts ?? []) && JSON.stringify(a.pressed ?? null) === JSON.stringify(b.pressed ?? null) && JSON.stringify(a.playback ?? null) === JSON.stringify(b.playback ?? null);
+  return a.itemId === b.itemId && a.slide === b.slide && a.line === b.line && a.black === b.black && a.slideKey === b.slideKey && JSON.stringify(a.acts ?? []) === JSON.stringify(b.acts ?? []) && JSON.stringify(a.pressed ?? null) === JSON.stringify(b.pressed ?? null) && JSON.stringify(a.playback ?? null) === JSON.stringify(b.playback ?? null) && a.from?.itemId === b.from?.itemId && a.from?.slide === b.from?.slide;
 }
 
 /**
  * What's presented next, with what was pressed on the presentation's slide
  * (issue #832) and asked of its video (issue #995) as long as it's one of its
  * steps, whoever moved to it and whatever they knew: come back to later, it's
- * as if nothing had been.
+ * as if nothing had been. Where an unplanned item came over the set (issue
+ * #1025) is kept the same way, for as long as that item shows.
  */
 function withSlideState(before: SyncPresenting | null | undefined, next: SyncPresenting | null): SyncPresenting | null {
   if (!next) return null;
   const was = before?.itemId === next.itemId ? before : undefined;
   const { pressed: saidPressed, playback: saidPlayback, ...rest } = next;
   const [pressed, playback] = [saidPressed ?? was?.pressed, saidPlayback ?? was?.playback];
+  const from = next.from ?? was?.from;
   const here = (kept: { from: number; to: number } | undefined) => !!kept && kept.from <= next.slide && next.slide <= kept.to;
-  return { ...rest, ...(here(pressed) && { pressed }), ...(here(playback) && { playback }) };
+  return { ...rest, ...(here(pressed) && { pressed }), ...(here(playback) && { playback }), ...(from && { from }) };
 }
 
 const refuse = (code: LiveRefusal, message: string): LiveResult => ({ ok: false, code, message });
