@@ -90,6 +90,10 @@ try {
       const saved = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().endsWith("/users/me"));
       await page.getByTestId("week-start").selectOption(day);
       if (!(await saved).ok()) throw new Error(`not saved: ${(await saved).status()}`);
+      // The page reads itself again once it's saved: left before that's over, the next one's opening is aborted.
+      await page.waitForLoadState("networkidle");
+      await page.waitForFunction((day) => { const select = document.querySelector('[data-testid="week-start"]'); return select?.value === day && !select.disabled; }, day);
+      await page.waitForTimeout(500);
     };
     await startOn("1");
     if (!/monday/i.test(await firstWeekday())) throw new Error("not Monday once chosen");
