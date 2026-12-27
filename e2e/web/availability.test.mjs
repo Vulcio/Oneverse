@@ -83,14 +83,17 @@ try {
     // English: Sunday first.
     if (!/sunday/i.test(await firstWeekday())) throw new Error("not Sunday by default in English");
     // Settings > Calendar and availability (issue #948).
-    await page.goto(`${WEB}/settings/calendar`);
-    await page.getByTestId("week-start").selectOption("1");
-    await page.waitForFunction(() => document.querySelector('[data-testid="week-start"]')?.value === "1");
-    await page.waitForTimeout(500);
+    const startOn = async (day) => {
+      await page.goto(`${WEB}/settings/calendar`);
+      // Hydrated before it's picked, or it's never saved (seen on CI).
+      await page.waitForLoadState("networkidle");
+      const saved = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().endsWith("/users/me"));
+      await page.getByTestId("week-start").selectOption(day);
+      if (!(await saved).ok()) throw new Error(`not saved: ${(await saved).status()}`);
+    };
+    await startOn("1");
     if (!/monday/i.test(await firstWeekday())) throw new Error("not Monday once chosen");
-    await page.goto(`${WEB}/settings/calendar`);
-    await page.getByTestId("week-start").selectOption("auto");
-    await page.waitForTimeout(500);
+    await startOn("auto");
   });
 
   await step("the admin sees the counts and who can play, with notes and days away, and answers for someone", async () => {
