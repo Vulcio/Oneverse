@@ -200,6 +200,28 @@ await step("each list starts with what adds to it; its close button hides the pa
   await until("collapsed");
   await railLink(page, "Library").click();
   await until("expanded");
+  // With a mouse it stays until closed: no pin.
+  if (await panel().getByTestId("sidebar-pin").count()) throw new Error("a pin where it never closes by itself");
+  // Where you are already: its item opens the panel on the set's songs, on the same page (issue #1002); open, it goes to the sets.
+  await page.goto(`${WEB}/sets/${set.id}`);
+  await page.waitForLoadState("networkidle");
+  await panel().getByTestId("sidebar-panel-back").click();
+  await panel().getByTestId("sidebar-close").click();
+  await until("collapsed");
+  await railLink(page, "Sets").click();
+  await until("expanded");
+  await panel().getByRole("link", { name: /Aardvark hymn/ }).first().waitFor();
+  if (new URL(page.url()).pathname !== `/sets/${set.id}`) throw new Error(`left the set for ${page.url()}`);
+  await railLink(page, "Sets").click();
+  await page.waitForURL(`${WEB}/sets`);
+  // In a songbook, Library holds it.
+  await page.goto(`${WEB}/songbooks/${book.id}`);
+  await page.waitForLoadState("networkidle");
+  await panel().getByTestId("sidebar-close").click();
+  await until("collapsed");
+  await railLink(page, "Library").click();
+  await until("expanded");
+  if ((await panel().getAttribute("data-section")) !== "songbooks" || new URL(page.url()).pathname !== `/songbooks/${book.id}`) throw new Error(`not the songbook: ${page.url()}`);
   // On a phone it closes the menu, which leaves room beside it to tap too.
   const phone = await page.context().browser().newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true });
   try {
@@ -375,9 +397,9 @@ await step("the Songs panel's filter searches as the Library does (issue #424): 
   if (await songs.getByRole("link", { name: `12. Aardvark psalm ${stamp}` }).count()) throw new Error("not filtered by its reference");
 });
 
-await step("a tablet held upright: over the page, closed by touching it or opening a song; pinned, it stays (issue #1000)", async () => {
+await step("a tablet, either way up: over the page, closed by touching it or opening a song; pinned, it stays (issue #1000)", async () => {
   await page.close();
-  const context = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true });
+  const context = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
   page = await context.newPage();
   await signIn(page, me);
   await page.goto(`${WEB}/sets/${set.id}`);
@@ -418,14 +440,22 @@ await step("a tablet held upright: over the page, closed by touching it or openi
   await page.goto(`${WEB}/sets/${set.id}/live/${items[0].id}`);
   await page.getByTestId("live-next").waitFor();
   await until("expanded");
-  // Unpinned, over the page again until it's touched. Sideways, beside it as on a laptop.
+  // Unpinned, over the page again until it's touched.
   await page.getByTestId("sidebar-pin").tap();
   await page.getByTestId("sidebar-overlay").waitFor();
   await page.touchscreen.tap(700, 1000);
   await until("collapsed");
+  // Sets opens the set's songs again, the song staying.
+  await railLink(page, "Sets").tap();
+  await page.getByTestId("sidebar-overlay").getByRole("link", { name: /Aardvark hymn/ }).first().waitFor();
+  if (!page.url().includes(`/live/${items[0].id}`)) throw new Error(`left the song for ${page.url()}`);
   await page.setViewportSize({ width: 1180, height: 820 });
-  await until("expanded");
-  if (await page.getByTestId("sidebar-pin").count()) throw new Error("a pin where it never closes");
+  await page.getByTestId("sidebar-overlay").waitFor();
+  // Sideways, the same.
+  await page.touchscreen.tap(1000, 500);
+  await until("collapsed");
+  await railLink(page, "Sets").tap();
+  await page.getByTestId("sidebar-overlay").getByTestId("sidebar-pin").waitFor();
 });
 
 await browser.close();

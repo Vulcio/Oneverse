@@ -25,22 +25,22 @@ const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 
-/** A tablet held upright: room for a page, not for a page and a sidebar (issue #1000). `upright-tablet:` in theme.css is the same. */
-const UPRIGHT_TABLET = "(min-width: 768px) and (max-width: 1100px) and (orientation: portrait)";
+/** A tablet, whichever way it's held: used by touch, where the page is what's wanted (issue #1000). `tablet:` in theme.css is the same. */
+const TABLET = "(min-width: 768px) and (pointer: coarse)";
 
-function useUprightTablet(): boolean {
+function useIsTablet(): boolean {
   return useSyncExternalStore(
     (changed) => {
-      const query = window.matchMedia(UPRIGHT_TABLET);
+      const query = window.matchMedia(TABLET);
       query.addEventListener("change", changed);
       return () => query.removeEventListener("change", changed);
     },
-    () => window.matchMedia(UPRIGHT_TABLET).matches,
+    () => window.matchMedia(TABLET).matches,
     () => false,
   );
 }
 
-/** The sidebar kept open beside the page on an upright tablet, chosen on this device. */
+/** The sidebar kept open beside the page on a tablet, chosen on this device. */
 const sidebarPinned = createDeviceStore<boolean>("oneverse.sidebarPinned", { fallback: false, parse: (raw) => raw === "true", format: (pinned) => (pinned ? "true" : null) });
 
 type SidebarContextValue = {
@@ -51,7 +51,7 @@ type SidebarContextValue = {
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
-  /** On an upright tablet: it can be pinned, and unpinned it's over the page (`floating`), closed when the page opens. */
+  /** On a tablet: it can be pinned, and unpinned it's over the page (`floating`), closed when the page opens. */
   canPin: boolean;
   pinned: boolean;
   setPinned: (pinned: boolean) => void;
@@ -71,7 +71,7 @@ function SidebarProvider({ className, style, children, ...props }: ComponentProp
   const [openMobile, setOpenMobile] = useState(false);
   const [beside, setBeside] = useState(true);
   const [over, setOver] = useState(false);
-  const canPin = useUprightTablet();
+  const canPin = useIsTablet();
   const pinned = sidebarPinned.use();
   const floating = canPin && !pinned;
   const open = floating ? over : beside;

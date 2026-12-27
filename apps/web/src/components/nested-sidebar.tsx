@@ -43,7 +43,7 @@ import {
 } from "lucide-react";
 import { bibleTurnedOn } from "#/lib/bible";
 import { ReorderRows, useReorderRow } from "#/lib/reorder-rows";
-import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountMenuContent } from "#/components/account-menu";
 import { useSetDrop, type SetDropTarget } from "#/components/set-drop";
@@ -276,6 +276,13 @@ export function NestedSidebar({
     setPreview(null);
     if (!isMobile && !open) setOpen(true);
   };
+  // Closed, the rail's item for where you are opens the panel on it - the set's songs, not the sets - and stays on the page (issue #1002).
+  const reopens = !isMobile && !open ? section : null;
+  const [reopened, setReopened] = useState(0);
+  const reopen = (here: Section) => {
+    setReopened((times) => times + 1);
+    pick(here);
+  };
   // Its own close button (issue #960): on a phone the whole menu, elsewhere the panel, the rail staying.
   const close = () => {
     setPreview(null);
@@ -285,15 +292,15 @@ export function NestedSidebar({
   const content = (
     <PanelCloseContext.Provider value={close}>
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={t("nav.panel", { section: titles[shown] })} data-testid="sidebar-panel" data-section={shown} onPointerMove={(event) => void (within.current = event.nativeEvent)}>
-      <SectionPanel panel={shown} title={titles[shown]} pathname={pathname} fromSongbook={fromSongbook} teams={teams} songbooks={songbooks} setlists={setlists} setDrop={setDrop} groups={groups} phone={isMobile} onPick={pick} />
+      <SectionPanel key={reopened} panel={shown} title={titles[shown]} pathname={pathname} fromSongbook={fromSongbook} teams={teams} songbooks={songbooks} setlists={setlists} setDrop={setDrop} groups={groups} phone={isMobile} onPick={pick} />
       {setDrop.dialog}
     </section>
     </PanelCloseContext.Provider>
   );
-  const rail = <Rail session={session} groups={groups} panel={shown} pathname={pathname} phone={isMobile} onPick={pick} onPreview={isMobile ? undefined : setPreview} />;
+  const rail = <Rail session={session} groups={groups} panel={shown} pathname={pathname} phone={isMobile} onPick={pick} reopens={reopens} onReopen={reopen} onPreview={isMobile ? undefined : setPreview} />;
 
   const panelOpen = open || dragging;
-  // The panel hidden: one pointed at shows over the page; on an upright tablet, unpinned, always.
+  // The panel hidden: one pointed at shows over the page; on a tablet, unpinned, always.
   const overlay = !isMobile && (panelOpen ? floating : preview !== null);
   // Over the page on a tablet (issue #1000): touching the page closes it, and still does what it does there.
   // Menus and dialogs, the panel's too, are drawn outside the page; the header's button closes it itself.
@@ -344,7 +351,7 @@ export function NestedSidebar({
     >
       {rail}
       <div
-        className={cn(overlay ? "absolute top-0 left-full z-40 h-full w-72 border-r bg-app-panel shadow-lg" : "overflow-hidden", !overlay && !fromOverlay && "transition-[width] duration-200 ease-linear", !overlay && (panelOpen ? "w-72" : "w-0"), !overlay && !pinned && "upright-tablet:w-0")}
+        className={cn(overlay ? "absolute top-0 left-full z-40 h-full w-72 border-r bg-app-panel shadow-lg" : "overflow-hidden", !overlay && !fromOverlay && "transition-[width] duration-200 ease-linear", !overlay && (panelOpen ? "w-72" : "w-0"), !overlay && !pinned && "tablet:w-0")}
         aria-hidden={!panelOpen && !overlay}
         inert={!panelOpen && !overlay}
         data-testid={overlay ? "sidebar-overlay" : undefined}
@@ -493,6 +500,8 @@ function Rail({
   pathname,
   phone,
   onPick,
+  reopens,
+  onReopen,
   onPreview,
 }: {
   session: AppSession;
@@ -501,6 +510,9 @@ function Rail({
   pathname: string;
   phone: boolean;
   onPick: (section: Section) => void;
+  /** The panel closed: the section of the page you're on, opened again by its item. */
+  reopens: Section | null;
+  onReopen: (section: Section) => void;
   onPreview?: (section: Section) => void;
 }) {
   const { t } = useTranslation();
@@ -540,13 +552,23 @@ function Rail({
     const entry = ownerGroup?.entries.find((e) => e.panel === panel) ?? ownerGroup?.entries.find((e) => e.here && !e.panel);
     return entry?.pin && pins.includes(entry.pin) ? entry.id : owner;
   })();
+  // A group is where you are for its own panel, and for an entry's that isn't on the rail itself.
+  const isHere = (group: RailGroup) => reopens !== null && (group.panel === reopens || group.entries.some((entry) => entry.panel === reopens && !(entry.pin && pins.includes(entry.pin))));
+  const follow = (event: MouseEvent, here: boolean, panelOf: Section | undefined) => {
+    // In a new tab: the link as it is.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (here && reopens) {
+      event.preventDefault();
+      onReopen(reopens);
+    } else if (panelOf) onPick(panelOf);
+  };
   const groupItem = (group: RailGroup) => {
     const panelOf = group.panel;
     const element =
       panelOf && (phone || !group.link) ? (
-        <button type="button" onClick={() => onPick(panelOf)} data-testid={group.testId} />
+        <button type="button" onClick={() => (isHere(group) && reopens ? onReopen(reopens) : onPick(panelOf))} data-testid={group.testId} />
       ) : (
-        <Link {...(group.link as LinkProps)} onClick={() => panelOf && onPick(panelOf)} data-testid={group.testId} />
+        <Link {...(group.link as LinkProps)} onClick={(event) => follow(event, isHere(group), panelOf)} data-testid={group.testId} />
       );
     const active = group.id === "calendar" ? pathname === "/calendar" : marked === group.id;
     return <RailItem key={group.id} label={group.label} icon={group.icon} active={active} element={element} preview={panelOf} onPreview={onPreview} iconsOnly={iconsOnly} />;
@@ -557,7 +579,7 @@ function Rail({
       phone && entry.panel ? (
         <button type="button" onClick={() => onPick(entry.panel as Section)} data-testid={entry.testId} />
       ) : (
-        <Link {...entry.link} onClick={() => panelOf && onPick(panelOf)} data-testid={entry.testId} />
+        <Link {...entry.link} onClick={(event) => follow(event, !!entry.panel && entry.panel === reopens, panelOf)} data-testid={entry.testId} />
       );
     return <RailItem key={entry.id} label={entry.label} icon={entry.icon} active={marked === entry.id || (!entry.panel && entry.here)} element={element} pinned={entry.pin} preview={panelOf} onPreview={onPreview} iconsOnly={iconsOnly} />;
   };
@@ -767,7 +789,7 @@ function PanelClose() {
     </button>
   );
   if (isMobile || !canPin) return closeButton;
-  // On an upright tablet it closes by itself, unless pinned (issue #1000).
+  // On a tablet it closes by itself, unless pinned (issue #1000).
   return (
     <span className="flex shrink-0 items-center">
       <button
