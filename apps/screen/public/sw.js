@@ -100,25 +100,38 @@ async function frame(request) {
 
 // A template file: the kept copy, else the network (a file not kept yet).
 async function file(request, key) {
+  const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get("range") ?? "");
+  if (range) return part(request, key, range).catch(() => fetch(request));
   const hit = await caches.match(key, { cacheName: FILES });
-  return hit ? part(hit, request.headers.get("range")) : fetch(request);
+  return hit ?? fetch(request);
 }
 
+/** The last kept file read in parts: a video moved in is asked for again and again. */
+let open = null;
+
 /**
- * The part of a kept file that's asked for. A video moved in asks for the bytes from there: given the whole file
- * instead when it began from the network, the browser stops playing it for good.
+ * A part of a video or a sound. Given the whole file for it, or parts that
+ * come some from the network and some from here, a browser stops playing it
+ * for good: so what isn't kept yet is answered as what is, and one kept while
+ * it plays goes on.
  */
-async function part(response, range) {
-  const asked = /^bytes=(\d+)-(\d*)$/.exec(range ?? "");
-  if (!asked) return response;
-  const body = await response.blob();
-  const from = Number(asked[1]);
-  const to = Math.min(asked[2] ? Number(asked[2]) : Infinity, body.size - 1);
-  const headers = new Headers(response.headers);
-  if (from > to) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${body.size}` } });
-  headers.set("Content-Range", `bytes ${from}-${to}/${body.size}`);
+async function part(request, key, [asked, first, last]) {
+  if (open?.key !== key) {
+    const hit = await caches.match(key, { cacheName: FILES });
+    if (!hit) {
+      const { body, status, statusText, headers } = await fetch(request.url, { mode: "cors", credentials: "omit", headers: { Range: asked }, signal: request.signal });
+      return new Response(body, { status, statusText, headers });
+    }
+    open = { key, headers: hit.headers, body: await hit.blob() };
+  }
+  const { size, type } = open.body;
+  const from = Number(first);
+  const to = Math.min(last ? Number(last) : Infinity, size - 1);
+  if (from > to) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+  const headers = new Headers(open.headers);
+  headers.set("Content-Range", `bytes ${from}-${to}/${size}`);
   headers.set("Content-Length", String(to - from + 1));
-  return new Response(body.slice(from, to + 1, body.type), { status: 206, headers });
+  return new Response(open.body.slice(from, to + 1, type), { status: 206, headers });
 }
 
 /** Events' pictures (issue #947) as calendars showed them, the latest ones: each address names its bytes, so a copy never goes stale. */

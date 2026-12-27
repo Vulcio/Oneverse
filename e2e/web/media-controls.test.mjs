@@ -10,7 +10,7 @@ import { API, ONEVERSE, SCREEN, WEB, api, check, finish, signIn, stamp, stepper,
 import { syncDevice } from "../lib/sync-device.mjs";
 
 const tmp = mkdtempSync("/tmp/media-controls-");
-execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=10", "-f", "lavfi", "-i", "sine=frequency=440", "-t", "60", "-g", "10", `${tmp}/film.webm`]);
+execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=10,noise=alls=30:allf=t", "-f", "lavfi", "-i", "sine=frequency=440", "-t", "60", "-g", "10", "-c:v", "libvpx", "-b:v", "1M", "-deadline", "realtime", "-cpu-used", "8", `${tmp}/film.webm`]);
 execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=330", "-t", "30", `${tmp}/tone.wav`]);
 
 let page;
@@ -72,15 +72,15 @@ const browser = await chromium.launch();
 const devices = [];
 try {
   const errors = [];
-  const opened = async (viewport) => {
-    const one = await (await browser.newContext({ viewport })).newPage();
+  const opened = async (viewport, options) => {
+    const one = await (await browser.newContext({ viewport, ...options })).newPage();
     one.setDefaultTimeout(10_000);
     one.on("pageerror", (error) => errors.push(error.message));
     return one;
   };
   /** A screen paired with the set, its page never clicked: as a TV's browser is, no sound until it is. */
-  const screen = async (name) => {
-    const tv = await opened({ width: 1280, height: 720 });
+  const screen = async (name, options) => {
+    const tv = await opened({ width: 1280, height: 720 }, options);
     await tv.addInitScript(() => {
       const play = HTMLMediaElement.prototype.play;
       let clicked = false;
@@ -150,13 +150,12 @@ try {
     await tv.waitForFunction(() => { const one = document.querySelector(".sv-deck video"); return !one.paused && one.currentTime > 31 && one.currentTime < 36; });
   });
 
-  await step("moved to a part it hasn't read yet, once the screen has kept the file", async () => {
+  await step("moved to a part it hasn't read yet, its file begun from the network and since kept by the screen", async () => {
     await tv.waitForFunction(async () => {
       const kept = await (await caches.open("oneverse-screen-files")).keys();
       const playing = new URL(document.querySelector(".sv-deck video").currentSrc);
       return kept.some((one) => one.url === playing.origin + playing.pathname) && !!navigator.serviceWorker.controller;
     });
-
     for (const to of [50, 12, 44, 25]) {
       await video(tv, (one, to) => (one.currentTime = to), to);
       await tv.waitForFunction((to) => { const one = document.querySelector(".sv-deck video"); return !one.error && !one.seeking && one.readyState >= 2; }, to);
@@ -190,6 +189,24 @@ try {
     const [a, b] = await Promise.all([tv, late].map((one) => video(one, (two) => two.currentTime)));
     near("the late screen", b, a, 1);
     await late.context().close();
+  });
+
+  await step("a screen whose network fails it as the video is moved goes on by itself", async () => {
+    const weak = await screen("Weak", { serviceWorkers: "block" });
+    let failing = false;
+    let failed = 0;
+    await weak.route(/\/decks\/files\//, (route) => {
+      if (!failing || failed >= 2) return route.continue();
+      failed++;
+      return route.abort("connectionreset");
+    });
+    await weak.waitForFunction(() => document.querySelector(".sv-deck video")?.currentTime > 1);
+    failing = true;
+    await moveTo(45);
+    await weak.waitForFunction(() => { const one = document.querySelector(".sv-deck video"); return one.currentTime > 46 && !one.paused && !one.error; });
+    if (failed !== 2) throw new Error(`failed ${failed} times`);
+    near("the screen that failed", await video(weak, (one) => one.currentTime), await video(tv, (one) => one.currentTime), 1);
+    await weak.context().close();
   });
 
   await step("stopped at its beginning, started again", async () => {

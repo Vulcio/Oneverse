@@ -34,6 +34,8 @@ const follows = ({ playback }: MediaHere) => (playback ? { follows: playback.at 
 
 /** Nearer than this (seconds) to where it should be, it's left there: moving it would be seen, being there isn't. */
 const NEAR = 0.4;
+/** A file the network failed is begun again this many times, waiting longer each time: some 25 seconds in all. */
+const RETRIES = 4;
 /** YouTube's state of a video there but not begun. */
 const YT_CUED = 5;
 /** YouTube's player is asked where it is this often (ms): it doesn't say by itself. */
@@ -52,6 +54,9 @@ export function useMediaPlayer(ref: RefObject<HTMLMediaElement | null>, url: str
   const asked = playback ? JSON.stringify(playback) : null;
   const latest = useRef({ part, here });
   latest.current = { part, here };
+  /** How many times it was begun again after the network failed it. */
+  const retried = useRef({ url, times: 0 });
+  if (retried.current.url !== url) retried.current = { url, times: 0 };
 
   useEffect(() => {
     const media = ref.current;
@@ -75,12 +80,35 @@ export function useMediaPlayer(ref: RefObject<HTMLMediaElement | null>, url: str
       // At its end already: it stays there.
       else if (to < Math.min(part.end ?? Infinity, media.duration || Infinity)) void play();
     };
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    // A browser gives a file up for good once a part of it can't be read: begun again, it goes on from where it was.
+    const failed = () => {
+      if (media.error?.code !== MediaError.MEDIA_ERR_NETWORK || !url.startsWith("http") || retried.current.times >= RETRIES) return;
+      const at = media.currentTime;
+      const goesOn = () => {
+        if (!live) return;
+        if (playback) return follow();
+        media.currentTime = at;
+        void play();
+      };
+      retry = setTimeout(() => {
+        media.addEventListener("loadedmetadata", goesOn, { once: true });
+        // As another address: what the browser holds of this one is what failed.
+        const again = new URL(url);
+        again.searchParams.set("again", String(retried.current.times));
+        media.src = again.href;
+      }, 300 * 4 ** retried.current.times++);
+    };
+    media.addEventListener("error", failed);
+    if (media.error) failed();
     if (!playback) {
       if (!muted) void play();
     } else if (media.readyState >= media.HAVE_METADATA) follow();
     else media.addEventListener("loadedmetadata", follow, { once: true });
     return () => {
       live = false;
+      clearTimeout(retry);
+      media.removeEventListener("error", failed);
       media.removeEventListener("loadedmetadata", follow);
       for (const name of ["pointerup", "keydown"]) window.removeEventListener(name, heard);
     };
