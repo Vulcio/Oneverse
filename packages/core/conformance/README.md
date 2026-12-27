@@ -1,9 +1,10 @@
 # Shared test cases
 
 What `@oneverse/core` does, written down as cases every implementation must
-pass (issue #170): the web app and API (TypeScript, this package), and the
-native apps (Swift, Kotlin - #165). Each case is a function's arguments and
-the answer it must give. Three implementations, one behaviour.
+pass (issue #170): the web app and API (TypeScript, this package), the same
+code run inside the native apps' JavaScript engines (#171), and any part of
+it written natively there (Swift, Kotlin - #165). Each case is a function's
+arguments and the answer it must give. However many, one behaviour.
 
 The cases are chosen in `src/conformance/suites.ts`; the answers are this
 implementation's, written here by

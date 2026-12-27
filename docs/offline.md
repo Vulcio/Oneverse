@@ -27,9 +27,8 @@ nice to have; reading at the venue is essential.
    copy**. Audio is never downloaded by default.
 3. **Real-time collaboration someday, in the distant future.** Editing
    shared songs offline waits for it.
-4. **A mobile app is expected within six months, maybe sooner.** It will
-   be either native or React Native (not decided), so the sync protocol
-   must work for both (see [The mobile app](#the-mobile-app)).
+4. **A native app comes after 1.0** and uses the same sync protocol (see
+   [The mobile app](#the-mobile-app)).
 
 ## Where we start from
 
@@ -371,35 +370,18 @@ what a Yjs model would snapshot to.
 
 ## The mobile app
 
-Expected within six months, possibly sooner; native or React Native isn't
-decided. Either way, offline is its core feature (perform mode at the
-venue), so the sync design has to serve it from the start:
+A native Songverse app for iPad and iPhone, then Android, is planned after 1.0
+(#165, [ADR 0020](adr/0020-phone-apps-run-the-shared-song-code.md)). Offline is
+its core feature, so the sync design serves it from the start:
 
-- **The protocol is the API, documented.** The manifest, batch downloads,
-  changes feed and outbox rules are plain HTTP + JSON endpoints, described
-  in the OpenAPI docs the API already serves (`/api/docs`), so any client
-  can implement them. Anything a client needs to decide (what to keep
-  offline) is decided by the server's manifest, not reimplemented per
-  client.
+- **The protocol is the API, documented.** Sync, pins and outbox rules are plain
+  HTTP + JSON endpoints, described in the API's docs (`/api/docs`). What to keep
+  is decided by the server (`POST /offline/sync`), not by each client.
 - **The formats are specified:** `docs/song-document-v2.md`,
-  `docs/arrangement-document-v2.md`.
-- **Storage:** IndexedDB on the web; SQLite and the file system on mobile.
-  The same tables either way.
-
-What the choice changes:
-
-| | React Native (Expo) | Native (Swift + Kotlin) |
-|---|---|---|
-| Reuses from `@oneverse/core` | Everything in TypeScript: song and arrangement schemas, chord reading and transposition, chart layout (`layoutChordLine`), text import/export, i18n, the API client, and the web app's offline store logic | Nothing: all of it written twice more, and kept in step |
-| Offline storage | SQLite (expo-sqlite), files via expo-file-system | Core Data / Room, and the platforms' file APIs |
-| Chart rendering | Its own components, same layout data as the web | Its own, per platform |
-| Feel, platform APIs | Very good; native modules where needed | Best |
-
-Since the chart layout, chord logic and sync client are the hard,
-must-match parts, **React Native reuses most of what matters**. Whichever
-is chosen, Phase 1's sync logic goes in core, as plain functions over a
-storage interface, so a React Native app gets it for free. A native app
-would port it from there.
+  `docs/arrangement-document-v2.md`. The app reads them with `@oneverse/core`
+  itself, run inside the app.
+- **Storage:** IndexedDB on the web; SQLite and the file system in the app. The
+  same kinds of records either way (`offline/` in core).
 
 ## Rough sizes
 
