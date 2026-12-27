@@ -1018,7 +1018,7 @@ const LYRICS_IN_PANEL = 10;
  * back to these.
  */
 function LibraryPanel({ title, pathname, songbooks, songbookCount, phone, onPick }: { title: string; pathname: string; songbooks: RailEntry[]; songbookCount: number; phone: boolean; onPick: (section: Section) => void }) {
-  const onSong = /^\/library\/(?!(new|songs|artists|requests|progressions|bin)(\/|$))[^/]+/.test(pathname);
+  const onSong = /^\/library\/(?!(new|songs|artists|tags|requests|progressions|bin)(\/|$))[^/]+/.test(pathname);
   const [listing, setListing] = useState(false);
   useEffect(() => setListing(false), [pathname]);
   if (onSong && !listing) return <SongListPanel library={title} pathname={pathname} onBack={() => setListing(true)} />;

@@ -30,6 +30,8 @@ await step("Library > Tags lists the tags in use, by group, with how many songs"
   await page.getByTestId("library-sections").getByRole("link", { name: "Tags" }).click();
   await page.waitForURL(`${WEB}/library/tags`);
   await page.getByRole("heading", { name: "Tags", level: 1 }).waitFor();
+  // The Library's sections stay in the sidebar, Tags among them.
+  await page.getByTestId("library-sections").getByRole("link", { name: "Tags" }).and(page.locator("[aria-current=page]")).waitFor();
   const card = (name) => page.getByTestId("tag-group").filter({ has: page.getByRole("heading", { name, exact: true }) });
   const seasons = card("Season");
   await seasons.getByRole("link", { name: `Christmas ${counts.get("tag_christmas")}`, exact: true }).waitFor();
