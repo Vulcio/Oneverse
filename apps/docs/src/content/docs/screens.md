@@ -145,6 +145,7 @@ While a video or a sound is on the screens, a file's or YouTube's, the operator'
 - The bar shows the time played, and on its right the time left. Drag it to go anywhere, playing or paused.
 - **Speed**, from 0.5× to 2×, and **Without its sound**.
 - For a YouTube video, its subtitles: **Subtitles off**, or one of the languages the video has them in. They're off until you pick one.
+- For a video file, the languages it's heard in and its subtitles, when [the set has some for it](/sets/#a-videos-languages-and-subtitles). It plays its original language, without subtitles, until you pick others.
 
 It plays on the screens, not on your device, and every screen keeps to the same place, one that comes on late too. The screens say where they are: until one does, there's no bar. "Playing without its sound" means nobody has clicked that screen's page since it opened: click it once, or press a key of its remote. In a set that moves on by itself, the time waits while the video is paused, and follows where you move it. What you changed lasts until another slide is shown.
 

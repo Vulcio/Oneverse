@@ -95,7 +95,8 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Screens and the Bible
 
-- Run the video or the sound that's on the screens from the operator's view or Live, a file's or YouTube's: pause, stop, start again, move in it, change its speed, turn its sound off, and pick YouTube's subtitles or none (see [Running a video or a sound](/screens/#running-a-video-or-a-sound)).
+- Run the video or the sound that's on the screens from the operator's view or Live, a file's or YouTube's: pause, stop, start again, move in it, change its speed, turn its sound off, and pick its subtitles or none (see [Running a video or a sound](/screens/#running-a-video-or-a-sound)).
+- A video file in several languages, or with subtitles: they're found in the file as you add it, or added from others, and picked while it's on the screens (see [A video's languages and subtitles](/sets/#a-videos-languages-and-subtitles)).
 - Coming events on a screen, around the words or alone in a lobby: a **Calendar** widget for templates, as a list, a week, by type of event in its colour, one line going by along the bottom, or one event at a time with its picture large. It follows each change at once (see [A calendar of coming events](/screens/#a-calendar-of-coming-events)).
 - Set up a first screen in minutes; templates with calmer built-in effects, bigger words and settings that hide when they have no effect.
 - Screens keep going when the network drops, and their keys can move the slides for everyone.

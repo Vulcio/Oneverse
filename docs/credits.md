@@ -15,6 +15,7 @@ Oneverse stands on a lot of open-source work. Thank you to everyone behind:
 | [pdf.js](https://mozilla.github.io/pdf.js/) | Reading a PDF chart's words and chords, with where they are on the page | Apache-2.0 |
 | [Tesseract.js](https://tesseract.projectnaptha.com) | Reading the words and chords in a scan or a photo of a chart | Apache-2.0 |
 | [libheif](https://github.com/strukturag/libheif) with [libde265](https://github.com/strukturag/libde265), as [libheif-js](https://github.com/catdad-experiments/libheif-js) | Reading an iPhone's HEIC photos, in the browser | LGPL-3.0 |
+| [Mediabunny](https://mediabunny.dev) | Reading a video's other languages out of its file, in the browser | MPL-2.0 |
 | [mtx-decompressor](https://www.npmjs.com/package/mtx-decompressor) | Reading the fonts inside PowerPoint files | MPL-2.0 |
 | [Apache POI](https://poi.apache.org) | The definitions of PowerPoint's ready-made shapes, from the ECMA-376 standard ([licence](../apps/api/licenses/apache-poi-LICENSE.txt)) | Apache-2.0 |
 | [PptxGenJS](https://gitbrent.github.io/PptxGenJS/) and [@pdfme/pdf-lib](https://github.com/pdfme/pdf-lib) | Saving a deck as PowerPoint, and a set as PDF; the PDFs the end-to-end tests read | MIT |

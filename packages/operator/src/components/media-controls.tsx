@@ -1,4 +1,4 @@
-import { deckVideoTime, MEDIA_SPEEDS, mediaPositionAt, playbackOn, type MediaPlayback, type ScreenSlide, type SyncPresenting } from "@oneverse/core";
+import { deckVideoTime, getLanguageDisplayName, originalAudio, playedAudio, VIDEO_OWN_AUDIO, MEDIA_SPEEDS, mediaPositionAt, playbackOn, type MediaPlayback, type ScreenSlide, type SyncPresenting, type VideoTrack } from "@oneverse/core";
 import { Music, Pause, Play, RotateCcw, Square, Video, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,11 +11,12 @@ import { useServerNow } from "../lib/server-now";
 /**
  * The video or the sound of the slide on the screens (issue #995), YouTube's
  * or a file: paused, played again, stopped at its start, started again, moved
- * in, slower or faster, without its sound, with YouTube's subtitles. It plays
- * on the screens only, which say where it is. Nothing when the slide has none.
+ * in, slower or faster, without its sound, in another language, with
+ * subtitles. It plays on the screens only, which say where it is. Nothing
+ * when the slide has none.
  */
 export function MediaControls({ slides, presenting, disabled = false, onPresent, className }: { slides: readonly ScreenSlide[]; presenting: SyncPresenting | null; disabled?: boolean; onPresent: (presenting: SyncPresenting) => void; className?: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { played: said, canPresent, offset } = useLive();
   const now = useServerNow();
   /** Where the bar is being dragged to. */
@@ -41,13 +42,18 @@ export function MediaControls({ slides, presenting, disabled = false, onPresent,
   const speed = asked?.speed ?? 1;
   const muted = asked?.muted ?? !!plays.muted;
   const captions = asked?.captions ?? "";
-  // One language once: YouTube may have both people's subtitles and its own in it.
-  const languages = [...new Map((told?.captions ?? []).map((one) => [one.language, one])).values()];
+  const called = ({ language, name }: Pick<VideoTrack, "language" | "name">) => [getLanguageDisplayName(language, i18n.language), name].filter(Boolean).join(", ");
+  // YouTube's, as a screen says them, one language once: it may have both people's subtitles and its own in it. A file's go with it (issue #996).
+  const languages: { language: string; name: string }[] = plays.kind === "youtube" ? [...new Map((told?.captions ?? []).map((one) => [one.language, one])).values()] : (plays.tracks?.captions ?? []).map((one) => ({ language: one.file, name: called(one) }));
+  /** What a file is heard in, the original first. */
+  const original = originalAudio(plays.tracks ?? {}) ?? VIDEO_OWN_AUDIO;
+  const ownLanguage = plays.tracks?.language;
+  const heardIn = [{ audio: VIDEO_OWN_AUDIO, name: ownLanguage ? called({ language: ownLanguage }) : null }, ...(plays.tracks?.audio ?? []).map((one) => ({ audio: one.file, name: called(one) }))].sort((a, b) => Number(b.audio === original) - Number(a.audio === original));
   const off = disabled || !canPresent;
 
   const from = slides.findIndex((one) => one.deck?.slideId === slideId);
   const to = from + slides.filter((one) => one.deck?.slideId === slideId).length - 1;
-  const ask = (change: Partial<Pick<MediaPlayback, "playing" | "position" | "speed" | "muted" | "captions">>) => {
+  const ask = (change: Partial<Pick<MediaPlayback, "playing" | "position" | "speed" | "muted" | "captions" | "audio">>) => {
     // The time as it's pressed, not the one shown, a moment old.
     const at = Math.round(Date.now() + (offset ?? 0));
     onPresent({
@@ -55,6 +61,7 @@ export function MediaControls({ slides, presenting, disabled = false, onPresent,
       playback: {
         ...(asked?.muted !== undefined && { muted: asked.muted }),
         ...(captions && { captions }),
+        ...(asked?.audio && { audio: asked.audio }),
         speed,
         playing,
         position: Math.round((line ? mediaPositionAt(line, part, at) : start) * 100) / 100,
@@ -126,7 +133,16 @@ export function MediaControls({ slides, presenting, disabled = false, onPresent,
         <Button type="button" size="icon" variant={muted ? "secondary" : "outline"} className="size-10" disabled={off} aria-pressed={muted} onClick={() => ask({ muted: !muted })} aria-label={t("screens.media.mute")} title={t("screens.media.mute")} data-testid="media-mute">
           {muted ? <VolumeX /> : <Volume2 />}
         </Button>
-        {plays.kind === "youtube" ? (
+        {heardIn.length > 1 ? (
+          <NativeSelect value={playedAudio(plays.tracks ?? {}, asked?.audio) ?? VIDEO_OWN_AUDIO} disabled={off} onChange={(event) => ask({ audio: event.target.value === original ? undefined : event.target.value })} aria-label={t("screens.media.audio")} title={t("screens.media.audio")} data-testid="media-audio">
+            {heardIn.map(({ audio, name }) => (
+              <option key={audio} value={audio}>
+                {audio === original ? (name ? t("screens.media.audioInOriginal", { language: name }) : t("screens.media.audioOriginal")) : name ? t("screens.media.audioIn", { language: name }) : t("screens.media.audioOwn")}
+              </option>
+            ))}
+          </NativeSelect>
+        ) : null}
+        {plays.kind === "youtube" || languages.length > 0 ? (
           <NativeSelect value={captions} disabled={off || languages.length === 0} onChange={(event) => ask({ captions: event.target.value || undefined })} aria-label={t("screens.media.captions")} title={t("screens.media.captions")} data-testid="media-captions">
             <option value="">{t(told && languages.length === 0 ? "screens.media.noCaptions" : "screens.media.captionsOff")}</option>
             {languages.map(({ language, name }) => (

@@ -84,6 +84,25 @@ r = await send(leader, film.id, clip, "video/webm", "welcome.webm");
 check("…and a file again", one(r, film.id)?.deck.media.youtube === undefined && (await view(film.id)).deck.document.slides[0].elements[0].kind === "video", JSON.stringify(r.body).slice(0, 300));
 
 r = await call(leader, "PATCH", `${items}/${film.id}`, { media: { shown: { kind: "video", start: 0.2, end: 0.7, duration: 1 } } });
+// --- its languages and subtitles (issue #996)
+const srt = Buffer.from("1\r\n00:00:00,100 --> 00:00:00,900\r\nD\xe9j\xe0 <i>vu</i>\r\n", "latin1");
+r = await send(leader, film.id, srt, "application/x-subrip", "clip.fr.srt", "?track=captions&language=fre");
+const sound = readFileSync((execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=500", "-t", "1", `${tmp}/dub.ogg`]), `${tmp}/dub.ogg`));
+const dubbed = await send(leader, film.id, sound, "audio/ogg", "dub.ogg", "?track=audio&language=es&name=Dub&original=true");
+shown = await view(film.id);
+const spoken = () => shown.deck.document.slides[0].elements[0];
+check("subtitles and another language go with a video", r.status === 201 && dubbed.status === 201 && spoken().captions?.[0].language === "fr" && spoken().audio?.[0].name === "Dub" && spoken().audio[0].original === true, JSON.stringify([r.body.message, dubbed.body.message, spoken()]));
+const written = await fetch(shown.deck.files.find((file) => file.id === spoken().captions[0].file).url);
+check("…the subtitles kept as WebVTT, their accents right", (await written.clone().text()).includes("00:00:00.100 --> 00:00:00.900\nDéjà vu"), await written.text());
+check("subtitles that aren't are refused", (await send(leader, film.id, Buffer.from("hello"), "text/plain", "a.srt", "?track=captions&language=fr")).status === 400);
+check("…and a track without its language", (await send(leader, film.id, srt, "text/plain", "a.srt", "?track=captions")).status === 400);
+check("…or for photos", (await send(leader, gallery.id, srt, "text/plain", "a.srt", "?track=captions&language=fr")).status === 400);
+r = await call(leader, "PATCH", `${items}/${film.id}`, { media: { tracks: { language: "en", audio: [{ file: spoken().audio[0].file, language: "pt-BR" }, { file: "someone-elses", language: "fr" }] } } });
+shown = await view(film.id);
+check("a language put right, the subtitles taken off with their file, one that isn't its own ignored", r.status === 200 && spoken().language === "en" && spoken().audio.length === 1 && spoken().audio[0].language === "pt-BR" && !spoken().captions && shown.deck.files.length === 2, JSON.stringify([r.body.message, spoken()]));
+r = await call(leader, "PATCH", `${items}/${film.id}`, { media: { shown: { kind: "video", end: 0.7 } } });
+shown = await view(film.id);
+check("…kept as the video is changed", spoken().audio?.length === 1 && spoken().end === 0.7);
 check("…its in and out points to a tenth of a second", (await view(film.id)).deck.document.slides[0].elements[0].end === 0.7, JSON.stringify(r.body).slice(0, 300));
 
 // --- audio (issue #909)

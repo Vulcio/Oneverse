@@ -1,10 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
-import { arrangeSetMedia, deckFileIds, readDeckDocument, readSetMedia, SET_MEDIA_FILES, SET_PHOTOS_MAX, SET_TRACKS_MAX, setMediaDocument, setMediaOf, setMediaWithFile, type AddSetMediaFromMediaRequest, type ChangeSetMedia, type DeckDocument, type MediaCollectionChanges, type SetMedia } from "@oneverse/core";
+import { arrangeSetMedia, CAPTIONS_MAX_BYTES, decodeSongFile, deckFileIds, readCaptions, setVideoTracks, trackLanguageCode, VIDEO_AUDIO_MAX, VIDEO_CAPTIONS_MAX, withVideoTracks, writeCaptions, readDeckDocument, readSetMedia, SET_MEDIA_FILES, SET_PHOTOS_MAX, SET_TRACKS_MAX, setMediaDocument, setMediaOf, setMediaWithFile, type AddSetMediaFromMediaRequest, type ChangeSetMedia, type DeckDocument, type MediaCollectionChanges, type SetMedia, type SetMediaUpload, type VideoTracks } from "@oneverse/core";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
-import type { UploadedDiskFile } from "../common/uploads.js";
-import { MEDIA_TAKES, mediaFileType } from "../decks/deck-files.js";
+import { readUpload, type UploadedDiskFile } from "../common/uploads.js";
+import { CAPTIONS_TYPE, MEDIA_TAKES, mediaFileType } from "../decks/deck-files.js";
 import { lockDeck } from "../decks/deck-history.js";
 import { collectionChanges, withCollectionOrder, type CollectionDiff, type FileSlide } from "../media/collection-changes.js";
 import { MediaCollectionsService } from "../media/media-collections.service.js";
@@ -46,12 +46,12 @@ export class SetMediaService {
     return (await tx.deck.create({ data: { name, document: json(setMediaDocument(null, shown)), setMedia: json(shown), ...setMediaOwner(set) }, select: { id: true } })).id;
   }
 
-  /** Its name, how it's shown or played, its photos' or tracks' order, those taken out. */
-  async change(deckId: string | null, { name, shown, order, removed }: ChangeSetMedia): Promise<void> {
+  /** Its name, how it's shown or played, its photos' or tracks' order, those taken out; the languages and subtitles its video keeps. */
+  async change(deckId: string | null, { name, shown, order, removed, tracks }: ChangeSetMedia): Promise<void> {
     await this.save(deckId, async (_tx, document, media) => {
       if (shown && shown.kind !== media.kind) throw new BadRequestException("Photos stay photos, a video a video, and audio audio");
       const next = shown ?? media;
-      return { name, media: next, document: arrangeSetMedia(document, { order, removed }) };
+      return { name, media: next, document: tracks ? keptTracks(document, tracks) : arrangeSetMedia(document, { order, removed }) };
     });
   }
 
@@ -59,8 +59,8 @@ export class SetMediaService {
     await this.quota.assertCanStoreOn(user.id, set, bytes);
   }
 
-  /** A photo or a track, last; or the video, in the place of the one there was. `seconds`: a track's length, as its sender's browser read it. */
-  async addFile(user: AuthenticatedUser, set: SetRow, deckId: string, file: UploadedDiskFile, seconds?: number): Promise<void> {
+  /** A photo or a track, last; or the video, in the place of the one there was. `seconds`: a track's length, `language`: a video's own sound's, as its sender's browser read them. */
+  async addFile(user: AuthenticatedUser, set: SetRow, deckId: string, file: UploadedDiskFile, { seconds, language }: SetMediaUpload = {}): Promise<void> {
     const media = readSetMedia((await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { setMedia: true } }))?.setMedia);
     if (!media) throw notMedia();
     const kind = SET_MEDIA_FILES[media.kind];
@@ -80,8 +80,47 @@ export class SetMediaService {
       });
       // A file put in place of a YouTube video: it's the file from now on.
       const shown = now.kind === "video" ? { ...now, youtube: undefined } : now;
-      return { media: shown, document: setMediaWithFile(document, shown, { id, filename, seconds }) };
+      return { media: shown, document: setMediaWithFile(document, shown, { id, filename, seconds, language: trackLanguageCode(language) ?? undefined }) };
     });
+  }
+
+  /** Another language its video is heard in, or subtitles for it (issue #996): a file of its own beside the video's. */
+  async addTrack(user: AuthenticatedUser, set: SetRow, deckId: string, file: UploadedDiskFile, { track, language, name, original }: SetMediaUpload): Promise<void> {
+    const code = trackLanguageCode(language);
+    if (!code) throw new BadRequestException(["language must be a language's code, like fr or pt-BR"]);
+    const kept = track === "captions" ? await this.keepCaptions(user, set, file) : await this.keepSound(user, set, file);
+    await this.save(deckId, async (tx, document, media) => {
+      const now = setVideoTracks(document);
+      if (!now) throw new BadRequestException("Languages and subtitles go with a video's file: add it first");
+      const [audio, captions] = [now.audio ?? [], now.captions ?? []];
+      if (track === "captions" ? captions.length >= VIDEO_CAPTIONS_MAX : audio.length >= VIDEO_AUDIO_MAX) throw new ConflictException(track === "captions" ? `A video has up to ${VIDEO_CAPTIONS_MAX} subtitles` : `A video is heard in up to ${VIDEO_AUDIO_MAX} other languages`);
+      const { id } = await tx.deckFile.create({ data: { deckId, ...kept, filename: file.originalname.slice(0, 200), uploadedByUserId: user.id }, select: { id: true } });
+      const added = { file: id, language: code, ...(name && { name }) };
+      if (track === "captions") return { media, document: withVideoTracks(document, { ...now, captions: [...captions, added] }) };
+      // One original at most: the last said to be.
+      const others = original ? audio.map(({ file, language, name }) => ({ file, language, ...(name && { name }) })) : audio;
+      return { media, document: withVideoTracks(document, { ...now, audio: [...others, { ...added, ...(original && { original: true as const }) }] }) };
+    });
+  }
+
+  private async keepSound(user: AuthenticatedUser, set: SetRow, file: UploadedDiskFile) {
+    const type = mediaFileType("sound", file.mimetype);
+    if (!type) throw new BadRequestException(MEDIA_TAKES.sound);
+    if (file.size > type.limit) throw new PayloadTooLargeException(`This file is over ${Math.round(type.limit / 1024 / 1024)} MB`);
+    await this.assertRoom(user, set, file.size);
+    const stored = await this.storage.putUpload(file, type.mimeType);
+    return { kind: "sound", storageKey: stored.hash, mimeType: type.mimeType, sizeBytes: stored.sizeBytes };
+  }
+
+  /** Kept as WebVTT in UTF-8, whatever it came as. */
+  private async keepCaptions(user: AuthenticatedUser, set: SetRow, file: UploadedDiskFile) {
+    if (file.size > CAPTIONS_MAX_BYTES) throw new PayloadTooLargeException(`Subtitles are up to ${CAPTIONS_MAX_BYTES / 1024 / 1024} MB`);
+    const cues = readCaptions(decodeSongFile(await readUpload(file)) ?? "");
+    if (cues.length === 0) throw new BadRequestException("There are no subtitles in this file: it's an SRT or a VTT file");
+    const written = Buffer.from(writeCaptions(cues), "utf8");
+    await this.assertRoom(user, set, written.length);
+    const stored = await this.storage.put(written, CAPTIONS_TYPE);
+    return { kind: "captions", storageKey: stored.hash, mimeType: CAPTIONS_TYPE, sizeBytes: written.length };
   }
 
   /**
@@ -225,6 +264,15 @@ export class SetMediaService {
     });
     await this.storage.deleteUnreferenced(released);
   }
+}
+
+/** The languages and subtitles of `document`'s video that `kept` names, as it now says them: only those it has already. */
+function keptTracks(document: DeckDocument, kept: VideoTracks): DeckDocument {
+  const now = setVideoTracks(document);
+  if (!now) return document;
+  const has = (list: { file: string }[] | undefined) => new Set(list?.map((one) => one.file));
+  const [audio, captions] = [has(now.audio), has(now.captions)];
+  return withVideoTracks(document, { language: kept.language, audio: kept.audio?.filter((one) => audio.has(one.file)), captions: kept.captions?.filter((one) => captions.has(one.file)) });
 }
 
 function assertFits({ kind }: SetMedia, count: number): void {

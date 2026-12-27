@@ -5,8 +5,8 @@ import { DeckCalendarSchema } from "../slides/calendar.js";
 import { optional, queryBoolean, queryInt } from "./fields.js";
 import { SetlistItemPassageSchema } from "./sets.js";
 
-/** What a deck's files are (issue #646): pictures, videos and sounds its slides show, the file they were made from, fonts that came with it, and HTML presentations (issue #768). */
-export const DECK_FILE_KINDS = ["picture", "video", "sound", "source", "font", "html", "shader"] as const;
+/** What a deck's files are (issue #646): pictures, videos and sounds its slides show, the file they were made from, fonts that came with it, HTML presentations (issue #768), and videos' subtitles (issue #996). */
+export const DECK_FILE_KINDS = ["picture", "video", "sound", "source", "font", "html", "shader", "captions"] as const;
 export type DeckFileKind = (typeof DECK_FILE_KINDS)[number];
 
 const name = z.string().trim().min(1).max(DECK_LIMITS.name);

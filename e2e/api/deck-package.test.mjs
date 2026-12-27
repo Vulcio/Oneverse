@@ -3,6 +3,8 @@
 // quiz, its brand's colours written in; added after a deck's own slides, its map under theirs; what isn't
 // one, or holds several decks, refused with why; a file that says it's something else left out.
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { API, api, call, check, finish, stamp, user } from "../lib/harness.mjs";
 
@@ -105,5 +107,25 @@ const made = await open(other, spare.id, zip({ "manifest.json": entries["manifes
 const pictures = made?.files?.filter((one) => one.kind === "picture") ?? [];
 const kept = pictures[0] && (await (await fetch(pictures[0].url)).text());
 check("a picture that's a page is left out and counted, an SVG cleaned of its script", made?.importing?.state === "done" && made.importing.leftOut?.pictures === 1 && pictures.length === 1 && made.document.slides[0].elements.length === 1 && kept.includes("<rect") && !kept.includes("script"), JSON.stringify([made?.importing, kept]));
+
+// --- a set's video in two languages, with subtitles (issue #996), made a presentation
+const tmp = mkdtempSync("/tmp/deck-package-");
+execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10", "-t", "1", `${tmp}/film.webm`]);
+execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine", "-t", "1", `${tmp}/dub.ogg`]);
+const set = await api(maker, "POST", "/setlists", { name: `Deck file set ${stamp}` });
+const film = (await api(maker, "POST", `/setlists/${set.id}/items`, { media: { name: "Film", shown: { kind: "video" } } })).items[0];
+const media = `/setlists/${set.id}/items/${film.id}/media`;
+for (const [query, body, name, type] of [["", readFileSync(`${tmp}/film.webm`), "film.webm", "video/webm"], ["?track=audio&language=fr", readFileSync(`${tmp}/dub.ogg`), "dub.ogg", "audio/ogg"], ["?track=captions&language=fr", "00:00.000 --> 00:01.000\nBonjour", "film.vtt", "text/vtt"]]) {
+  r = await upload(maker, `${media}${query}`, body, name, type);
+  check(`(${name} sent)`, r.status === 201, JSON.stringify(r.body).slice(0, 300));
+}
+await api(maker, "POST", `/setlists/${set.id}/items/${film.id}/slides`);
+const filmFile = Buffer.from(await (await fetch((await api(maker, "POST", `/decks/${film.deck.id}/download`)).url)).arrayBuffer());
+const dubbed = await open(other, (await api(other, "POST", "/decks", { name: "Film" })).id, filmFile, "Film.oneverse");
+const video = dubbed?.document?.slides[0]?.elements[0];
+const kindOf = (id) => dubbed.files.find((file) => file.id === id)?.kind;
+check("a video keeps its languages and subtitles", !dubbed?.importing?.leftOut && kindOf(video?.audio?.[0].file) === "sound" && kindOf(video?.captions?.[0].file) === "captions" && video.captions[0].language === "fr", JSON.stringify([dubbed?.importing, video]));
+r = await call(other, "PATCH", `/decks/${dubbed.id}`, { document: { ...dubbed.document, slides: [{ ...dubbed.document.slides[0], elements: [{ ...video, captions: [{ ...video.captions[0], file: video.file }] }] }] } });
+check("…which can't be a file of another kind", r.status === 400, JSON.stringify(r.body).slice(0, 200));
 
 finish();

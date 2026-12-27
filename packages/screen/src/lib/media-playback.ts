@@ -47,9 +47,10 @@ const YOUTUBE_DOES_MS = 700;
  * A video or an audio file, playing as soon as it's there, with its sound
  * unless `muted`: a browser plays none until someone has clicked the page, so
  * it goes on without it until then, rather than not at all. Run by whoever
- * presents when there's `here`.
+ * presents when there's `here`; `unheard`, whether the sound played beside it
+ * was refused.
  */
-export function useMediaPlayer(ref: RefObject<HTMLMediaElement | null>, url: string, muted: boolean, part: Part, here: MediaHere | null) {
+export function useMediaPlayer(ref: RefObject<HTMLMediaElement | null>, url: string, muted: boolean, part: Part, here: MediaHere | null, unheard?: () => boolean) {
   const playback = here?.playback ?? null;
   const asked = playback ? JSON.stringify(playback) : null;
   const latest = useRef({ part, here });
@@ -122,7 +123,7 @@ export function useMediaPlayer(ref: RefObject<HTMLMediaElement | null>, url: str
       const { here } = latest.current;
       if (!here?.report || media.readyState < media.HAVE_METADATA) return;
       const { duration } = media;
-      here.report({ slide: here.slide, element: here.element, playing: !media.paused && !media.ended, position: media.currentTime, duration: Number.isFinite(duration) ? duration : null, speed: media.playbackRate, ...follows(here), ...(media.muted && !muted && { silent: true as const }) });
+      here.report({ slide: here.slide, element: here.element, playing: !media.paused && !media.ended, position: media.currentTime, duration: Number.isFinite(duration) ? duration : null, speed: media.playbackRate, ...follows(here), ...(((media.muted && !muted) || unheard?.()) && { silent: true as const }) });
     };
     const events = ["loadedmetadata", "play", "pause", "seeked", "ended", "ratechange", "volumechange"];
     for (const event of events) media.addEventListener(event, say);

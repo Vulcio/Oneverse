@@ -1,5 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import { DECK_FILE_EXTENSION, HTML_DECK_LIMITS, ISF_MAX_SOURCE, type DeckFileKind } from "@oneverse/core";
+import { CAPTIONS_MAX_BYTES, DECK_FILE_EXTENSION, HTML_DECK_LIMITS, ISF_MAX_SOURCE, type DeckFileKind } from "@oneverse/core";
 import { isOldOffice } from "./ppt-container.js";
 import { isValidAddress, signAddress } from "../common/utils/signed-address.js";
 
@@ -9,7 +9,7 @@ const expiry = (now: number) => (Math.floor(now / DAY_MS) + 2) * DAY_MS;
 const apiOrigin = () => new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
 
 /** The largest of each kind a deck takes (issue #646). */
-export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, ppt: 200 * 1024 * 1024, odp: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024, html: HTML_DECK_LIMITS.bytes, shader: ISF_MAX_SOURCE, oneverse: 2 * 1024 * 1024 * 1024 } as const;
+export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, ppt: 200 * 1024 * 1024, odp: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024, html: HTML_DECK_LIMITS.bytes, shader: ISF_MAX_SOURCE, captions: CAPTIONS_MAX_BYTES, oneverse: 2 * 1024 * 1024 * 1024 } as const;
 /** The most pages a PDF is made into: a deck's own limit. */
 export const DECK_PDF_PAGES = 200;
 
@@ -101,6 +101,9 @@ export function pptxMediaType(name: string): { kind: "video" | "sound"; mimeType
   }
 }
 
+/** Subtitles (issue #996): written again as WebVTT, whatever they came as. */
+export const CAPTIONS_TYPE = "text/vtt";
+
 const FONT_TYPES = new Set(["font/ttf", "font/otf", "font/woff", "font/woff2"]);
 
 /** The type a file that came in with a deck's own (issue #848) is kept as, or null for one its kind can't be. An SVG is a brand's logo, to be cleaned again. */
@@ -109,6 +112,7 @@ export function broughtFileType(kind: string, mimeType: string): string | null {
   if (kind === "font") return FONT_TYPES.has(type) ? type : null;
   if (kind === "html") return "text/html";
   if (kind === "shader") return "text/plain";
+  if (kind === "captions") return CAPTIONS_TYPE;
   if (kind === "picture" && type === "image/svg+xml") return type;
   return kind === "picture" || kind === "video" || kind === "sound" ? (deckFileType(kind, type)?.mimeType ?? null) : null;
 }
@@ -163,7 +167,7 @@ export function presentDeckFiles(files: { id: string; kind: string; storageKey: 
 }
 
 /** The files a slide shows (not the file it was made from): its pictures, videos, sounds, fonts and filters, what a set and a card carry. */
-export const DECK_SHOWN_KINDS: string[] = ["picture", "video", "sound", "font", "html", "shader"];
+export const DECK_SHOWN_KINDS: string[] = ["picture", "video", "sound", "font", "html", "shader", "captions"];
 
 /** A picture's size in pixels; null when its file doesn't say. Refused when it can't be read. */
 export async function pictureSize(buffer: Buffer): Promise<{ width: number; height: number } | null> {

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { hasFeature } from "../features/features.js";
-import { type AddSetMediaFromMediaRequest, type MediaCollectionChanges, artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readAutoNext, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, readSetMedia, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { type AddSetMediaFromMediaRequest, type MediaCollectionChanges, artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, type SetMediaUpload, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readAutoNext, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, readSetMedia, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { UploadedDiskFile } from "../common/uploads.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -756,10 +756,11 @@ export class SetlistsService {
     await this.media.assertRoom(user, set, bytes);
   }
 
-  /** A photo or a track at the end of its item, or a video item's file (issue #906). */
-  async addMedia(user: AuthenticatedUser, setlistId: string, itemId: string, file: UploadedDiskFile, seconds?: number) {
+  /** A photo or a track at the end of its item, a video item's file (issue #906), or a language or subtitles of its video (issue #996). */
+  async addMedia(user: AuthenticatedUser, setlistId: string, itemId: string, file: UploadedDiskFile, about: SetMediaUpload = {}) {
     const { set, deckId } = await this.mediaItem(user, setlistId, itemId);
-    await this.media.addFile(user, set, deckId, file, seconds);
+    if (about.track) await this.media.addTrack(user, set, deckId, file, about);
+    else await this.media.addFile(user, set, deckId, file, about);
     await announceSetChanged(setlistId);
     return this.findOne(user, setlistId);
   }

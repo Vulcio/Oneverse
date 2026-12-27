@@ -34,6 +34,8 @@ import { cuesFromChords, downbeatShift, recordingBars, recordingChordSymbol, rec
 import { clickGrid, shiftRecordingBeat } from "../recording/click-grid.js";
 import { applyLiveOp, cueItem, cueTarget, liveSessionAt, mayCue, mayPresent, mayRoute } from "../live/index.js";
 import { formatTimer, orderScreenSets, pickDaySet, timerColors, lyricSlides, lyricSlideLines, screenChordLabel, screenAutoTextSize, screenSectionKind, screenTextEffects, screenShowsChart, screenWidgetShows, screenSectionText, ScreenSectionStyleSchema, slideAtPosition, sungAtPosition, textSlides, passageSlides, slideKey, normalizeScreenCode, screenCodeFromQr, composeScreenTheme, filterScreenTemplates, placeScreenWidget, readScreenEffects, readScreenTemplate, readScreenTimer, resolveScreenTheme, screenBaseColor, splitScreenTheme, screenWidgetLayer, SCREEN_LAYOUT_PRESETS, SCREEN_THEME_TEMPLATES, ScreenWidgetSchema, screenQrPayload, screenSlideCount, screenThemeContrast, sectionEnergy, readIsf, readIsfValues, readScreenReport, screenTier, shaderControlValue, advanceShaderClock, reactionLevel } from "../screens/index.js";
+import { captionsAt, readCaptions } from "../slides/captions.js";
+import { playedAudio, type VideoTracks } from "../slides/video-tracks.js";
 import { deckColor, deckFileIds, deckListMarkers, deckSlideLines, deckSlideName, deckSlides, readDeckDocument, type DeckParagraph } from "../slides/index.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
@@ -4203,6 +4205,28 @@ export const CONFORMANCE: ConformanceArea[] = [
         params: ["deck"],
         run: (json: unknown) => deckFileIds(readDeckDocument(json)),
         cases: [{ name: "a background used twice and a picture", args: [DECK] }],
+      },
+      captionsAt: {
+        about: "What a video file's subtitles say so many seconds into it (issue #996), from the file's own text, SubRip or WebVTT: two at once one above the other, none as an empty string.",
+        params: ["file", "at"],
+        run: (file: string, at: number) => captionsAt(readCaptions(file), at),
+        cases: [
+          { name: "before the first", args: ["WEBVTT\n\n00:01.000 --> 00:04.000\nOne\n", 0.5] },
+          { name: "its marks left out", args: ["1\n00:00:01,000 --> 00:00:04,000\n<i>One</i>\ntwo &amp; three\n", 1] },
+          { name: "two at once", args: ["WEBVTT\n\n00:01.000 --> 00:04.000\nOne\n\n00:03.000 --> 00:05.000\nTwo\n", 3.5] },
+          { name: "gone at its end", args: ["WEBVTT\n\n00:01.000 --> 00:04.000\nOne\n", 4] },
+        ],
+      },
+      playedAudio: {
+        about: "The sound file a video is heard from (issue #996) as the operator picked it (a playback's `audio`): null for the video's own sound. Nothing picked, or one that's gone: the original.",
+        params: ["tracks", "picked"],
+        run: (tracks: VideoTracks, picked: string | null) => playedAudio(tracks, picked ?? undefined),
+        cases: [
+          { name: "nothing picked: its own sound", args: [{ audio: [{ file: "fr", language: "fr" }] }, null] },
+          { name: "nothing picked, another is the original", args: [{ audio: [{ file: "fr", language: "fr" }, { file: "he", language: "he", original: true }] }, null] },
+          { name: "its own sound picked over the original", args: [{ audio: [{ file: "he", language: "he", original: true }] }, "video"] },
+          { name: "one that's gone", args: [{ audio: [{ file: "fr", language: "fr" }] }, "es"] },
+        ],
       },
     },
   },

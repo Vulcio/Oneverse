@@ -3,7 +3,8 @@ import { z } from "zod";
 import { SET_TRANSITIONS } from "../constants/index.js";
 import { DECK_LIMITS } from "../slides/limits.js";
 import { SET_PHOTOS_MAX, SetMediaSchema } from "../slides/set-media.js";
-import { clearableInt, clearableText, optional, requiredText, optionalText } from "./fields.js";
+import { trackLanguage, VideoTracksSchema } from "../slides/video-tracks.js";
+import { clearableInt, clearableText, optional, queryBoolean, requiredText, optionalText } from "./fields.js";
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const eventDate = z.string().regex(DATE_ONLY, "eventDate must be YYYY-MM-DD");
@@ -118,13 +119,19 @@ const ChangeSetMediaSchema = z.strictObject({
   shown: SetMediaSchema.optional().describe("All of what's chosen for it, of the kind it is"),
   order: optional(z.array(z.string().max(40)).max(SET_PHOTOS_MAX)).describe("Its photos' or tracks' slides, in their new order"),
   removed: optional(z.array(z.string().max(40)).max(SET_PHOTOS_MAX)).describe("Photos or tracks taken out, by their slides; their files go"),
+  tracks: optional(VideoTracksSchema).describe("All a video file keeps of what it's heard in and its subtitles (issue #996), by their files: a language put right, one left out taken off. New ones are sent to /setlists/{id}/items/{itemId}/media"),
 });
 export type ChangeSetMedia = z.output<typeof ChangeSetMediaSchema>;
 
 /** Beside a file sent to /setlists/{id}/items/{itemId}/media. */
 export const SetMediaUploadQuerySchema = z.strictObject({
   seconds: z.coerce.number().min(0).max(86_400).optional().describe("An audio file's length, as the browser sending it read it: the next track, or the next item, starts after it"),
-});
+  track: z.enum(["audio", "captions"]).optional().describe("The file goes with the item's video (issue #996): another language it's heard in, or subtitles. Else it's the item's own"),
+  language: trackLanguage.optional().describe("The track's language, like fr or pt-BR; needed with `track`. Without it, that of the video's own sound"),
+  name: z.string().trim().min(1).max(60).optional().describe("What tells the track from another in the same language"),
+  original: queryBoolean().optional().describe("The track is the video's original language, played unless another is picked"),
+}).refine((query) => !query.track || query.language, { message: "language must be given with track", path: ["language"] });
+export type SetMediaUpload = z.output<typeof SetMediaUploadQuerySchema>;
 
 export const AddSetlistItemSchema = z
   .strictObject({

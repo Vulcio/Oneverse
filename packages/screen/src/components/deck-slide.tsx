@@ -1,9 +1,10 @@
-import { type PointPlace, deckAnimationElements, deckBuildStates, deckElementName, deckPressables, type DeckBuild, type DeckPress, deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopicLines, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, mediaPositionAt, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckCalendars, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { type PointPlace, deckAnimationElements, deckBuildStates, deckElementName, deckPressables, type DeckBuild, type DeckPress, deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopicLines, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, mediaPositionAt, playedAudio, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckCalendars, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
-import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { deckAnimatedBoxes, deckMoves, useDeckBuild, useDeckCanvas, useDeckLoops, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
+import { useCaptions, useVideoSound } from "../lib/video-tracks.js";
 import { useMediaHere, useMediaPlayer, useYouTubePlayer, type MediaHere } from "../lib/media-playback.js";
 import { fontMetrics, useFontsLoaded } from "../lib/font-metrics.js";
 import { DeckWidgetElement } from "./deck-widget.js";
@@ -534,6 +535,10 @@ function Element({ element, look, file, slideId, plays, moves, grow }: { /** Wha
   // Run by whoever presents (issue #995): where people watch, it says how it goes too.
   const run = useMediaHere(slideId, element.id);
   const here = useMemo(() => (run && !plays ? { ...run, report: undefined } : run), [run, plays]);
+  // The languages of a video's file (issue #996): the original's sound unless another is picked, no subtitles until some are.
+  const film = useRef<HTMLVideoElement>(null);
+  const sound = element.kind === "video" && plays ? (file(playedAudio(element, here?.playback?.audio) ?? undefined)?.url ?? null) : null;
+  const captions = element.kind === "video" && element.captions?.some((one) => one.file === here?.playback?.captions) ? (file(here!.playback!.captions)?.url ?? null) : null;
   if (element.kind === "text") {
     // An empty box (a page template's, issue #680) says what goes in it in the editor, and isn't drawn on screens.
     if (element.placeholder && deckTextIsEmpty(element)) {
@@ -579,8 +584,9 @@ function Element({ element, look, file, slideId, plays, moves, grow }: { /** Wha
           </svg>
         ) : null}
         <SlowZoom id={element.id} zoom={picture?.zoom} moves={moves}>
-          <FilterableMedia url={media.url} video={!picture} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || (here?.playback?.muted ?? element.muted) || !plays} here={here} start={element.kind === "video" ? element.start : undefined} end={element.kind === "video" ? element.end : undefined} filter={element.filter} files={look.files} box={element} crop={picture?.crop} style={{ position: "absolute", left: `${(-l / across) * 100}%`, top: `${(-t / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%`, maxWidth: "none", maxHeight: "none" }} />
+          <FilterableMedia url={media.url} video={!picture} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || (here?.playback?.muted ?? element.muted) || !plays} here={here} start={element.kind === "video" ? element.start : undefined} end={element.kind === "video" ? element.end : undefined} filter={element.filter} files={look.files} box={element} crop={picture?.crop} style={{ position: "absolute", left: `${(-l / across) * 100}%`, top: `${(-t / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%`, maxWidth: "none", maxHeight: "none" }} film={film} sound={sound} />
         </SlowZoom>
+        {captions ? <Captions film={film} url={captions} height={element.h} /> : null}
       </div>
     );
   }
@@ -600,7 +606,14 @@ function Element({ element, look, file, slideId, plays, moves, grow }: { /** Wha
   if (element.kind === "picture" || element.kind === "video") {
     const media = file(element.file);
     return media ? (
-      <Media url={media.url} video={element.kind === "video"} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || (here?.playback?.muted ?? element.muted) || !plays} here={here} start={element.kind === "video" ? element.start : undefined} end={element.kind === "video" ? element.end : undefined} style={element.kind === "picture" && (element.round || element.radius) ? { ...place, borderRadius: element.round ? "50%" : element.radius } : place} />
+      <>
+        <Media url={media.url} video={element.kind === "video"} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || (here?.playback?.muted ?? element.muted) || !plays} here={here} start={element.kind === "video" ? element.start : undefined} end={element.kind === "video" ? element.end : undefined} style={element.kind === "picture" && (element.round || element.radius) ? { ...place, borderRadius: element.round ? "50%" : element.radius } : place} film={film} sound={sound} />
+        {captions ? (
+          <div style={place}>
+            <Captions film={film} url={captions} height={element.h} />
+          </div>
+        ) : null}
+      </>
     ) : null;
   }
   if (element.kind === "youtube") return <YouTube element={element} place={place} plays={plays} here={here} />;
@@ -898,6 +911,10 @@ interface MediaProps {
   readable?: boolean;
   /** Run by whoever presents (issue #995). */
   here?: MediaHere | null;
+  /** The video itself, for what's written over it. */
+  film?: RefObject<HTMLVideoElement | null>;
+  /** The file it's heard from when that isn't its own sound (issue #996). */
+  sound?: string | null;
 }
 
 /** A picture or a video, changed by its filter when it has one (issue #327); `box` is what it's seen through, `crop` the parts cut off. */
@@ -910,10 +927,10 @@ function FilterableMedia({ filter, files, box, crop, ...media }: MediaProps & { 
   );
 }
 
-function Media({ url, video, fit, loop, muted, start, end, style, readable, here }: MediaProps) {
+function Media({ url, video, fit, loop, muted, start, end, style, readable, here, film, sound }: MediaProps) {
   const css: CSSProperties = { ...style, objectFit: fit, display: "block", width: style.width ?? "100%", height: style.height ?? "100%" };
   // Read by a filter, a video is asked for as its server lets other sites read it; if it doesn't, it plays plain.
-  return video ? <Film key={readable ? "readable" : "plain"} readable={readable} url={url} loop={loop} muted={muted} start={start} end={end} here={here} style={css} /> : <img src={url} style={css} alt="" draggable={false} />;
+  return video ? <Film key={readable ? "readable" : "plain"} readable={readable} url={url} loop={loop} muted={muted} start={start} end={end} here={here} style={css} film={film} sound={sound} /> : <img src={url} style={css} alt="" draggable={false} />;
 }
 
 /** What plays only a part of a file, from `start` to `end`: the browser's own loop would go back to its very beginning. */
@@ -972,10 +989,36 @@ function SlowZoom({ id, zoom, moves, children }: { id: string; zoom: Extract<Dec
 }
 
 /** A video file, or the part of it from `start` to `end` (issue #906), playing as soon as it's there. */
-function Film({ url, loop, muted, start, end, style, readable, here = null }: Pick<MediaProps, "url" | "loop" | "muted" | "start" | "end" | "style" | "readable" | "here">) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useMediaPlayer(ref, url, muted, { start, end, loop }, here);
-  return <video ref={ref} crossOrigin={readable ? "anonymous" : undefined} src={url} style={style} autoPlay={here?.playback?.playing !== false} muted={muted} playsInline {...playsPart({ start, end, loop })} />;
+function Film({ url, loop, muted, start, end, style, readable, here = null, film, sound = null }: Pick<MediaProps, "url" | "loop" | "muted" | "start" | "end" | "style" | "readable" | "here" | "film" | "sound">) {
+  const own = useRef<HTMLVideoElement>(null);
+  const ref = film ?? own;
+  const other = useRef<HTMLAudioElement>(null);
+  /** The other language's file when it couldn't be played: its own sound is better than none. */
+  const [unplayable, setUnplayable] = useState<string | null>(null);
+  const heard = sound && sound !== unplayable ? sound : null;
+  const refused = useVideoSound(ref, other, heard);
+  useMediaPlayer(ref, url, muted || !!heard, { start, end, loop }, here, () => !muted && refused.current);
+  const video = <video ref={ref} crossOrigin={readable ? "anonymous" : undefined} src={url} style={style} autoPlay={here?.playback?.playing !== false} muted={muted || !!heard} playsInline {...playsPart({ start, end, loop })} />;
+  if (!heard) return video;
+  return (
+    <>
+      {video}
+      <audio key={heard} ref={other} src={heard} muted={muted} preload="auto" onError={() => setUnplayable(heard)} data-element="video-sound" style={{ display: "none" }} />
+    </>
+  );
+}
+
+/** A video's subtitles (issue #996), at the bottom of its box, `height` high on the slide. */
+function Captions({ film, url, height }: { film: RefObject<HTMLVideoElement | null>; url: string; height: number }) {
+  const said = useCaptions(film, url);
+  if (!said) return null;
+  return (
+    <div style={{ position: "absolute", left: "6%", right: "6%", bottom: "5%", textAlign: "center", pointerEvents: "none" }} data-element="captions">
+      <span dir="auto" style={{ display: "inline-block", whiteSpace: "pre-line", padding: "0.15em 0.5em", borderRadius: "0.15em", background: "rgba(0,0,0,0.7)", color: "#ffffff", fontFamily: FALLBACK_FONT, fontSize: height * 0.052, fontWeight: 500, lineHeight: 1.3 }}>
+        {said}
+      </span>
+    </div>
+  );
 }
 
 /** A text box's own look, as screens draw it (and the slide editor while its words are typed). */

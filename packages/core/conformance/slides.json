@@ -1099,6 +1099,122 @@
           ]
         }
       ]
+    },
+    "captionsAt": {
+      "about": "What a video file's subtitles say so many seconds into it (issue #996), from the file's own text, SubRip or WebVTT: two at once one above the other, none as an empty string.",
+      "params": [
+        "file",
+        "at"
+      ],
+      "cases": [
+        {
+          "name": "before the first",
+          "args": [
+            "WEBVTT\n\n00:01.000 --> 00:04.000\nOne\n",
+            0.5
+          ],
+          "expected": ""
+        },
+        {
+          "name": "its marks left out",
+          "args": [
+            "1\n00:00:01,000 --> 00:00:04,000\n<i>One</i>\ntwo &amp; three\n",
+            1
+          ],
+          "expected": "One\ntwo & three"
+        },
+        {
+          "name": "two at once",
+          "args": [
+            "WEBVTT\n\n00:01.000 --> 00:04.000\nOne\n\n00:03.000 --> 00:05.000\nTwo\n",
+            3.5
+          ],
+          "expected": "One\nTwo"
+        },
+        {
+          "name": "gone at its end",
+          "args": [
+            "WEBVTT\n\n00:01.000 --> 00:04.000\nOne\n",
+            4
+          ],
+          "expected": ""
+        }
+      ]
+    },
+    "playedAudio": {
+      "about": "The sound file a video is heard from (issue #996) as the operator picked it (a playback's `audio`): null for the video's own sound. Nothing picked, or one that's gone: the original.",
+      "params": [
+        "tracks",
+        "picked"
+      ],
+      "cases": [
+        {
+          "name": "nothing picked: its own sound",
+          "args": [
+            {
+              "audio": [
+                {
+                  "file": "fr",
+                  "language": "fr"
+                }
+              ]
+            },
+            null
+          ],
+          "expected": null
+        },
+        {
+          "name": "nothing picked, another is the original",
+          "args": [
+            {
+              "audio": [
+                {
+                  "file": "fr",
+                  "language": "fr"
+                },
+                {
+                  "file": "he",
+                  "language": "he",
+                  "original": true
+                }
+              ]
+            },
+            null
+          ],
+          "expected": "he"
+        },
+        {
+          "name": "its own sound picked over the original",
+          "args": [
+            {
+              "audio": [
+                {
+                  "file": "he",
+                  "language": "he",
+                  "original": true
+                }
+              ]
+            },
+            "video"
+          ],
+          "expected": null
+        },
+        {
+          "name": "one that's gone",
+          "args": [
+            {
+              "audio": [
+                {
+                  "file": "fr",
+                  "language": "fr"
+                }
+              ]
+            },
+            "es"
+          ],
+          "expected": null
+        }
+      ]
     }
   }
 }

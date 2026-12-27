@@ -3,6 +3,7 @@ import { generateId, ID_PREFIXES } from "../ids/index.js";
 import type { DeckTransition } from "./animations.js";
 import { DECK_DEFAULT_SIZE, emptyDeckDocument, newDeckSlide, type DeckDocument, type DeckElement, type DeckSlide } from "./index.js";
 import { focusInCrop, mediaPart, MediaPhotoUseSchema, placePhoto, type MediaPhotoUse } from "./media-use.js";
+import type { VideoTracks } from "./video-tracks.js";
 
 /**
  * Photos, a video or audio put in a set without making a presentation
@@ -98,6 +99,8 @@ export interface SetMediaFile {
   filename: string;
   /** A track's length in seconds, when whoever adds it could read it. */
   seconds?: number | null;
+  /** The language of a video's own sound. */
+  language?: string;
 }
 
 /** The photos' own sizes, by their files: where one goes depends on its shape. */
@@ -193,13 +196,13 @@ function photoSlide(slide: DeckSlide, index: number, count: number, media: SetPh
   };
 }
 
-function videoElement(media: SetVideo, file: string | null, size: DeckDocument["size"], id: string): DeckElement | null {
+function videoElement(media: SetVideo, file: string | null, size: DeckDocument["size"], id: string, tracks: VideoTracks = {}): DeckElement | null {
   // YouTube's player starts and stops on a second.
   const at = (seconds: number | undefined) => (media.youtube && seconds ? Math.round(seconds) : seconds);
   const [start, end] = [at(media.start), at(media.end)];
   const box = { id, x: 0, y: 0, w: size.width, h: size.height, loop: media.loop, muted: media.muted, ...(start ? { start } : {}), ...(end ? { end } : {}) };
   if (media.youtube) return { ...box, kind: "youtube", video: media.youtube };
-  return file ? { ...box, kind: "video", file, fit: media.fit } : null;
+  return file ? { ...box, kind: "video", file, fit: media.fit, ...tracks } : null;
 }
 
 /** A track's slide: heard, and its name written if that's asked. */
@@ -232,9 +235,35 @@ export function setMediaDocument(document: DeckDocument | null, media: SetMedia,
   if (media.kind === "audio") return { ...before, slides: before.slides.map((slide) => trackSlide(slide, count, media, before.size)) };
   const slide = before.slides[0];
   const element = slide?.elements[0];
-  const made = videoElement(media, element?.kind === "video" ? element.file : null, before.size, element?.id ?? generateId(ID_PREFIXES.slideElement));
+  const video = element?.kind === "video" ? element : null;
+  const made = videoElement(media, video?.file ?? null, before.size, element?.id ?? generateId(ID_PREFIXES.slideElement), video ? tracksOf(video) : {});
   if (!made) return { ...before, slides: [] };
   return { ...before, slides: [{ ...(slide ?? newDeckSlide()), seconds: setVideoSeconds(media), elements: [made] }] };
+}
+
+/** What a video is heard in and its subtitles, without what isn't there. */
+const tracksOf = ({ language, audio, captions }: VideoTracks): VideoTracks => ({ ...(language && { language }), ...(audio?.length && { audio }), ...(captions?.length && { captions }) });
+
+/** The languages of a video item's file (issue #996); null when it has none: photos, audio, YouTube's, or its file isn't there yet. */
+export function setVideoTracks(document: Pick<DeckDocument, "slides">): VideoTracks | null {
+  const video = document.slides[0]?.elements.find((element) => element.kind === "video");
+  return video ? tracksOf(video) : null;
+}
+
+/** The document with its video's languages changed. */
+export function withVideoTracks(document: DeckDocument, tracks: VideoTracks): DeckDocument {
+  return {
+    ...document,
+    slides: document.slides.map((slide) => ({
+      ...slide,
+      elements: slide.elements.map((element) => {
+        if (element.kind !== "video") return element;
+        const rest = { ...element };
+        for (const key of ["language", "audio", "captions"] as const) delete rest[key];
+        return { ...rest, ...tracksOf(tracks) };
+      }),
+    })),
+  };
 }
 
 /** The document with a file added: a photo or a track at the end, or the video in the place of the one there was. */
@@ -254,7 +283,7 @@ export function setMediaWithFile(document: DeckDocument, media: SetMedia, file: 
     return setMediaDocument({ ...document, slides: [...document.slides, slide] }, media);
   }
   const shown = { ...media, youtube: undefined };
-  return { ...document, slides: [newDeckSlide({ name, source: { kind: "video", name: filename }, seconds: setVideoSeconds(shown), elements: [videoElement(shown, file.id, document.size, id)!] })] };
+  return { ...document, slides: [newDeckSlide({ name, source: { kind: "video", name: filename }, seconds: setVideoSeconds(shown), elements: [videoElement(shown, file.id, document.size, id, tracksOf({ language: file.language }))!] })] };
 }
 
 /** `media` without what it says of photos or tracks the document no longer has. */

@@ -185,10 +185,10 @@ export class SetlistsController {
     allowed: { service: SetlistsService, check: (sets, { user, params }, bytes) => sets.assertCanAddMedia(user, String(params.setlistId), String(params.itemId), bytes) },
   }))
   @ApiConsumes("multipart/form-data")
-  @ApiOperation({ summary: "Adds a photo, a track or a video's file to an item of the set's own", description: "For an item added with `media` (issue #906). A photo goes last: JPEG, PNG, WebP, AVIF or GIF, up to 20 MB, 100 photos at most. A track goes last too: MP3, AAC (M4A), WAV, Ogg or FLAC, up to 100 MB, 50 tracks at most. A video takes the place of the one there was: MP4, MOV or WebM, up to 300 MB; it isn't converted, so it plays where the screen's browser can play what's in it." })
-  addMedia(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @Query() { seconds }: SetMediaUploadQueryDto, @UploadedFile() file: UploadedDiskFile | undefined) {
+  @ApiOperation({ summary: "Adds a photo, a track or a video's file, language or subtitles to an item of the set's own", description: "For an item added with `media` (issue #906). A photo goes last: JPEG, PNG, WebP, AVIF or GIF, up to 20 MB, 100 photos at most. A track goes last too: MP3, AAC (M4A), WAV, Ogg or FLAC, up to 100 MB, 50 tracks at most. A video takes the place of the one there was: MP4, MOV or WebM, up to 300 MB; it isn't converted, so it plays where the screen's browser can play what's in it. With `track`, the file goes with the video that's there (issue #996): `audio`, another language it's heard in, one of a track's files, up to 20; `captions`, subtitles, SubRip or WebVTT, up to 5 MB, 40 of them." })
+  addMedia(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @Query() about: SetMediaUploadQueryDto, @UploadedFile() file: UploadedDiskFile | undefined) {
     if (!file) throw new BadRequestException("A file is required");
-    return this.setlists.addMedia(user, setlistId, itemId, file, seconds);
+    return this.setlists.addMedia(user, setlistId, itemId, file, about);
   }
 
   @Post(":setlistId/items/:itemId/media/from-media")

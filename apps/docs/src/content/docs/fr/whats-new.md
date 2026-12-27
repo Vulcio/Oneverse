@@ -95,7 +95,8 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Écrans et Bible
 
-- Pilotez la vidéo ou le son à l'écran depuis la vue de l'opérateur ou Live, d'un fichier ou de YouTube : mettre en pause, arrêter, recommencer, s'y déplacer, changer la vitesse, couper le son, et choisir les sous-titres de YouTube ou aucun (voir [Piloter une vidéo ou un son](/fr/screens/#piloter-une-vidéo-ou-un-son)).
+- Pilotez la vidéo ou le son à l'écran depuis la vue de l'opérateur ou Live, d'un fichier ou de YouTube : mettre en pause, arrêter, recommencer, s'y déplacer, changer la vitesse, couper le son, et choisir ses sous-titres ou aucun (voir [Piloter une vidéo ou un son](/fr/screens/#piloter-une-vidéo-ou-un-son)).
+- Un fichier vidéo en plusieurs langues, ou avec des sous-titres : ils sont trouvés dans le fichier quand vous l'ajoutez, ou ajoutés à partir d'autres, et choisis pendant qu'il est à l'écran (voir [Les langues et les sous-titres d'une vidéo](/fr/sets/#les-langues-et-les-sous-titres-dune-vidéo)).
 - Les événements à venir sur un écran, autour des paroles ou seuls dans un hall : un widget **Calendrier** pour les modèles, en liste, en semaine, par type d'événement dans sa couleur, en une ligne qui défile en bas, ou un événement à la fois avec son image en grand. Il suit chaque changement aussitôt (voir [Un calendrier des événements à venir](/fr/screens/#un-calendrier-des-événements-à-venir)).
 - Un premier écran prêt en quelques minutes ; des modèles aux effets intégrés plus calmes, des paroles plus grandes et des réglages qui se cachent quand ils n'ont pas d'effet.
 - Les écrans continuent quand le réseau tombe, et leurs touches peuvent faire avancer les diapositives pour tout le monde.

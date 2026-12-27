@@ -12,6 +12,7 @@ import { quizStep, quizSteps, type DeckQuizzes } from "../quizzes/index.js";
 import { HTML_DECK_LIMITS, HtmlPartSchema } from "./html.js";
 import { DECK_WIDGETS, DeckWidgetOptionsSchema } from "./widgets.js";
 import { mediaPart } from "./media-use.js";
+import { renameTracks, videoTracks, type VideoTracks } from "./video-tracks.js";
 export * from "./fonts.js";
 export * from "./contrast.js";
 export * from "./light.js";
@@ -37,6 +38,9 @@ export * from "./youtube.js";
 export * from "./widgets.js";
 export * from "./media-use.js";
 export * from "./set-media.js";
+export * from "./video-tracks.js";
+export * from "./captions.js";
+export * from "./mp4-captions.js";
 export * from "./html.js";
 export { DECK_LIMITS };
 export * from "./html-read.js";
@@ -276,6 +280,7 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     muted: z.boolean().default(true),
     /** Where it starts and stops, in seconds from its beginning (issue #906). */
     ...mediaPart,
+    ...videoTracks,
     filter: DeckFilterSchema.optional(),
   }),
   z.strictObject({
@@ -747,6 +752,8 @@ export interface DeckPlayed {
   end?: number;
   loop?: true;
   muted?: true;
+  /** A video file's languages and subtitles (issue #996), when it has any. */
+  tracks?: VideoTracks;
 }
 
 /** The video or the sound of a slide whoever presents runs (issue #995): its first video, one that isn't only there to move behind the words before one that is, else its first sound. */
@@ -755,7 +762,7 @@ export function deckPlayed(slide: Pick<DeckSlide, "elements">): DeckPlayed | nul
   const behind = (element: (typeof media)[number]) => element.loop && element.kind !== "sound" && element.muted;
   const element = media.find((one) => one.kind !== "sound" && !behind(one)) ?? media.find((one) => one.kind === "sound") ?? media[0];
   if (!element) return null;
-  return { id: element.id, kind: element.kind, ...(element.start && { start: element.start }), ...(element.end && { end: element.end }), ...(element.loop && { loop: true as const }), ...(element.kind !== "sound" && element.muted && { muted: true as const }) };
+  return { id: element.id, kind: element.kind, ...(element.start && { start: element.start }), ...(element.end && { end: element.end }), ...(element.loop && { loop: true as const }), ...(element.kind !== "sound" && element.muted && { muted: true as const }), ...(element.kind === "video" && (element.audio || element.captions) && { tracks: { language: element.language, audio: element.audio, captions: element.captions } }) };
 }
 
 /** The slides a slide's elements go to when pressed (issue #768), by the element: only those the deck has, hidden ones too (issue #844). */
@@ -821,10 +828,16 @@ export function deckFileIds(document: Pick<DeckDocument, "slides" | "fonts" | "l
     for (const element of slide.elements) {
       if (element.kind === "picture" || element.kind === "video" || element.kind === "sound" || element.kind === "html") ids.add(element.file);
       if ((element.kind === "picture" || element.kind === "video") && element.filter?.file) ids.add(element.filter.file);
+      if (element.kind === "video") for (const track of [...(element.audio ?? []), ...(element.captions ?? [])]) ids.add(track.file);
       if (element.kind === "text") for (const { marker } of element.paragraphs) if (marker?.file) ids.add(marker.file);
     }
   }
   return [...ids];
+}
+
+/** The files a deck uses as its videos' subtitles (issue #996): read, never shown themselves. */
+export function deckCaptionFileIds(document: Pick<DeckDocument, "slides" | "layouts">): Set<string> {
+  return new Set([...document.slides, ...(document.layouts ?? [])].flatMap((slide) => slide.elements.flatMap((element) => (element.kind === "video" ? (element.captions ?? []).map((one) => one.file) : []))));
 }
 
 /** The files a deck uses as filters (issue #327): shaders, never shown themselves. */
@@ -870,7 +883,8 @@ export function renameDeckFiles(document: DeckDocument, rename: (fileId: string)
       if (element.kind !== "picture" && element.kind !== "video" && element.kind !== "sound" && element.kind !== "html") return [element];
       const name = rename(element.file);
       if (!name) return [];
-      return [element.kind === "picture" || element.kind === "video" ? refiltered({ ...element, file: name }) : { ...element, file: name }];
+      if (element.kind === "video") return [refiltered(renameTracks({ ...element, file: name }, rename))];
+      return [element.kind === "picture" ? refiltered({ ...element, file: name }) : { ...element, file: name }];
     });
     return { ...slide, background, elements };
   };
@@ -886,7 +900,7 @@ export function renameDeckFiles(document: DeckDocument, rename: (fileId: string)
 /** A deck's file as clients get it (issue #646): its address signed for a day or two. */
 export interface DeckFileView {
   id: string;
-  kind: "picture" | "video" | "sound" | "source" | "font" | "html" | "shader";
+  kind: "picture" | "video" | "sound" | "source" | "font" | "html" | "shader" | "captions";
   mimeType: string;
   filename: string;
   sizeBytes: number;

@@ -1,4 +1,4 @@
-import { deckReadVideoTime, deckVideoTime, deckYouTubeLink, deckYouTubePicture, type MediaItem, type SetlistItem, type SetMediaInput } from "@oneverse/core";
+import { deckReadVideoTime, deckVideoTime, deckYouTubeLink, deckYouTubePicture, setVideoTracks, type MediaItem, type SetlistDetail, type SetlistItem, type SetMediaInput } from "@oneverse/core";
 import { AudioLines, Film, Images } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,8 @@ import { AudioForm } from "./set-audio";
 import { Check, DropZone, Field, FitField, KeepField, MediaForm, messageOf, NameField, Trimmer, useFromMedia, useKeepInMedia, useNewItem, type SetMediaFormProps, type SetMediaKind } from "./set-media-fields";
 import { CollectionChangesNotice, useCollectionChanges } from "./set-collection-changes";
 import { PhotosForm } from "./set-photos";
+import { keptTracks, NO_TRACKS, readVideoTracks, tracksToKeep, type VideoTrackEntries } from "../video-tracks";
+import { VideoTracksField } from "./set-video-tracks";
 
 export type { SetMediaKind } from "./set-media-fields";
 export const SET_MEDIA_ICONS = { photos: Images, video: Film, audio: AudioLines } as const;
@@ -42,7 +44,7 @@ export function SetMediaDialog({ open, onOpenChange, ...form }: Omit<SetMediaFor
   if (!kind) return null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl" data-testid="set-media-dialog">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl" data-testid="set-media-dialog">
         <DialogHeader>
           <DialogTitle>{t(WORDS[kind].title)}</DialogTitle>
           <DialogDescription>{t(WORDS[kind].hint)}</DialogDescription>
@@ -83,6 +85,8 @@ function VideoForm({ set, item, segmentId, onSaved }: SetMediaFormProps) {
   const [chosen, setChosen] = useState<{ file: File; length: number | null } | null>(null);
   /** One of Media's, chosen now (issue #910). */
   const [taken, setTaken] = useState<MediaItem | null>(null);
+  /** What it's heard in and its subtitles (issue #996). */
+  const [tracks, setTracks] = useState<VideoTrackEntries>(NO_TRACKS);
   const [keep, setKeep] = useState(false);
   const keepInMedia = useKeepInMedia(set);
   const [start, setStart] = useState(was?.start ? deckVideoTime(was.start, { exact: true }) : "");
@@ -104,7 +108,13 @@ function VideoForm({ set, item, segmentId, onSaved }: SetMediaFormProps) {
     if (!itemId || !was || was.youtube) return;
     let live = true;
     api.getSetlistSong(set.id, itemId).then(
-      ({ deck }) => live && setKept(deck?.files.find((file) => file.kind === "video")?.url ?? null),
+      ({ deck }) => {
+        if (!live || !deck) return;
+        setKept(deck.files.find((file) => file.kind === "video")?.url ?? null);
+        const has = setVideoTracks(deck.document);
+        // Unless another video was chosen while it was read.
+        if (has) setTracks((now) => (now === NO_TRACKS ? keptTracks(has) : now));
+      },
       () => undefined,
     );
     return () => {
@@ -129,7 +139,9 @@ function VideoForm({ set, item, segmentId, onSaved }: SetMediaFormProps) {
     if (!video) return setError(t("sets.media.notVideo", { name: file.name }));
     setReading(true);
     setTaken(null);
-    setChosen({ file: video, length: await videoLength(video) });
+    const [length, found] = await Promise.all([videoLength(video), readVideoTracks(video)]);
+    setChosen({ file: video, length });
+    setTracks(found);
     setReading(false);
     setLink("");
   };
@@ -137,6 +149,7 @@ function VideoForm({ set, item, segmentId, onSaved }: SetMediaFormProps) {
     setLink(text);
     setChosen(null);
     setTaken(null);
+    setTracks({ ...NO_TRACKS });
     // Shared "at 1:05": it starts there.
     const read = deckYouTubeLink(text);
     if (read?.start) setStart(deckVideoTime(read.start));
@@ -150,6 +163,7 @@ function VideoForm({ set, item, segmentId, onSaved }: SetMediaFormProps) {
       setError(null);
       setChosen(null);
       setTaken(one);
+      setTracks({ ...NO_TRACKS });
       setLink(one.youtube ? `https://youtu.be/${one.youtube}` : "");
       setStart(one.use?.start ? deckVideoTime(one.use.start, { exact: true }) : "");
       setEnd(one.use?.end ? deckVideoTime(one.use.end, { exact: true }) : "");
@@ -164,15 +178,32 @@ function VideoForm({ set, item, segmentId, onSaved }: SetMediaFormProps) {
     const shown: SetMediaInput = { kind: "video", ...(youtube && { youtube: youtube.video }), fit, loop, muted: !sound, ...(from && { start: from }), ...(to && { end: to }), ...(duration && { duration }) };
     /** The file chosen here or in Media, put in the item: the set as it then is. */
     const send = (itemId: string) => {
-      if (chosen) return api.uploadSetMedia(set.id, itemId, chosen.file, chosen.file.name);
+      if (chosen) return api.uploadSetMedia(set.id, itemId, chosen.file, chosen.file.name, { language: tracks.own ?? undefined });
       return taken && !youtube ? api.addSetMediaFromMedia(set.id, itemId, { mediaIds: [taken.id] }) : null;
     };
-    const kept = async (itemId: string) => (keep && !taken ? await keepInMedia(itemId) : undefined);
+    /** Its new languages and subtitles, once its video is there: the set as it then is, and what couldn't be sent. */
+    const sendTracks = async (itemId: string): Promise<{ set?: SetlistDetail; problem?: string }> => {
+      let changed: SetlistDetail | undefined;
+      const failed: string[] = [];
+      let reason = "";
+      for (const { key, kind, language, name, file } of youtube ? [] : tracks.tracks) {
+        if (!file || !language) continue;
+        try {
+          changed = await api.uploadSetMedia(set.id, itemId, file, file.name, { track: kind, language, name, ...(key === tracks.original && { original: true }) });
+        } catch (err) {
+          failed.push(file.name);
+          reason ||= messageOf(err);
+        }
+      }
+      return { set: changed, ...(failed.length > 0 && { problem: t("sets.media.someFailed", { names: failed.join(", "), reason }) }) };
+    };
+    const keepIt = async (itemId: string) => (keep && !taken ? await keepInMedia(itemId) : undefined);
     try {
       if (item) {
         await send(item.id);
-        const changed = await api.updateSetlistItem(set.id, item.id, { media: { name: called, shown } });
-        return onSaved(changed, called, await kept(item.id));
+        const changed = await api.updateSetlistItem(set.id, item.id, { media: { name: called, shown, ...(keeps && kept !== null && { tracks: tracksToKeep(tracks) }) } });
+        const sent = await sendTracks(item.id);
+        return onSaved(sent.set ?? changed, called, sent.problem ?? (await keepIt(item.id)));
       }
       const made = await newItem(called, shown);
       try {
@@ -183,8 +214,9 @@ function VideoForm({ set, item, segmentId, onSaved }: SetMediaFormProps) {
         await api.removeSetlistItem(set.id, made);
         throw err;
       }
-      const notKept = await kept(made);
-      onSaved(await api.getSetlist(set.id), called, notKept);
+      const sent = await sendTracks(made);
+      const notKept = await keepIt(made);
+      onSaved(await api.getSetlist(set.id), called, sent.problem ?? notKept);
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -237,6 +269,7 @@ function VideoForm({ set, item, segmentId, onSaved }: SetMediaFormProps) {
         </Field>
         {youtube ? null : <FitField value={fit} onChange={setFit} />}
       </div>
+      {!youtube && (chosen || taken || (keeps && kept !== null)) ? <VideoTracksField value={tracks} onChange={setTracks} /> : null}
       {wrongTimes ? <FieldError>{t("sets.media.wrongTimes")}</FieldError> : null}
       <Check checked={sound} onChange={setSound} label={t("sets.media.sound")} testId="set-media-sound" />
       <Check checked={loop} onChange={setLoop} label={t("sets.media.loopVideo")} testId="set-media-loop" />

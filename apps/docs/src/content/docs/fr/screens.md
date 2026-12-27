@@ -145,6 +145,7 @@ Quand une vidéo ou un son est à l'écran, d'un fichier ou de YouTube, la vue d
 - La barre montre le temps écoulé et, à droite, le temps restant. Faites-la glisser pour aller n'importe où, en lecture comme en pause.
 - La **Vitesse**, de 0,5× à 2×, et **Sans le son**.
 - Pour une vidéo YouTube, ses sous-titres : **Sans sous-titres**, ou l'une des langues dans lesquelles la vidéo en a. Il n'y en a pas tant que vous n'en choisissez pas.
+- Pour un fichier vidéo, les langues dans lesquelles on l'entend et ses sous-titres, quand [le déroulé en a pour elle](/fr/sets/#les-langues-et-les-sous-titres-dune-vidéo). Elle passe dans sa langue originale, sans sous-titres, tant que vous n'en choisissez pas d'autres.
 
 Elle passe sur les écrans, pas sur votre appareil, et tous les écrans restent au même endroit, même celui qui arrive en retard. Ce sont les écrans qui disent où ils en sont : tant qu'aucun ne l'a dit, il n'y a pas de barre. « Lecture sans le son » veut dire que personne n'a cliqué sur la page de cet écran depuis son ouverture : cliquez-y une fois, ou appuyez sur une touche de sa télécommande. Dans un déroulé qui avance tout seul, le temps attend pendant que la vidéo est en pause, et suit l'endroit où vous la placez. Vos changements durent jusqu'à la diapositive suivante.
 

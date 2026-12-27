@@ -71,6 +71,7 @@
 "web/place-switches": 12,
 "web/set-media": 45,
 "web/media-controls": 40,
+"web/video-tracks": 35,
 "web/media": 30,
 "web/media-collections": 20,
 "web/media-slides": 14,

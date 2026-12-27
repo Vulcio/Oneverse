@@ -1,6 +1,6 @@
 import type { ChartPreferences } from "../../schemas/arrangement-document-v2.js";
 import type { z } from "zod";
-import type { AddQuickSelectionSchema, AddSetlistItemSchema, AddSetSegmentSchema, AnswerSongRequestRequest, OperatorPresetsRequest, UpdateSetSegmentSchema, UpdateSetlistItemRequest } from "../../requests/sets.js";
+import type { AddQuickSelectionSchema, AddSetlistItemSchema, AddSetSegmentSchema, AnswerSongRequestRequest, OperatorPresetsRequest, SetMediaUpload, UpdateSetSegmentSchema, UpdateSetlistItemRequest } from "../../requests/sets.js";
 import type { SetlistOfflineCopy } from "../types/offline.js";
 import type { OperatorPresets, QuickSelection, QuickSelectionAdded, SetAvailability, SetEditRequest, SetEditRequestStatus, SetForSong, SetInvitePreview, SetlistDetail, SetlistSharing, SetlistSongView, SetlistSummary } from "../types/sets.js";
 import type { ShareTarget } from "../types/song-sharing.js";
@@ -43,11 +43,12 @@ export function setsEndpoints({ request }: EndpointContext) {
       itemId: string,
       data: UpdateSetlistItemRequest,
     ) => request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}`, { method: "PATCH", body: JSON.stringify(data) }),
-    /** A photo or a track added to its item, or a video item's file (issue #906); `seconds`, a track's length. */
-    uploadSetMedia: (setlistId: string, itemId: string, file: Blob, filename: string, seconds?: number | null) => {
+    /** A photo or a track added to its item, a video item's file (issue #906), or another language or subtitles of its video (`track`, issue #996); `seconds`, a track's length. */
+    uploadSetMedia: (setlistId: string, itemId: string, file: Blob, filename: string, about: SetMediaUpload = {}) => {
       const form = new FormData();
       form.append("file", file, filename);
-      return request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}/media${seconds ? `?seconds=${seconds}` : ""}`, { method: "POST", body: form });
+      const query = new URLSearchParams(Object.entries(about).flatMap(([key, value]) => (value === undefined ? [] : [[key, String(value)]])));
+      return request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}/media${query.size ? `?${query}` : ""}`, { method: "POST", body: form });
     },
     /** A text item, or photos or a video of the set's own, made into a deck of slides (issue #648): the item then shows the deck. */
     turnSetItemIntoSlides: (setlistId: string, itemId: string) => request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}/slides`, { method: "POST" }),

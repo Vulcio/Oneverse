@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { deckCalendarRefs, type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, DeckSlideSchema, type DeckSlide, deckDocumentProblem, deckFileIds, deckFilterFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, readPictureFilter, renameDeckFiles, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type DuplicateDeckRequest, type MoveDeckRequest, type UpdateDeckRequest } from "@oneverse/core";
+import { deckCalendarRefs, deckCaptionFileIds, type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, DeckSlideSchema, type DeckSlide, deckDocumentProblem, deckFileIds, deckFilterFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, readPictureFilter, renameDeckFiles, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type DuplicateDeckRequest, type MoveDeckRequest, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
@@ -770,9 +770,10 @@ export class DecksService {
     const fonts = new Set((document.fonts ?? []).map((face) => face.file));
     const html = new Set([...document.slides, ...(document.layouts ?? [])].flatMap((slide) => slide.elements.flatMap((element) => (element.kind === "html" ? [element.file] : []))));
     const filters = deckFilterFileIds(document);
+    const captions = deckCaptionFileIds(document);
     const found = await this.prisma.client.deckFile.findMany({ where: { deckId, id: { in: ids }, kind: { in: DECK_SHOWN_KINDS } }, select: { id: true, kind: true } });
-    if (found.length !== ids.length || found.some((file) => (file.kind === "font") !== fonts.has(file.id) || (file.kind === "html") !== html.has(file.id) || (file.kind === "shader") !== filters.has(file.id)))
-      throw new BadRequestException(["document refers to a file that isn't one of this deck's pictures, videos, sounds, fonts, HTML presentations or filters"]);
+    if (found.length !== ids.length || found.some((file) => (file.kind === "font") !== fonts.has(file.id) || (file.kind === "html") !== html.has(file.id) || (file.kind === "shader") !== filters.has(file.id) || (file.kind === "captions") !== captions.has(file.id)))
+      throw new BadRequestException(["document refers to a file that isn't one of this deck's pictures, videos, sounds, fonts, HTML presentations, filters or subtitles"]);
   }
 }
 

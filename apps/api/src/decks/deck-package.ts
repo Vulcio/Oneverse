@@ -1,4 +1,4 @@
-import { DECK_FILE_EXTENSION, deckFileBrand, deckFileIds, deckFilterFileIds, deckQuizIds, readDeckDocument, readPictureFilter, type DeckBrandView, type DeckLeftOut } from "@oneverse/core";
+import { DECK_FILE_EXTENSION, deckCaptionFileIds, deckFileBrand, deckFileIds, deckFilterFileIds, deckQuizIds, readDeckDocument, readPictureFilter, type DeckBrandView, type DeckLeftOut } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { createHash } from "node:crypto";
 import type { Writable } from "node:stream";
@@ -110,12 +110,13 @@ export async function readDeckPackage(storage: StorageService, source: { storage
   const shown = new Set(deckFileIds(document));
   const fonts = new Set((document.fonts ?? []).map((face) => face.file));
   const filters = deckFilterFileIds(document);
+  const captions = deckCaptionFileIds(document);
   const html = new Set([...document.slides, ...(document.layouts ?? [])].flatMap((slide) => slide.elements.flatMap((element) => (element.kind === "html" ? [element.file] : []))));
   const files: BroughtFile[] = [];
   for (const file of deck.files) {
     const size = present.get(file.sha256);
     const mimeType = broughtFileType(file.kind, file.mimeType);
-    const inPlace = (file.kind === "font") === fonts.has(file.id) && (file.kind === "shader") === filters.has(file.id) && (file.kind === "html") === html.has(file.id);
+    const inPlace = (file.kind === "font") === fonts.has(file.id) && (file.kind === "shader") === filters.has(file.id) && (file.kind === "html") === html.has(file.id) && (file.kind === "captions") === captions.has(file.id);
     if (!shown.has(file.id) || size === undefined || !mimeType || !inPlace || size > DECK_FILE_LIMITS[file.kind]) continue;
     const one: BroughtFile = { id: file.id, kind: file.kind, storageKey: file.sha256, mimeType, filename: file.filename.slice(0, 200), sizeBytes: size, width: file.width ?? null, height: file.height ?? null };
     if (file.kind === "shader" && "error" in readPictureFilter((await storage.get(file.sha256)).toString("utf8"))) continue;
@@ -134,7 +135,7 @@ export async function readDeckPackage(storage: StorageService, source: { storage
   const leftOut: DeckLeftOut = {};
   for (const id of shown) {
     if (found.has(id)) continue;
-    const kind = fonts.has(id) ? "fonts" : ["video", "sound"].includes(deck.files.find((file) => file.id === id)?.kind ?? "") ? "media" : "pictures";
+    const kind = fonts.has(id) ? "fonts" : ["video", "sound", "captions"].includes(deck.files.find((file) => file.id === id)?.kind ?? "") ? "media" : "pictures";
     leftOut[kind] = (leftOut[kind] ?? 0) + 1;
   }
   return { deck, document, files, quizzes: content.quizzes, present, leftOut };

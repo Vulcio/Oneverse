@@ -34,8 +34,10 @@ export const MediaPlaybackSchema = z.object({
   speed,
   /** Its sound, off or on whatever the slide says; left out: as the slide says. */
   muted: z.boolean().optional(),
-  /** YouTube's subtitles, by their language (one of the video's, as a screen gives them); left out: off. */
+  /** Its subtitles; left out: off. YouTube's by their language, as a screen gives them; a file's by their own file (issue #996). */
   captions: language.optional(),
+  /** What a video file is heard in, by its sound's file, or `VIDEO_OWN_AUDIO`; left out: its original (issue #996). */
+  audio: language.optional(),
 });
 export type MediaPlayback = z.output<typeof MediaPlaybackSchema>;
 

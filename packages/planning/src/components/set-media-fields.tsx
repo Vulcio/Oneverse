@@ -71,7 +71,7 @@ export function useSaveList({ set, item, segmentId, onSaved }: Omit<SetMediaForm
       for (const [index, entry] of files.entries()) {
         setSending({ done: index, of: files.length });
         try {
-          if (entry.file) await api.uploadSetMedia(set.id, itemId, entry.file, entry.file.name, entry.seconds);
+          if (entry.file) await api.uploadSetMedia(set.id, itemId, entry.file, entry.file.name, { seconds: entry.seconds || undefined });
           else await api.addSetMediaFromMedia(set.id, itemId, { mediaIds: [entry.mediaId!] });
         } catch (err) {
           failed.set(entry, messageOf(err));
