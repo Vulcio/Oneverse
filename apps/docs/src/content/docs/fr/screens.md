@@ -467,7 +467,7 @@ Un chant du déroulé peut avoir son propre minuteur (**Minuteur sur les écrans
 
 #### Le modèle d'un écran
 
-Le bouton sous l'image d'un écran porte le nom de son modèle. Appuyez dessus pour en choisir un autre : chacun est dessiné avec la diapositive du moment, et celui que vous pressez s'applique aussitôt. **Chants**, **Bible** et **Slides** ont chacun le leur. Le changement vaut pour ce déroulé seulement : l'écran retrouve son modèle quand il montre un autre déroulé, après douze heures au plus, ou avec **Revenir à** et son nom. **Toujours l'utiliser** garde le nouveau pour de bon, pour qui gère l'écran.
+Le bouton au-dessus de l'image d'un écran porte le nom de son modèle. Appuyez dessus pour en choisir un autre : chacun est dessiné avec la diapositive du moment, et celui que vous pressez s'applique aussitôt. **Chants**, **Bible** et **Slides** ont chacun le leur. Le changement vaut pour ce déroulé seulement : l'écran retrouve son modèle quand il montre un autre déroulé, après douze heures au plus, ou avec **Revenir à** et son nom. **Toujours l'utiliser** garde le nouveau pour de bon, pour qui gère l'écran.
 
 #### Emprunter un écran
 

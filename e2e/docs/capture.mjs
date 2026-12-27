@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { API, ONEVERSE, PLANIVERSE, SCREEN, SLIDES, WEB, api, signIn, sql, user } from "../lib/harness.mjs";
-import { operatorTool, takeScreens } from "../lib/operator.mjs";
+import { letGo, operatorTool, takeScreens } from "../lib/operator.mjs";
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../apps/docs/src/assets/screenshots");
 const STEMS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/stems");
@@ -505,6 +505,9 @@ try {
       await page.setViewportSize(live.viewportSize());
       await shoot("operator-view", `/sets/${set.id}/operate`, async () => {
         await takeScreens(page);
+        // Neither the button's hint nor its focus in the picture.
+        await letGo(page);
+        await page.mouse.move(640, 700);
         await page.locator('[data-testid="operator-slide"][aria-current="true"]').waitFor({ timeout: 10000 });
       });
       // The sidebar's Screens (issues #280, #287, #1025): the overlays cleared until the next slide.

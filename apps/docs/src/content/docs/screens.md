@@ -467,7 +467,7 @@ A song of the set can carry its own timer (**Timer on the screens**, on the [set
 
 #### A screen's template
 
-The button under a screen's picture has its template's name. Press it to pick another: each is drawn with the slide on now, and the one you press is used at once. **Songs**, **Bible** and **Slides** each have their own. The change is for this set only: the screen goes back to its own template when it shows another set, after twelve hours at most, or with **Back to** its name. **Always use it** keeps the new one for good, for whoever manages the screen.
+The button over a screen's picture has its template's name. Press it to pick another: each is drawn with the slide on now, and the one you press is used at once. **Songs**, **Bible** and **Slides** each have their own. The change is for this set only: the screen goes back to its own template when it shows another set, after twelve hours at most, or with **Back to** its name. **Always use it** keeps the new one for good, for whoever manages the screen.
 
 #### Borrowing a screen
 
