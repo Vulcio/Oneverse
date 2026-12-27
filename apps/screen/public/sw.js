@@ -101,7 +101,24 @@ async function frame(request) {
 // A template file: the kept copy, else the network (a file not kept yet).
 async function file(request, key) {
   const hit = await caches.match(key, { cacheName: FILES });
-  return hit ?? fetch(request);
+  return hit ? part(hit, request.headers.get("range")) : fetch(request);
+}
+
+/**
+ * The part of a kept file that's asked for. A video moved in asks for the bytes from there: given the whole file
+ * instead when it began from the network, the browser stops playing it for good.
+ */
+async function part(response, range) {
+  const asked = /^bytes=(\d+)-(\d*)$/.exec(range ?? "");
+  if (!asked) return response;
+  const body = await response.blob();
+  const from = Number(asked[1]);
+  const to = Math.min(asked[2] ? Number(asked[2]) : Infinity, body.size - 1);
+  const headers = new Headers(response.headers);
+  if (from > to) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${body.size}` } });
+  headers.set("Content-Range", `bytes ${from}-${to}/${body.size}`);
+  headers.set("Content-Length", String(to - from + 1));
+  return new Response(body.slice(from, to + 1, body.type), { status: 206, headers });
 }
 
 /** Events' pictures (issue #947) as calendars showed them, the latest ones: each address names its bytes, so a copy never goes stale. */

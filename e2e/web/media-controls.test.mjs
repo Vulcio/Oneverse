@@ -95,7 +95,7 @@ try {
     await api(leader, "POST", `/screens/pairings/${code}/confirm`, { name: `${name} ${stamp}`, setlistId: set.id });
     return tv;
   };
-  const video = (tv, get) => tv.locator(".sv-deck video").evaluate(get);
+  const video = (tv, get, arg) => tv.locator(".sv-deck video").evaluate(get, arg);
   const near = (what, is, wanted, by = 1.5) => {
     if (!(Math.abs(is - wanted) <= by)) throw new Error(`${what}: ${is}, not about ${wanted}`);
   };
@@ -148,6 +148,27 @@ try {
     if ((await time()) !== 30) throw new Error(`the bar says ${await time()}`);
     await controls.getByTestId("media-play").click();
     await tv.waitForFunction(() => { const one = document.querySelector(".sv-deck video"); return !one.paused && one.currentTime > 31 && one.currentTime < 36; });
+  });
+
+  await step("moved to a part it hasn't read yet, once the screen has kept the file", async () => {
+    await tv.waitForFunction(async () => {
+      const kept = await (await caches.open("oneverse-screen-files")).keys();
+      const playing = new URL(document.querySelector(".sv-deck video").currentSrc);
+      return kept.some((one) => one.url === playing.origin + playing.pathname) && !!navigator.serviceWorker.controller;
+    });
+
+    for (const to of [50, 12, 44, 25]) {
+      await video(tv, (one, to) => (one.currentTime = to), to);
+      await tv.waitForFunction((to) => { const one = document.querySelector(".sv-deck video"); return !one.error && !one.seeking && one.readyState >= 2; }, to);
+    }
+    const problem = await tv.evaluate(async () => {
+      const { currentSrc } = document.querySelector(".sv-deck video");
+      const [whole, one] = await Promise.all([fetch(currentSrc), fetch(currentSrc, { headers: { Range: "bytes=100-199" } })]);
+      const [all, some] = await Promise.all([whole.arrayBuffer(), one.arrayBuffer()]);
+      const same = new Uint8Array(some).every((byte, i) => byte === new Uint8Array(all)[100 + i]);
+      return one.status === 206 && one.headers.get("content-range") === `bytes 100-199/${all.byteLength}` && some.byteLength === 100 && same ? null : `${one.status} ${one.headers.get("content-range")} ${some.byteLength}`;
+    });
+    if (problem) throw new Error(`a part of the kept file: ${problem}`);
   });
 
   await step("twice as fast, and without its sound", async () => {
