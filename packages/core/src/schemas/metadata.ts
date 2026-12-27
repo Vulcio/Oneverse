@@ -64,6 +64,8 @@ export const MetadataMatchSchema = z.object({
   tempo: z.number().positive().nullable().optional(),
   /** How long the recording is, in whole seconds (issue #352). */
   durationSeconds: z.number().int().positive().nullable().optional(),
+  /** The genres the providers give it, as they name them ("Christian & Gospel", "Pop"); read with genreSlugsFor (issue #37). */
+  genres: z.array(z.string().max(100)).max(30).optional(),
   sources: z.array(MetadataSourceSchema).min(1),
 });
 export type MetadataMatch = z.infer<typeof MetadataMatchSchema>;

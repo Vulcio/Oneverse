@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { formatDuration, splitNames, type SongbookSongInfo, type SongInfoField, type SongInfoRefreshView, type SongInfoValue, type UpdateSongVersionInput } from "@oneverse/core";
+import { formatDuration, genreName, splitNames, type SongbookSongInfo, type SongInfoField, type SongInfoRefreshView, type SongInfoValue, type UpdateSongVersionInput } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
 import { RefreshCw, Table2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -181,8 +181,9 @@ function fromSaved(song: SongbookSongInfo, column: Column, text: string): Partia
   return { [column]: column === "title" ? value || song.title : value || null };
 }
 
-function shown(field: SongInfoField, value: SongInfoValue, t: TFunction): string {
-  if (value === null || value === false) return t("songEditor.infoEmpty");
+function shown(field: SongInfoField, value: SongInfoValue, t: TFunction, locale: string): string {
+  if (value === null || value === false || (Array.isArray(value) && value.length === 0)) return t("songEditor.infoEmpty");
+  if (field === "genres" && Array.isArray(value)) return value.map((slug) => genreName(slug, locale)).join(", ");
   if (field === "artwork") return value === true ? t("songEditor.infoOwnImage") : "";
   if (Array.isArray(value)) return value.join(", ");
   if (field === "duration" && typeof value === "number") return formatDuration(value);
@@ -195,7 +196,7 @@ function shown(field: SongInfoField, value: SongInfoValue, t: TFunction): string
  * ticked, what a song has only if ticked - and used in one pass.
  */
 function SongInfoRefreshPanel({ songbookId, onApplied }: { songbookId: string; onApplied: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [refresh, setRefresh] = useState<SongInfoRefreshView | null>(null);
   const [chosen, setChosen] = useState<Record<string, Set<SongInfoField>>>({});
   const [busy, setBusy] = useState(false);
@@ -308,13 +309,13 @@ function SongInfoRefreshPanel({ songbookId, onApplied }: { songbookId: string; o
                             />
                             <label htmlFor={id} className="min-w-0">
                               <span className="text-xs text-muted-foreground">{proposal.field === "artwork" ? t("songEditor.artwork") : t(`songEditor.fields.${proposal.field}`)}: </span>
-                              <span className={cn(!proposal.fillsEmpty && "text-warning")}>{shown(proposal.field, proposal.current, t)}</span>
+                              <span className={cn(!proposal.fillsEmpty && "text-warning")}>{shown(proposal.field, proposal.current, t, i18n.language)}</span>
                               <span aria-hidden> → </span>
                               <span className="sr-only">{t("songbooks.refreshBecomes")}</span>
                               {proposal.field === "artwork" && song.match?.thumbnailUrl ? (
                                 <img src={song.match.thumbnailUrl} alt="" className="inline size-8 rounded object-cover align-middle" loading="lazy" referrerPolicy="no-referrer" />
                               ) : (
-                                <span className="font-medium">{shown(proposal.field, proposal.proposed, t)}</span>
+                                <span className="font-medium">{shown(proposal.field, proposal.proposed, t, i18n.language)}</span>
                               )}
                             </label>
                           </li>

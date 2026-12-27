@@ -52,6 +52,7 @@ import {
   isDirty,
   nameKeyChanges,
   songInfoFromForm,
+  genreSlugsOf,
   toCreateInput,
   toUpdateInput,
   validate,
@@ -361,7 +362,7 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
     setReview(null);
     try {
       const match = await apiClient.lookupMetadata(chosen);
-      setReview({ match, proposals: songInfoProposals(songInfoFromForm(form, !!version?.imageUrl), match) });
+      setReview({ match, proposals: songInfoProposals(songInfoFromForm(form, !!version?.imageUrl, genreSlugsOf(form, tags)), match) });
       setReviewState("idle");
     } catch {
       setReviewState("failed");
@@ -399,6 +400,11 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
         else if (field === "album" || field === "isrc") next[field] = String(proposed);
         else if (field === "year" || field === "tempo") next[field] = String(proposed);
         else if (field === "duration") next.duration = formatDuration(proposed as number);
+        // The match's genres are added to its tags, as the built-in genres they are (issue #37).
+        else if (field === "genres") {
+          const ids = tags.filter((tag) => tag.scope === "GLOBAL" && tag.category.slug === "style" && (proposed as string[]).includes(tag.slug)).map((tag) => tag.id);
+          next.tagIds = [...new Set([...next.tagIds, ...ids])];
+        }
       }
       return next;
     });

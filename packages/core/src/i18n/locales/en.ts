@@ -8523,6 +8523,7 @@ const en = {
       sortTitle: "Sort title",
       language: "Language",
       album: "Album / collection",
+      genres: "Genres",
       year: "Year",
       key: "Key",
       tempo: "Tempo (BPM)",

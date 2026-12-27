@@ -12,6 +12,7 @@ export interface ITunesSong {
   releaseDate?: string;
   artworkUrl100?: string;
   trackViewUrl?: string;
+  primaryGenreName?: string;
 }
 
 async function get(path: string, query: Record<string, string>): Promise<ITunesSong[]> {

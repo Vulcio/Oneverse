@@ -491,7 +491,8 @@ export function startFakeProviders() {
       return json(res, { data, total: data.length });
     }
     const album = /^\/deezer\/album\/(\d+)$/.exec(path);
-    if (album) return json(res, ALBUM_DATES[album[1]] ? { id: Number(album[1]), release_date: ALBUM_DATES[album[1]] } : { error: { type: "DataException", message: "no data", code: 800 } });
+    // Its genres, only on the album, as Deezer does (issue #37).
+    if (album) return json(res, ALBUM_DATES[album[1]] ? { id: Number(album[1]), release_date: ALBUM_DATES[album[1]], ...(album[1] === "7001" && { genres: { data: [{ id: 132, name: "Pop" }, { id: 186, name: "Christian" }] } }) } : { error: { type: "DataException", message: "no data", code: 800 } });
     const track = /^\/deezer\/track\/(\d+)$/.exec(path);
     if (track) {
       const found = lastDeezer.get(track[1]);

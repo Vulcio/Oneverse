@@ -8522,6 +8522,7 @@ const fr: Messages = {
       sortTitle: "Titre de tri",
       language: "Langue",
       album: "Album / recueil",
+      genres: "Genres",
       year: "Année",
       key: "Tonalité",
       tempo: "Tempo (BPM)",

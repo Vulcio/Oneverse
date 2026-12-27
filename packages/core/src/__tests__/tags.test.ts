@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { foldTagName, matchTagIds, tagMatcher, tagNames } from "../tags/match.js";
 import { tagMatchesQuery, tagPickerGroups } from "../tags/picker.js";
 import { SEED_TAG_CATEGORIES, TAG_GROUPS, TAG_VOCABULARY } from "../tags/vocabulary.js";
+import { genreName, genreSlugsFor } from "../tags/genres.js";
 
 const all = Object.entries(TAG_VOCABULARY).flatMap(([category, tags]) => (tags ?? []).map((tag) => ({ ...tag, category })));
 
@@ -120,5 +121,14 @@ describe("the tag picker", () => {
     expect(tagMatchesQuery(grace, "GRACIOUS")).toBe(true);
     expect(tagMatchesQuery(grace, "joy")).toBe(false);
     expect(tagMatchesQuery(grace, " ")).toBe(true);
+  });
+});
+
+describe("genreSlugsFor", () => {
+  it("reads the music services' genres as built-in genres, leaving out what isn't one", () => {
+    expect(genreSlugsFor(["Christian & Gospel", "Music", "Worship", "Hip-Hop/Rap", "Variété française", "Polka"])).toEqual(["gospel", "contemporary", "hip-hop", "variety"]);
+    expect(genreSlugsFor(["Pop/Rock"])).toEqual(["pop", "rock"]);
+    expect(genreSlugsFor(undefined)).toEqual([]);
+    expect(genreName("traditional-hymn", "fr")).toBe("Cantique");
   });
 });

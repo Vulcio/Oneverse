@@ -4,6 +4,7 @@ import { ENTITY_COLORS, SONGBOOK_KINDS } from "../constants/index.js";
 import { ISO_639_1_CODES } from "../languages/index.js";
 import type { SongbookSection } from "../songbook-sections/index.js";
 import { optional, queryBoolean, webAddress } from "./fields.js";
+import { SONG_INFO_FIELDS } from "../metadata/proposals.js";
 
 // Checked by validateSongbookSections where they're saved (its own messages).
 const sections = z.array(z.unknown()).transform((value) => value as SongbookSection[]);
@@ -166,7 +167,7 @@ export const SongbookEntrySearchQuerySchema = z.strictObject({
 });
 export type SongbookEntrySearchQuery = z.input<typeof SongbookEntrySearchQuerySchema>;
 
-const SONG_INFO_FIELD_NAMES = ["title", "artists", "writers", "album", "year", "isrc", "tempo", "duration", "artwork"] as const;
+const SONG_INFO_FIELD_NAMES = SONG_INFO_FIELDS;
 
 /** A songbook's songs looked up again at the providers (issue #353): all of them, or those listed. */
 export const StartSongInfoRefreshSchema = z.strictObject({

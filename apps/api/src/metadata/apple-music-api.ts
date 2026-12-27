@@ -99,6 +99,7 @@ interface AppleMusicSong {
     durationInMillis?: number;
     url?: string;
     artwork?: { url?: string };
+    genreNames?: string[];
   };
 }
 
@@ -154,6 +155,7 @@ function toMatch(song: AppleMusicSong): ProviderMatch | null {
     isrc: a.isrc ?? null,
     durationSeconds: a.durationInMillis && a.durationInMillis > 0 ? Math.round(a.durationInMillis / 1000) : null,
     ...(composers.length > 0 && { composers }),
+    ...(a.genreNames?.length && { genres: a.genreNames }),
     // The same catalogue IDs as the iTunes Search API's track IDs.
     source: { provider: "apple_music", id: song.id, url: a.url ?? `https://music.apple.com/song/${song.id}` },
   };

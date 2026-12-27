@@ -9,6 +9,7 @@ import {
   type CreateSongVersionInput,
   type SectionInstance,
   type SongInfoCurrent,
+  type Tag,
   type SectionV2,
   type SongDocumentV2,
   type SongVersionDetail,
@@ -121,7 +122,12 @@ export function formFromVersion(version: SongVersionDetail): SongForm {
 }
 
 /** The song as the form has it, for what a match would fill in (issue #352). */
-export function songInfoFromForm(form: SongForm, hasImage: boolean): SongInfoCurrent {
+/** The built-in genres among the form's tags, by slug (issue #37): what a match's genres are added to. */
+export function genreSlugsOf(form: SongForm, tags: readonly Tag[]): string[] {
+  return tags.filter((tag) => form.tagIds.includes(tag.id) && tag.scope === "GLOBAL" && tag.category.slug === "style").map((tag) => tag.slug);
+}
+
+export function songInfoFromForm(form: SongForm, hasImage: boolean, genres: string[] = []): SongInfoCurrent {
   const number = (text: string) => (text.trim() && Number.isFinite(Number(text)) ? Number(text) : null);
   return {
     title: form.title.trim(),
@@ -133,6 +139,7 @@ export function songInfoFromForm(form: SongForm, hasImage: boolean): SongInfoCur
     tempo: number(form.tempo),
     durationSeconds: form.duration.trim() ? parseDuration(form.duration) : null,
     hasImage,
+    genres,
   };
 }
 

@@ -32,7 +32,15 @@ async function get<T>(path: string, query: Record<string, string> = {}): Promise
 
 const quoted = (text: string) => `"${text.replace(/"/g, " ")}"`;
 
-function toMatch(track: DeezerTrack, releaseDate: string | null): ProviderMatch {
+/** An album's release date and genres: Deezer's track doesn't say either. */
+interface DeezerAlbum {
+  release_date?: string;
+  genres?: { data?: { name?: string }[] };
+}
+
+const genresOf = (album: DeezerAlbum | null) => (album?.genres?.data ?? []).map((genre) => genre.name?.trim()).filter((name): name is string => !!name);
+
+function toMatch(track: DeezerTrack, releaseDate: string | null, genres: string[] = []): ProviderMatch {
   return {
     title: track.title,
     artist: track.artist?.name ?? null,
@@ -43,6 +51,7 @@ function toMatch(track: DeezerTrack, releaseDate: string | null): ProviderMatch 
     ...(track.isrc && { isrc: track.isrc }),
     tempo: track.bpm && track.bpm > 0 ? Math.round(track.bpm * 10) / 10 : null,
     durationSeconds: track.duration && track.duration > 0 ? Math.round(track.duration) : null,
+    ...(genres.length > 0 && { genres }),
     source: { provider: "deezer", id: String(track.id), url: track.link ?? `https://www.deezer.com/track/${track.id}` },
   };
 }
@@ -59,19 +68,22 @@ export async function deezerSearch(title: string, artist?: string | null): Promi
   // A strict search finds nothing for a slightly different artist name: the title and artist as words, then.
   if (data.length === 0 && artist) ({ data = [] } = await get<{ data?: DeezerTrack[] }>("/search", { q: `${title} ${artist}`, limit: "15" }));
   const albumIds = [...new Set(data.map((track) => track.album?.id).filter((id): id is number => !!id))].slice(0, MAX_ALBUMS);
-  const dates = new Map<number, string | null>();
+  const albums = new Map<number, DeezerAlbum | null>();
   await Promise.all(
     albumIds.map(async (id) => {
-      const album = await get<{ release_date?: string }>(`/album/${id}`).catch(() => null);
-      dates.set(id, album?.release_date ?? null);
+      albums.set(id, await get<DeezerAlbum>(`/album/${id}`).catch(() => null));
     }),
   );
-  return data.map((track) => toMatch(track, (track.album && dates.get(track.album.id)) || null));
+  return data.map((track) => {
+    const album = (track.album && albums.get(track.album.id)) || null;
+    return toMatch(track, album?.release_date ?? null, genresOf(album));
+  });
 }
 
 /** One track, looked up again when it's chosen. */
 export async function deezerTrack(id: string): Promise<ProviderMatch> {
   if (!/^\d+$/.test(id)) throw new Error("Not a Deezer track ID");
   const track = await get<DeezerTrack>(`/track/${id}`);
-  return toMatch(track, track.album?.release_date ?? track.release_date ?? null);
+  const album = track.album?.id ? await get<DeezerAlbum>(`/album/${track.album.id}`).catch(() => null) : null;
+  return toMatch(track, track.album?.release_date ?? track.release_date ?? null, genresOf(album));
 }

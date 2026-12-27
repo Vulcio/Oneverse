@@ -74,7 +74,7 @@ export class McpCatalogTools {
     tool(
       "update_catalog_entries",
       "Tag catalogue entries",
-      "Sets catalogue entries' tags and Bible references, up to 100 entries at a time, by number. Tags are names from list_tags (English or French, or another word for one), saved as the list's English names: `tags` replaces an entry's tags, `addTags` adds to them. Whoever starts a song from an entry gets its tags, and songs already started from it gain the new ones. Tag from the words: a theme when the chorus or a whole verse is about it, usually 2 to 5; a season or an occasion only when the song is clearly for it. `reference` is the scripture the song draws on, like \"Psalm 23; John 10:11\" (empty clears it). Server admins only; a name that's no tag is refused and nothing changes.",
+      "Sets catalogue entries' tags and Bible references, up to 100 entries at a time, by number. Tags are names from list_tags (English or French, or another word for one), saved as the list's English names: `tags` replaces an entry's tags, `addTags` adds to them. Whoever starts a song from an entry gets its tags, and songs already started from it gain the new ones. Tag from the song's words, never from its title alone (an entry whose words you can't read stays untagged): a theme when the chorus or a whole verse is about it, usually 2 to 5; a season or an occasion only when the song is clearly for it. `reference` is the scripture the song draws on, like \"Psalm 23; John 10:11\" (empty clears it). Server admins only; a name that's no tag is refused and nothing changes.",
       z.strictObject({
         catalogId,
         entries: z

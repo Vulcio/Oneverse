@@ -261,7 +261,7 @@ export class McpTools {
     tool(
       "list_tags",
       "List tags",
-      "The tags songs can have (issue #37): themes (what a song is about, in groups such as Hard times or Salvation), seasons, occasions and genres, each with its English and French names and other words for it, plus the person's own and their teams' tags. These names are what create_song and update_song take. To tag a song, read its words with get_song. Give it a theme when the chorus, or a whole verse, is about it (a word in passing isn't enough); most songs get 2 to 5, rarely more than 6. Prefer the most specific theme over a broader one that says the same. A season or an occasion only when the song is clearly for it, a genre only when it's certain.",
+      "The tags songs can have (issue #37): themes (what a song is about, in groups such as Hard times or Salvation), seasons, occasions and genres, each with its English and French names and other words for it, plus the person's own and their teams' tags. These names are what create_song and update_song take. To tag a song, read its words with get_song: never tag from a title alone. Give it a theme when the chorus, or a whole verse, is about it (a word in passing isn't enough); most songs get 2 to 5, rarely more than 6. Prefer the most specific theme over a broader one that says the same. A season or an occasion only when the song is clearly for it, a genre only when it's certain.",
       z.strictObject({}),
       async () => tagList(this.prisma, this.access, user),
     );

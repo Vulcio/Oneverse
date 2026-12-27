@@ -148,6 +148,7 @@ function appleMatch(song: ITunesSong): ProviderMatch | null {
     releaseDate: song.releaseDate?.slice(0, 10) ?? null,
     artworkUrl: song.artworkUrl100 ? artworkAtSize(song.artworkUrl100, "800x800bb") : null,
     thumbnailUrl: song.artworkUrl100 ? artworkAtSize(song.artworkUrl100, "200x200bb") : null,
+    ...(song.primaryGenreName && { genres: [song.primaryGenreName] }),
     source: { provider: "apple_music", id: String(song.trackId), url: song.trackViewUrl ?? `https://music.apple.com/song/${song.trackId}` },
   };
 }
@@ -562,6 +563,8 @@ export class MetadataService {
       if (!match.composers?.length && other.composers?.length) match.composers = other.composers;
       match.tempo ??= other.tempo;
       match.durationSeconds ??= other.durationSeconds;
+      // Every service's genres: each may know a different one (issue #37).
+      if (other.genres?.length) match.genres = [...new Set([...(match.genres ?? []), ...other.genres])];
     }
     return match;
   }

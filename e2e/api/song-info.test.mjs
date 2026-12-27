@@ -31,6 +31,7 @@ let r = await call(owner, "POST", "/metadata/lookup", { sources: first.sources.m
 check("a match looked up again for its review", r.status === 200 && r.body.album === "Album 1" && r.body.sources.length === 3, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
 check("with Deezer's tempo and the length", r.body.tempo === 124.2 && r.body.durationSeconds === 253, `${r.body.tempo} ${r.body.durationSeconds}`);
 check("and Deezer's ISRC", r.body.isrc === "AUDZR1300001", String(r.body.isrc));
+check("and the album's genres (issue #37)", JSON.stringify(r.body.genres) === JSON.stringify(["Pop", "Christian"]), JSON.stringify(r.body.genres));
 check("signed in only", (await call({ bearer: "" }, "POST", "/metadata/lookup", { sources: [{ provider: "deezer", id: "5001" }] })).status === 401);
 check("no unknown field", (await call(owner, "POST", "/metadata/lookup", { sources: [{ provider: "deezer", id: "5001" }], artwork: true })).status === 400);
 
@@ -62,6 +63,7 @@ const after = await api(owner, "GET", `/song-versions/${filled.id}`);
 check("its empty fields filled: year, ISRC, tempo, length", after.year === 2013 && after.isrc === "AUDZR1300001" && after.documentJson.defaults.tempo === 124 && after.documentJson.defaults.durationSeconds === 253, `${after.year} ${after.isrc} ${JSON.stringify(after.documentJson.defaults)}`);
 check("what it had stays: the album", after.album === "My own album", after.album);
 check("its chart is the file's", JSON.stringify(after.documentJson).includes(`built ${stamp}`));
+check("and, having no genre, the built-in genres of the match's (issue #37)", after.tags.map((tag) => tag.slug).sort().join() === "christian-pop-and-rock,pop", after.tags.map((tag) => tag.slug).join());
 const history = await api(owner, "GET", `/song-versions/${filled.id}/history`);
 check("what was filled is in its history, under the importer's name", JSON.stringify(history).includes(owner.id) || JSON.stringify(history).includes("Importer"), JSON.stringify(history).slice(0, 300));
 const jobDone = await wait(async () => (await api(admin, "GET", "/admin/jobs")).recent.find((job) => job.queue === "song-info" && job.result?.outcome === "no-close-match"));

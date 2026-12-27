@@ -37,6 +37,13 @@ describe("songInfoProposals", () => {
     expect(proposals.find((p) => p.field === "artwork")).toMatchObject({ current: true, fillsEmpty: false });
   });
 
+  it("offers the genres it gives that are built-in genres the song hasn't, ticked only when it has none (issue #37)", () => {
+    const genres = match({ genres: ["Christian & Gospel", "Music", "Pop", "Space polka"] });
+    expect(songInfoProposals(empty, genres).find((p) => p.field === "genres")).toMatchObject({ current: [], proposed: ["gospel", "pop"], fillsEmpty: true });
+    expect(songInfoProposals({ ...empty, genres: ["pop"] }, genres).find((p) => p.field === "genres")).toMatchObject({ current: ["pop"], proposed: ["gospel"], fillsEmpty: false });
+    expect(songInfoProposals({ ...empty, genres: ["pop", "gospel"] }, genres).find((p) => p.field === "genres")).toBeUndefined();
+  });
+
   it("says nothing of what the match doesn't know", () => {
     const proposals = songInfoProposals(empty, match({ tempo: null, durationSeconds: undefined, composers: undefined, isrc: null, artworkUrl: null }));
     expect(proposals.map((p) => p.field)).toEqual(["artists", "album", "year"]);

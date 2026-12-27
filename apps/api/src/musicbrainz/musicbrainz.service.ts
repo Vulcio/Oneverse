@@ -35,6 +35,8 @@ interface MbRecording {
   "first-release-date"?: string;
   /** Milliseconds. */
   length?: number | null;
+  /** Its genres, as people voted them (only with inc=genres). */
+  genres?: { name?: string; count?: number }[];
 }
 
 interface MbRecordingSearchResponse {
@@ -102,6 +104,7 @@ function metadataMatch(recording: MbRecording): ProviderMatch {
     artworkUrl: null,
     thumbnailUrl: null,
     durationSeconds: recording.length && recording.length > 0 ? Math.round(recording.length / 1000) : null,
+    ...(recording.genres?.length && { genres: recording.genres.filter((genre) => genre.name).map((genre) => genre.name!) }),
     source: { provider: "musicbrainz", id: recording.id, url: `https://musicbrainz.org/recording/${recording.id}` },
   };
 }
@@ -143,7 +146,7 @@ export class MusicBrainzService {
   /** One recording as a metadata match, looked up again when it's chosen. */
   async match(mbid: string): Promise<ProviderMatch> {
     try {
-      return metadataMatch(await this.client.get<MbRecording>(`recording/${mbid}`, { inc: "artist-credits+releases" }));
+      return metadataMatch(await this.client.get<MbRecording>(`recording/${mbid}`, { inc: "artist-credits+releases+genres" }));
     } catch (err) {
       rethrowLookupFailure(err, "MusicBrainz recording not found");
     }

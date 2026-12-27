@@ -179,6 +179,10 @@ function listOrder(query: ListSongVersionsQueryDto): Prisma.SongVersionOrderByWi
   return [{ [sort]: dir }, { id: "asc" }];
 }
 
+
+/** The built-in genres (issue #37): a match's genres are added as these. */
+const BUILT_IN_GENRE = { scope: "GLOBAL" as const, isApproved: true, category: { slug: "style" } };
+
 @Injectable()
 export class SongVersionsService {
   private readonly logger = new Logger(SongVersionsService.name);
@@ -1264,7 +1268,16 @@ export class SongVersionsService {
   async songInfoOf(id: string): Promise<SongInfoCurrent> {
     const version = await this.prisma.client.songVersion.findUnique({
       where: { id },
-      select: { title: true, album: true, year: true, isrc: true, imageStorageKey: true, documentJson: true, contributors: { select: { source: true, roles: true }, orderBy: { displayOrder: "asc" } } },
+      select: {
+        title: true,
+        album: true,
+        year: true,
+        isrc: true,
+        imageStorageKey: true,
+        documentJson: true,
+        contributors: { select: { source: true, roles: true }, orderBy: { displayOrder: "asc" } },
+        versionTags: { where: { tag: BUILT_IN_GENRE }, select: { tag: { select: { slug: true } } } },
+      },
     });
     if (!version) throw new NotFoundException("Song version not found");
     const defaults = readSongDocument(version.documentJson).defaults;
@@ -1279,6 +1292,7 @@ export class SongVersionsService {
       tempo: defaults.tempo ?? null,
       durationSeconds: defaults.durationSeconds ?? null,
       hasImage: !!version.imageStorageKey,
+      genres: version.versionTags.map((row) => row.tag.slug),
     };
   }
 
@@ -1308,17 +1322,26 @@ export class SongVersionsService {
     const chosen = songInfoProposals(await this.songInfoOf(id), match).filter((p) => wanted.has(p.field) && p.field !== "artwork");
     if (chosen.length === 0) return [];
     const dto: Record<string, unknown> = {};
+    // Genres are tags, added to those it has (issue #37): not part of the song's details, nor of its history.
+    const genres = chosen.find((p) => p.field === "genres")?.proposed as string[] | undefined;
     for (const { field, proposed } of chosen) {
+      if (field === "genres") continue;
       dto[field === "duration" ? "durationSeconds" : field] = proposed;
       if (field === "writers") Object.assign(dto, { composers: [], lyricists: [] });
     }
-    const change = dto as UpdateSongVersionDto;
-    const prepared = await this.prepareUpdate(null, id, change);
-    await this.prisma.client.$transaction(async (tx) => {
-      const before = await this.history.before(tx, id);
-      await this.writeUpdate(tx, null, id, change, prepared);
-      await this.history.record(tx, id, { kind: "EDITED", authorUserId, before });
-    });
+    if (Object.keys(dto).length > 0) {
+      const change = dto as UpdateSongVersionDto;
+      const prepared = await this.prepareUpdate(null, id, change);
+      await this.prisma.client.$transaction(async (tx) => {
+        const before = await this.history.before(tx, id);
+        await this.writeUpdate(tx, null, id, change, prepared);
+        await this.history.record(tx, id, { kind: "EDITED", authorUserId, before });
+      });
+    }
+    if (genres?.length) {
+      const tags = await this.prisma.client.tag.findMany({ where: { ...BUILT_IN_GENRE, slug: { in: genres } }, select: { id: true } });
+      await this.prisma.client.songVersionTag.createMany({ data: tags.map((tag) => ({ songVersionId: id, tagId: tag.id })), skipDuplicates: true });
+    }
     return chosen.map((p) => p.field);
   }
 

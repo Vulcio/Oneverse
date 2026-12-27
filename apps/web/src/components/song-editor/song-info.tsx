@@ -1,6 +1,7 @@
 import {
   songCredit,
   formatDuration,
+  genreName,
   getLanguageDisplayName,
   resolveTranslation,
   tagMatchesQuery,
@@ -197,8 +198,9 @@ function MatchSummary({ match }: { match: MetadataMatch }) {
 }
 
 /** A field's value as the review shows it: "3:45", "Joel Houston, Matt Crocker". */
-function shownValue(field: SongInfoField, value: SongInfoValue): string | null {
+function shownValue(field: SongInfoField, value: SongInfoValue, locale: string): string | null {
   if (value === null || value === false) return null;
+  if (field === "genres" && Array.isArray(value)) return value.length > 0 ? value.map((slug) => genreName(slug, locale)).join(", ") : null;
   if (Array.isArray(value)) return value.join(", ");
   if (field === "duration" && typeof value === "number") return formatDuration(value);
   return String(value);
@@ -220,7 +222,7 @@ export function SongInfoReview({
   onApply: (fields: Set<SongInfoField>) => void;
   onCancel: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [chosen, setChosen] = useState(() => new Set(proposals.filter((p) => p.fillsEmpty).map((p) => p.field)));
   const label = (field: SongInfoField) => (field === "artwork" ? t("songEditor.artwork") : field === "writers" ? t("songEditor.fields.writers") : t(`songEditor.fields.${field}`));
   const toggle = (field: SongInfoField, on: boolean) =>
@@ -246,7 +248,7 @@ export function SongInfoReview({
           <ul className="flex flex-col divide-y rounded-md border bg-background">
             {proposals.map((proposal) => {
               const id = `song-info-${proposal.field}`;
-              const now = proposal.field === "artwork" ? (proposal.current ? t("songEditor.infoOwnImage") : null) : shownValue(proposal.field, proposal.current);
+              const now = proposal.field === "artwork" ? (proposal.current ? t("songEditor.infoOwnImage") : null) : shownValue(proposal.field, proposal.current, i18n.language);
               return (
                 <li key={proposal.field} className="flex items-start gap-3 p-2.5" data-field={proposal.field}>
                   <input
@@ -261,7 +263,7 @@ export function SongInfoReview({
                     {proposal.field === "artwork" && match.thumbnailUrl ? (
                       <img src={match.thumbnailUrl} alt="" className="size-12 rounded object-cover" loading="lazy" referrerPolicy="no-referrer" />
                     ) : (
-                      <span className="break-words">{shownValue(proposal.field, proposal.proposed)}</span>
+                      <span className="break-words">{shownValue(proposal.field, proposal.proposed, i18n.language)}</span>
                     )}
                     <span className={cn("text-xs", now ? "text-warning" : "text-muted-foreground")}>
                       {t("songEditor.infoNow", { value: now ?? t("songEditor.infoEmpty") })}

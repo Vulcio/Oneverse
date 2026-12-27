@@ -1,12 +1,13 @@
 import type { MetadataMatch } from "../schemas/metadata.js";
 import { foldForMatch, isVariant, matchTier } from "./rank.js";
+import { genreSlugsFor } from "../tags/genres.js";
 
 /**
  * What a match can fill in on a song (issue #352), in the order the review
  * shows them. The providers don't say a song's key or time signature: those
  * stay the chart's (or the audio analysis's).
  */
-export const SONG_INFO_FIELDS = ["title", "artists", "writers", "album", "year", "isrc", "tempo", "duration", "artwork"] as const;
+export const SONG_INFO_FIELDS = ["title", "artists", "writers", "album", "year", "isrc", "tempo", "duration", "genres", "artwork"] as const;
 export type SongInfoField = (typeof SONG_INFO_FIELDS)[number];
 
 /** The song as it is, for the fields a match can fill. */
@@ -22,6 +23,8 @@ export interface SongInfoCurrent {
   durationSeconds: number | null;
   /** Whether the song has an image of its own already. */
   hasImage: boolean;
+  /** The built-in genres it has, by slug (issue #37). */
+  genres?: string[];
 }
 
 export type SongInfoValue = string | string[] | number | boolean | null;
@@ -66,6 +69,8 @@ export function songInfoProposals(current: SongInfoCurrent, match: MetadataMatch
     isrc: [current.isrc, match.isrc?.replace(/[-\s]/g, "").toUpperCase() || null],
     tempo: [current.tempo, match.tempo ? Math.round(match.tempo) : null],
     duration: [current.durationSeconds, match.durationSeconds ?? null],
+    // Genres are added, never in place of those it has: only the ones it hasn't (issue #37).
+    genres: [current.genres ?? [], genreSlugsFor(match.genres).filter((slug) => !(current.genres ?? []).includes(slug))],
     artwork: [current.hasImage, match.artworkUrl ? true : null],
   };
   const proposals: SongInfoProposal[] = [];
