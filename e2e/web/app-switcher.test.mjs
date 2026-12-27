@@ -141,7 +141,7 @@ try {
     await page.goto(`${WEB}/library`);
     await page.waitForLoadState("networkidle");
     await page.keyboard.press("Control+k");
-    await page.getByPlaceholder(/Songs, sets/).fill("plan");
+    await page.getByPlaceholder(/Songs, tags, sets/).fill("plan");
     const group = page.getByTestId("search-apps");
     await group.getByText("Plan", { exact: true }).click();
     await page.waitForURL(`${PLANIVERSE}/calendar`);
