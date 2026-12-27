@@ -5,7 +5,7 @@ description: Ce qu'apporte chaque version, de la plus récente à la plus ancien
 
 Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Quand votre serveur est mis à jour, ses administrateurs peuvent vous l'annoncer sous la cloche (voir [Annonces](/fr/admin/#annonces)).
 
-## Prochaine version (0.10)
+## 1.0
 
 ### Applications d'IA
 
