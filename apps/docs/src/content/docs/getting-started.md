@@ -82,10 +82,9 @@ Songverse's sidebar is the same on every page. Down its left side, a rail names 
 - **My calendar** - the dates of all your teams.
 - **Community** - your **Teams**, the bands and groups you're part of (see [Teams](/teams/)), the **Organisations** on a server that has them, and **People**, those you share songs with (see [People](/people/)).
 - **Tools** - the **Tuner** (see [Tuner](/tuner/)), **Chord transitions** (see [Chord transitions](/chord-transitions/)) and the **Bible** when your team has it (see [Bible](/bible/)).
+- **Metronome** - its tempo, time signature and **Start**, opened over the page you're on (see [Metronome](/metronome/)). On a phone, it's at the top of the page too.
 - **Screens** - your screens, and the **Operator** view (see [Screens](/screens/)).
 - At the bottom, for reviewers, **Review**, and for the server's admins, **Admin**, which opens in Oneverse (see [For admins](/admin/)), then your picture.
-
-The **Metronome** isn't in the sidebar: its button is at the top of every page (see [Metronome](/metronome/)).
 
 What you use most can go on the rail too: in a group's panel, the pin beside **Songbooks**, **Teams**, **Organisations**, **People**, the **Tuner**, **Chord transitions**, the **Bible** or the **Operator** puts it on the rail, under its group. Tap the pin again to take it off, or right-click it on the rail (hold it on a touch screen) and choose **Unpin from the rail**. Pins are kept on the device, so a laptop can carry more than a phone.
 

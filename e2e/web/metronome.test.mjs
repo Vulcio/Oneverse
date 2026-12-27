@@ -165,11 +165,11 @@ await step("a bar of 7 grouped 2+2+3, or 3+2+2 or 2+3+2 (issue #384)", async () 
   if (await groupings.count()) throw new Error("groupings in 4/4");
 });
 
-await step("it keeps going on other pages, and the header's button changes it, opens its page and stops it", async () => {
+await step("it keeps going on other pages, and the sidebar's button changes it, opens its page and stops it", async () => {
   await page.getByTestId("metronome-play").click();
   await page.getByRole("link", { name: "Library", exact: true }).first().click();
   await page.waitForURL(`${WEB}/library`);
-  const button = page.getByTestId("metronome-button");
+  const button = page.getByTestId("rail-metronome");
   await page.getByRole("button", { name: "Metronome at 120 BPM" }).click();
   const panel = page.getByTestId("metronome-panel");
   await panel.getByTestId("metronome-panel-faster").click();
@@ -187,7 +187,7 @@ await step("it keeps going on other pages, and the header's button changes it, o
   await page.getByRole("link", { name: "Library", exact: true }).first().click();
   await button.click();
   await panel.getByRole("button", { name: "Stop" }).click();
-  await page.locator('[data-testid="metronome-button"]:not([data-playing])').waitFor();
+  await page.locator('[data-testid="rail-metronome"]:not([data-playing])').waitFor();
   // Started again from there, without its page.
   await panel.getByRole("button", { name: "Start" }).click();
   await clicks(3, await now());

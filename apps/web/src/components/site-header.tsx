@@ -10,9 +10,8 @@ import { usePageBeat } from "#/lib/song-beat";
 import { cn } from "@oneverse/ui/lib/utils";
 
 /**
- * The top of every page: the sidebar's toggle, search, the metronome (issue
- * #1003), notifications and
- * the mode switch. The other apps are under Songverse's logo, in the sidebar
+ * The top of every page: the sidebar's toggle, search, notifications and the
+ * mode switch - and on a phone, where the sidebar's in the menu, the metronome (issue #1010). The other apps are under Songverse's logo, in the sidebar
  * (on a phone, here).
  * No breadcrumb (issue #67): the sidebar shows where you are, and the
  * page's own title names it.
@@ -35,7 +34,7 @@ export function SiteHeader({ admin }: { admin: boolean }) {
         </div>
         <div className="ml-auto flex min-w-0 items-center gap-0 md:gap-2">
           <CommandSearch />
-          <MetronomeButton />
+          <MetronomeButton className="md:hidden" />
           <NotificationBell />
           <ModeSwitch />
         </div>

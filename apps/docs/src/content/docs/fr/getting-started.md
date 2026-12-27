@@ -82,10 +82,9 @@ La barre latérale de Songverse est la même sur chaque page. Sur son bord gauch
 - **Mon calendrier** - les dates de toutes vos équipes.
 - **Communauté** - vos **Équipes**, les groupes dont vous faites partie (voir [Équipes](/fr/teams/)), les **Organisations** sur un serveur qui en a, et les **Personnes** avec qui vous partagez des chants (voir [Personnes](/fr/people/)).
 - **Outils** - l'**Accordeur** (voir [Accordeur](/fr/tuner/)), les **Transitions d'accords** (voir [Transitions d'accords](/fr/chord-transitions/)) et la **Bible** quand votre équipe l'a (voir [Bible](/fr/bible/)).
+- **Métronome** - son tempo, sa mesure et **Démarrer**, ouverts par-dessus la page où vous êtes (voir [Métronome](/fr/metronome/)). Sur un téléphone, il est aussi en haut de la page.
 - **Écrans** - vos écrans, et la vue **Opérateur** (voir [Écrans](/fr/screens/)).
 - En bas, pour les relecteurs, **Relecture**, et pour les administrateurs du serveur, **Administration**, qui s'ouvre dans Oneverse (voir [Administration](/fr/admin/)), puis votre photo.
-
-Le **Métronome** n'est pas dans la barre latérale : son bouton est en haut de chaque page (voir [Métronome](/fr/metronome/)).
 
 Ce dont vous vous servez le plus peut aussi aller dans la colonne : dans le panneau d'un groupe, l'épingle à côté des **Recueils**, des **Équipes**, des **Organisations**, des **Personnes**, de l'**Accordeur**, des **Transitions d'accords**, de la **Bible** ou de l'**Opérateur** le met dans la colonne, sous son groupe. Touchez de nouveau l'épingle pour l'enlever, ou faites un clic droit dessus dans la colonne (gardez le doigt dessus sur un écran tactile) et choisissez **Retirer de la colonne**. Les épingles sont gardées sur l'appareil : un ordinateur peut en porter plus qu'un téléphone.
 

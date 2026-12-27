@@ -185,9 +185,9 @@ export async function sidebarGo(p, section) {
   await p.getByTestId("sidebar-panel").getByTestId(`panel-${inGroup[1]}`).click();
 }
 
-/** The Metronome page, from the header's button (issue #1003). */
+/** The Metronome page, from the sidebar's rail (issue #1010). */
 export async function openMetronomePage(p) {
-  await p.getByTestId("metronome-button").click();
+  await p.getByTestId("rail-metronome").click();
   await p.getByTestId("metronome-panel-page").click();
   await p.getByTestId("metronome-page").waitFor();
 }

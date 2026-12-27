@@ -3,7 +3,7 @@ title: Métronome
 description: Gardez le tempo avec le métronome - réglez le tempo, la mesure et le motif, ou démarrez-le au tempo d'un chant en une pression.
 ---
 
-Le bouton **Métronome** est en haut de chaque page. Il ouvre un petit panneau : le tempo, les mesures courantes, **Taper**, et **Démarrer** ou **Arrêter**. Le métronome garde le tempo pendant que vous naviguez dans Songverse, et le bouton clignote sur les temps : vous pouvez le changer ou l'arrêter depuis n'importe quelle page. En Live, il est là quand le chant n'a pas de grille ; avec une grille, le bouton démarre le métronome au tempo du chant.
+**Métronome** est dans la barre latérale, sur chaque page (sur un téléphone, son bouton est aussi en haut de la page). Il ouvre un petit panneau : le tempo, les mesures courantes, **Taper**, et **Démarrer** ou **Arrêter**. Le métronome garde le tempo pendant que vous naviguez dans Songverse, et le bouton clignote sur les temps : vous pouvez le changer ou l'arrêter depuis n'importe quelle page. En Live, la barre du chant a aussi le bouton quand le chant n'a pas de grille ; avec une grille, le bouton démarre le métronome au tempo du chant.
 
 **Réglages du métronome**, dans ce panneau et dans la partie **Métronome** du panneau [Affichage](/fr/display/), ouvre sa page : tout ce qu'il sait faire, réglé une fois et retenu sur cet appareil.
 

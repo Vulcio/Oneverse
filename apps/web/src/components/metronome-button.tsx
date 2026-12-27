@@ -12,9 +12,10 @@ import { startMetronome, stopMetronome, updateMetronome, useMetronome, useMetron
 import { unlockSyncAudio } from "#/lib/sync-client";
 
 /**
- * The metronome, within reach on every page (issue #1003): in the header, its
- * tempo, time signature and start a tap away, and the way to its page for the
- * rest. It flashes with the beat whatever started it, so what's heard can be
+ * The metronome, within reach on every page (issue #1003): its tempo, time
+ * signature and start a tap away, and the way to its page for the rest. It's
+ * in the sidebar's rail (issue #1010, `RailMetronome`); this button is for
+ * where the rail isn't in sight - a phone's header - and Live's. It flashes with the beat whatever started it, so what's heard can be
  * stopped from here.
  */
 export function MetronomeButton({ className }: { className?: string }) {
@@ -40,7 +41,8 @@ export function MetronomeButton({ className }: { className?: string }) {
   );
 }
 
-function MetronomePanel({ onLeave }: { onLeave: () => void }) {
+/** The metronome's controls, in what its button opens. */
+export function MetronomePanel({ onLeave }: { onLeave: () => void }) {
   const { t } = useTranslation();
   const { settings, playing, songId, following, audioBlocked } = useMetronome();
   const beat = useMetronomeBeat();

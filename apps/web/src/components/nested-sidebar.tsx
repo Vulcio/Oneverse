@@ -22,6 +22,7 @@ import {
   ListChecks,
   ListFilter,
   ListMusic,
+  Metronome,
   MicVocal,
   Monitor,
   MonitorPlay,
@@ -45,6 +46,7 @@ import { ReorderRows, useReorderRow } from "#/lib/reorder-rows";
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { CommunityIcon } from "#/components/community-icon";
+import { MetronomePanel } from "#/components/metronome-button";
 import { AccountMenuContent } from "#/components/account-menu";
 import { useSetDrop, type SetDropTarget } from "#/components/set-drop";
 import { useLibraryCounts, useSongRequestCount } from "#/lib/sidebar-counts";
@@ -56,6 +58,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 import { TransitionPicker, TransitionSymbol } from "#/components/set-transition";
 import { setDetailValue, toggleSetDetail, useSetDetails } from "#/lib/set-details";
+import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { Input } from "@oneverse/ui/components/input";
 import { Sidebar, SidebarRail, useSidebar } from "@oneverse/ui/components/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@oneverse/ui/components/tooltip";
@@ -63,6 +66,7 @@ import { apiClient } from "#/lib/api-client";
 import { sizedAvatarUrl } from "@oneverse/ui/lib/avatar-url";
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { initials } from "@oneverse/ui/lib/initials";
+import { useMetronome, useMetronomeBeat } from "#/lib/metronome-engine";
 import { useMode } from "#/lib/mode";
 import { clearSetProgress } from "#/lib/set-progress";
 import { setStackSegues, useStackSegues } from "#/lib/live-stack";
@@ -175,7 +179,7 @@ function useRailGroups(session: AppSession, teams: TeamSummary[], pathname: stri
       ],
     },
     {
-      // The tools (issues #3, #147, #310): pages of their own. The metronome is in the header, on every page.
+      // The tools (issues #3, #147, #310): pages of their own. The metronome has its own item (`RailMetronome`).
       id: "tools",
       label: t("nav.tools"),
       icon: <Wrench />,
@@ -397,6 +401,7 @@ const railItemClass = (active: boolean) =>
  */
 function RailItem({
   label,
+  name = label,
   icon,
   active,
   element,
@@ -406,6 +411,8 @@ function RailItem({
   iconsOnly,
 }: {
   label: string;
+  /** What a screen reader says, when it's more than the label. */
+  name?: string;
   icon: ReactNode;
   active: boolean;
   element: ReactElement<Record<string, unknown>>;
@@ -426,7 +433,7 @@ function RailItem({
     <Tooltip open={tip && !menu && iconsOnly()} onOpenChange={setTip}>
       <TooltipTrigger
         render={element}
-        aria-label={label}
+        aria-label={name}
         data-active={active}
         data-pinned={pinned ? true : undefined}
         // Pinned: under its group, a line down its side (issue #672).
@@ -485,6 +492,34 @@ function RailItem({
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+  );
+}
+
+/**
+ * The metronome on the rail (issue #1010): not a place to go to but its
+ * controls, opened beside it over whichever page you're on. Its icon flashes
+ * with the beat, whatever started it.
+ */
+function RailMetronome({ active, phone, iconsOnly }: { active: boolean; phone: boolean; iconsOnly: () => boolean }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const { playing, settings } = useMetronome();
+  const beat = useMetronomeBeat();
+  const flash = playing && beat ? (beat.beat === 0 ? "bg-primary text-primary-foreground ring-primary" : "bg-primary/30 ring-primary/30") : "ring-transparent";
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <RailItem
+        label={t("metronome.title")}
+        name={playing ? t("metronome.playing", { tempo: settings.tempo }) : undefined}
+        icon={<Metronome className={cn("rounded-xs ring-3 transition-colors duration-75", flash)} />}
+        active={active || open}
+        element={<PopoverTrigger data-testid="rail-metronome" data-playing={playing || undefined} />}
+        iconsOnly={iconsOnly}
+      />
+      <PopoverContent side={phone ? "bottom" : "right"} align="start" sideOffset={8} className="flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3" data-testid="metronome-panel">
+        <MetronomePanel onLeave={() => setOpen(false)} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -598,6 +633,7 @@ function Rail({
             {group.id === "review" ? <div className="mt-auto" /> : null}
             {groupItem(group)}
             {pinnedEntries(group).map((entry) => entryItem(group, entry))}
+            {group.id === "tools" ? <RailMetronome active={pathname === "/metronome"} phone={phone} iconsOnly={iconsOnly} /> : null}
           </Fragment>
         ))}
         {/* Oneverse's, for every app (issue #850). A global admin reviews too, so it sits under Review. */}

@@ -35,7 +35,7 @@ await step("Library's page: the rail names the groups, Library marked; the panel
   await page.waitForLoadState("networkidle");
   if ((await state()) !== "expanded") throw new Error(await state());
   const rail = page.getByTestId("sidebar-rail");
-  for (const name of ["Library", "Sets", "My calendar", "Community", "Tools", "Screens"]) await rail.getByText(name, { exact: true }).waitFor();
+  for (const name of ["Library", "Sets", "My calendar", "Community", "Tools", "Metronome", "Screens"]) await rail.getByText(name, { exact: true }).waitFor();
   // What's in a group isn't on the rail until pinned (issue #672).
   for (const name of ["Songbooks", "Teams", "People", "Tuner", "Operator", "Help"]) if (await rail.getByText(name, { exact: true }).count()) throw new Error(`${name} on the rail`);
   await page.getByTestId("panel-songbooks").waitFor();
@@ -44,6 +44,39 @@ await step("Library's page: the rail names the groups, Library marked; the panel
   await page.getByTestId("library-sections").getByRole("link", { name: /^Artists( |$)/ }).waitFor();
   // The app switcher is the app's logo (issue #668).
   await rail.getByTestId("app-switcher").or(rail.getByRole("link", { name: "Songverse" })).first().waitFor();
+});
+
+await step("the metronome on the rail (issue #1010): its controls beside it, on the page you're on; on a phone in the menu and the header", async () => {
+  const button = page.getByTestId("rail-metronome");
+  const controls = page.getByTestId("metronome-panel");
+  await button.click();
+  await controls.getByRole("button", { name: "Start" }).click();
+  await page.locator('[data-testid="rail-metronome"][data-playing]').waitFor();
+  const [rail, box] = [await page.getByTestId("sidebar-rail").boundingBox(), await controls.boundingBox()];
+  if (box.x < rail.x + rail.width - 8) throw new Error(`over the rail: ${box.x}`);
+  if (new URL(page.url()).pathname !== "/library") throw new Error(page.url());
+  if (await page.getByTestId("metronome-button").isVisible()) throw new Error("in the header too");
+  await controls.getByRole("button", { name: "Stop" }).click();
+  await page.keyboard.press("Escape");
+  await controls.waitFor({ state: "detached" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId("metronome-button").click();
+  await controls.waitFor();
+  await page.keyboard.press("Escape");
+  await controls.waitFor({ state: "detached" });
+  await page.locator('[data-slot="sidebar-trigger"]').click();
+  await button.click();
+  await controls.waitFor();
+  await page.waitForTimeout(300);
+  const phone = await controls.boundingBox();
+  if (phone.x < 0 || phone.x + phone.width > 390) throw new Error(`off the phone's screen: ${JSON.stringify(phone)}`);
+  await page.screenshot({ path: "e2e/.artifacts/rail-metronome-phone.png" });
+  await controls.getByTestId("metronome-panel-page").click();
+  await page.waitForURL(`${WEB}/metronome`);
+  await button.waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${WEB}/library`);
+  await page.waitForLoadState("networkidle");
 });
 
 await step("Songs, Artists and a set show how many; none, no number", async () => {
