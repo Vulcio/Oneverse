@@ -228,5 +228,41 @@ await step("a scanned page (CCITT fax, as sheet music is often scanned) draws it
   if (ink < 1000) throw new Error(`the scan wasn't drawn (${ink} dark samples)`);
 });
 
+await step("on an older browser too, without the JavaScript Safari 17 lacks (an iPad that stays on iPadOS 17)", async () => {
+  // Taken away on the page, and in pdf.js's worker, whose file it's put in front of.
+  const older = () => {
+    const iterators = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
+    for (const name of ["map", "filter", "take", "drop", "flatMap", "reduce", "toArray", "forEach", "some", "every", "find", "join"]) delete iterators[name];
+    delete globalThis.Iterator;
+    delete Promise.try;
+    delete Math.sumPrecise;
+    delete globalThis.Float16Array;
+    for (const Kind of [Map, WeakMap]) for (const name of ["getOrInsert", "getOrInsertComputed"]) delete Kind.prototype[name];
+    for (const name of ["toHex", "toBase64", "setFromHex", "setFromBase64"]) delete Uint8Array.prototype[name];
+    for (const name of ["fromHex", "fromBase64"]) delete Uint8Array[name];
+  };
+  // No service worker: what it fetches can't be changed here.
+  const context = await browser.newContext({ viewport: { width: 1024, height: 768 }, serviceWorkers: "block", storageState: await page.context().storageState() });
+  let workers = 0;
+  try {
+    await context.addInitScript(older);
+    await context.route(/pdf-worker/, async (route) => {
+      const response = await route.fetch();
+      workers++;
+      await route.fulfill({ response, body: `(${older})();\n${await response.text()}` });
+    });
+    const ipad = await context.newPage();
+    await ipad.goto(`${WEB}/library`);
+    if (await ipad.evaluate(() => "Iterator" in window || "try" in Promise)) throw new Error("the page still had the newest JavaScript");
+    await ipad.goto(`${WEB}/library/${song.id}`);
+    await chooseView(ipad, "pdf");
+    await ipad.locator('[data-testid="pdf-view"][data-state="ready"]').waitFor({ timeout: 20000 });
+    if ((await inked(ipad.getByTestId("pdf-page").first())) < 50) throw new Error("a blank page");
+    if (!workers) throw new Error("the worker wasn't made older");
+  } finally {
+    await context.close();
+  }
+});
+
 await browser.close();
 finish();
