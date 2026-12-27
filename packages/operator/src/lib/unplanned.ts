@@ -1,6 +1,5 @@
 import { ApiError, type SetlistOfflineCopy } from "@oneverse/core";
 import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import type { OperatorItem } from "../components/operator-rundown";
 import { useOperatorHost, type NewSetItem } from "../host";
 import type { OperatorMoves } from "./moves";
@@ -26,7 +25,6 @@ const notShared = (err: unknown): ApiError | null => (err instanceof ApiError &&
  * of the set has it.
  */
 export function useUnplanned({ copy, items, moves, itemId, onLook }: { copy: SetlistOfflineCopy; items: OperatorItem[]; moves: OperatorMoves; itemId: string | null; onLook: (itemId: string) => void }) {
-  const { t } = useTranslation();
   const { finding } = useOperatorHost();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
