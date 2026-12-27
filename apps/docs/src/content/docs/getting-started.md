@@ -81,11 +81,13 @@ Songverse's sidebar is the same on every page. Down its left side, a rail names 
 - **Sets** - your song lists. See [Sets](/sets/).
 - **My calendar** - the dates of all your teams.
 - **Community** - your **Teams**, the bands and groups you're part of (see [Teams](/teams/)), the **Organisations** on a server that has them, and **People**, those you share songs with (see [People](/people/)).
-- **Tools** - the **Metronome** (see [Metronome](/metronome/)), the **Tuner** (see [Tuner](/tuner/)) and the **Bible** when your team has it (see [Bible](/bible/)).
+- **Tools** - the **Tuner** (see [Tuner](/tuner/)), **Chord transitions** (see [Chord transitions](/chord-transitions/)) and the **Bible** when your team has it (see [Bible](/bible/)).
 - **Screens** - your screens, and the **Operator** view (see [Screens](/screens/)).
 - At the bottom, for reviewers, **Review**, and for the server's admins, **Admin**, which opens in Oneverse (see [For admins](/admin/)), then your picture.
 
-What you use most can go on the rail too: in a group's panel, the pin beside **Songbooks**, **Teams**, **Organisations**, **People**, the **Metronome**, the **Tuner**, the **Bible** or the **Operator** puts it on the rail, under its group. Tap the pin again to take it off, or right-click it on the rail (hold it on a touch screen) and choose **Unpin from the rail**. Pins are kept on the device, so a laptop can carry more than a phone.
+The **Metronome** isn't in the sidebar: its button is at the top of every page (see [Metronome](/metronome/)).
+
+What you use most can go on the rail too: in a group's panel, the pin beside **Songbooks**, **Teams**, **Organisations**, **People**, the **Tuner**, **Chord transitions**, the **Bible** or the **Operator** puts it on the rail, under its group. Tap the pin again to take it off, or right-click it on the rail (hold it on a touch screen) and choose **Unpin from the rail**. Pins are kept on the device, so a laptop can carry more than a phone.
 
 Beside the rail, a panel lists what's in the section you're in, with a **Filter…** box on top where a list can be long. Its first line adds to it: **Add a song** in the **Library**, **New set**, **Create songbook**, **New team**. **Library**'s lists its home (**Overview**), **Songs**, **Favorites**, **Artists**, **Progressions**, your smart lists, **Requests** and the **Bin**; **Sets**', your **Quick selection** and your coming sets, with **All sets** at the bottom for the past ones and the archive; **Songbooks**', **Teams**' and **People**'s, yours. A number at the right of a line says how many it holds: the songs you can see beside **Songs**, your starred songs beside **Favorites**, the artists beside **Artists**, the songs in the **Bin**, the requests waiting for you beside **Requests**. A list with none has no number. Each set says whose it is and how many songs it holds (only its songs: not its texts, Bible passages or slides).
 

@@ -174,7 +174,7 @@ await step("metronome only: the stems stop, its own dock plays the song's tempo"
 await step("nothing: no dock at all, and the metronome stops", async () => {
   await control().selectOption("NONE");
   await page.getByTestId("metronome-dock").waitFor({ state: "detached" });
-  await page.getByTestId("metronome-return").waitFor({ state: "detached" });
+  await page.locator('[data-testid="metronome-button"]:not([data-playing])').waitFor();
   if (await stems().count()) throw new Error("a stem player for nothing");
   if (await page.getByTestId("youtube-dock").count()) throw new Error("a video for nothing");
 });

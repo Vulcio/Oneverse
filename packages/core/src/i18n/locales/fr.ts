@@ -1772,6 +1772,14 @@ const fr: Messages = {
     loading: "Ouverture de {{name}}…",
     failed: "{{name}} ne peut pas être ouvert ici.",
   },
+  chordTransitions: {
+    description: "Les accords qui mènent d'une tonalité à une autre : entre deux chants, ou pour un dernier refrain plus haut.",
+    from: "De",
+    to: "Vers",
+    lastChord: "Dernier accord",
+    firstChord: "Premier accord",
+    hear: "Touchez un accord pour l'entendre.",
+  },
   tuner: {
     description: "Accordez votre instrument ou votre voix avec le micro de votre appareil : la note la plus proche et l'écart, en cents.",
     start: "Accorder",
@@ -1853,6 +1861,7 @@ const fr: Messages = {
     progressions: "Progressions",
     tools: "Outils",
     tuner: "Accordeur",
+    transitions: "Transitions d'accords",
     bible: "Bible",
     screens: "Écrans",
     operator: "Opérateur",

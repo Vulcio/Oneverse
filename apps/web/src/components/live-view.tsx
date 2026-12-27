@@ -11,6 +11,7 @@ import { PdfPages, ViewSwitch, type ReadingView } from "#/components/chart-or-pd
 import { CommandSearch, openCommandSearch } from "#/components/command-search";
 import { DropdownMenuItem } from "@oneverse/ui/components/dropdown-menu";
 import { MetronomeSongButton } from "#/components/metronome";
+import { MetronomeButton } from "#/components/metronome-button";
 import { BarsRow } from "#/components/bars-row";
 import { useGridControls } from "#/lib/grid-controls";
 import { ChordGrid } from "#/components/chord-grid";
@@ -539,7 +540,12 @@ export function LiveView({
         ) : null}
         {/* The song's tempo and time signature, one press (issue #2); the rest on the Metronome page. */}
         {song.setId ? <SyncControl setId={song.setId} itemId={song.id} song={{ songId: song.id, tempo: chart?.tempo, tempoUnit: chart?.tempoUnit, timeSignature: chart?.timeSignature, metronomeBeats: chart?.metronomeBeats }} compact /> : null}
-        {shows("metronome") ? <MetronomeSongButton songId={song.id} songVersionId={chart ? song.songVersionId : undefined} tempo={own?.tempo} tempoUnit={own?.tempoUnit} timeSignature={own?.timeSignature} metronomeBeats={chart?.metronomeBeats} /> : null}
+        {!shows("metronome") ? null : chart ? (
+          <MetronomeSongButton songId={song.id} songVersionId={song.songVersionId} tempo={own?.tempo} tempoUnit={own?.tempoUnit} timeSignature={own?.timeSignature} metronomeBeats={chart.metronomeBeats} />
+        ) : (
+          // No chart to say its beat (a PDF, a text): the player's own metronome.
+          <MetronomeButton className="size-10 text-muted-foreground [&_svg]:size-5" />
+        )}
         {/* On a phone, Search is at the end of the view menu. */}
         <CommandSearch look={headerRoom === "narrow" && song.reading ? "hidden" : "icon"} />
         <DisplayPanel mode="LIVE" settings={display} player={head.player} compact className="size-10 border-0 text-muted-foreground [&_svg]:size-5" />

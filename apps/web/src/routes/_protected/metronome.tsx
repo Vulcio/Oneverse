@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_protected/metronome")({
 });
 
 /**
- * The Metronome (issue #2), from the sidebar: every setting, a light per
+ * The Metronome (issue #2), from the header's button: every setting, a light per
  * beat to set the pattern, tap tempo. It keeps going on other pages; Live,
  * Practice and a song's page start it at the song's tempo with a button.
  */

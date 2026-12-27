@@ -5,15 +5,12 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { useRouter } from "@tanstack/react-router";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { TempoFields, TempoTapStart } from "#/components/tempo-fields";
+import { SignatureChips, signatureText, TempoFields, TempoTapStart } from "#/components/tempo-fields";
 import { apiClient } from "#/lib/api-client";
 import { startMetronome, stopMetronome, updateMetronome, useMetronome } from "#/lib/metronome-engine";
 import { setSongBeat, type SongBeat } from "#/lib/song-beats";
 import { useCanEditSong } from "#/lib/song-rights";
 
-/** The time signatures a tap away; the Editor has the others. */
-const SIGNATURES = ["4/4", "3/4", "2/4", "6/8", "9/8", "12/8", "5/4", "7/8"] as const;
-const signatureText = (beat: Pick<SongBeat, "numerator" | "denominator">) => `${beat.numerator}/${beat.denominator}`;
 
 export interface SongBeatPickerProps {
   songVersionId: string;
@@ -79,7 +76,6 @@ function SongBeatPanel({ songVersionId, metronomeId, beat, timeSignature, onStar
     }
   }
 
-  const signatures: string[] = SIGNATURES.some((one) => one === signatureText(current)) ? [...SIGNATURES] : [signatureText(current), ...SIGNATURES];
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -87,26 +83,7 @@ function SongBeatPanel({ songVersionId, metronomeId, beat, timeSignature, onStar
         <p className="text-xs text-muted-foreground">{t("songBeat.hint")}</p>
       </div>
       <TempoFields tempo={current.tempo} onChange={(tempo) => change({ tempo })} testId="song-beat" />
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("metronome.timeSignature")}>
-        {signatures.map((one) => {
-          const on = one === signatureText(current);
-          return (
-            <button
-              key={one}
-              type="button"
-              aria-pressed={on}
-              onClick={() => {
-                const [numerator, denominator] = one.split("/").map(Number) as [number, number];
-                change({ numerator, denominator });
-              }}
-              className={cn("h-10 min-w-12 rounded-md border px-2 text-sm font-medium tabular-nums", on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent")}
-              data-testid={`song-beat-${one.replace("/", "-")}`}
-            >
-              {one}
-            </button>
-          );
-        })}
-      </div>
+      <SignatureChips timeSignature={current} onChange={change} testId="song-beat" />
       <TempoTapStart playing={mine} onTempo={(tempo) => change({ tempo })} onStart={start} testId="song-beat" />
       {/* Its room kept, so nothing above moves as the first change brings it. */}
       <div className={cn("flex min-h-11 items-center justify-between gap-2 rounded-md bg-muted p-2.5", !beat && "invisible")} data-testid="song-beat-here">

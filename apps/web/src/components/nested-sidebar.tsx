@@ -7,6 +7,7 @@ import {
   BookOpen,
   BookText,
   Building2,
+  ArrowRightLeft,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -17,12 +18,10 @@ import {
   Gauge,
   GripVertical,
   HandHelping,
-  HeartHandshake,
   LayoutDashboard,
   ListChecks,
   ListFilter,
   ListMusic,
-  Metronome,
   MicVocal,
   Monitor,
   MonitorPlay,
@@ -45,6 +44,7 @@ import { bibleTurnedOn } from "#/lib/bible";
 import { ReorderRows, useReorderRow } from "#/lib/reorder-rows";
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { CommunityIcon } from "#/components/community-icon";
 import { AccountMenuContent } from "#/components/account-menu";
 import { useSetDrop, type SetDropTarget } from "#/components/set-drop";
 import { useLibraryCounts, useSongRequestCount } from "#/lib/sidebar-counts";
@@ -85,8 +85,8 @@ const SECTION_PATHS: [string, Section][] = [
   ["/teams", "teams"],
   ["/people", "people"],
   ["/organizations", "community"],
-  ["/metronome", "tools"],
   ["/tuner", "tools"],
+  ["/transitions", "tools"],
   ["/bible", "tools"],
   ["/screens", "screens"],
   ["/review", "review"],
@@ -97,8 +97,8 @@ const sectionOf = (pathname: string): Section | null => SECTION_PATHS.find(([pat
 const SONG_PAGE = /^\/(library\/c[a-z0-9]{20,}|sets\/[^/]+\/(songs|live)\/)/;
 
 /** What can be pinned to the rail, beside its group (issue #672). */
-type RailPin = "songbooks" | "teams" | "organizations" | "people" | "metronome" | "tuner" | "bible" | "operator";
-const RAIL_PINS: RailPin[] = ["songbooks", "teams", "organizations", "people", "metronome", "tuner", "bible", "operator"];
+type RailPin = "songbooks" | "teams" | "organizations" | "people" | "tuner" | "transitions" | "bible" | "operator";
+const RAIL_PINS: RailPin[] = ["songbooks", "teams", "organizations", "people", "tuner", "transitions", "bible", "operator"];
 const railPins = createDeviceStore<RailPin[]>("songverse.railPins", {
   fallback: [],
   parse: (raw) => (raw ? (JSON.parse(raw) as unknown[]).filter((pin): pin is RailPin => RAIL_PINS.includes(pin as RailPin)) : []),
@@ -139,8 +139,8 @@ interface RailGroup {
 
 /**
  * The rail's groups (issue #672): Library (Songbooks in it), Sets, My
- * calendar, Community (Teams, Organisations, People), Tools (Metronome,
- * Tuner, Bible), Screens (Operator) and Review - few enough to keep their
+ * calendar, Community (Teams, Organisations, People), Tools (Tuner,
+ * Chord transitions, Bible), Screens (Operator) and Review - few enough to keep their
  * names on a phone. Their entries can be pinned beside them.
  */
 function useRailGroups(session: AppSession, teams: TeamSummary[], pathname: string, fromSongbook: string | undefined): RailGroup[] {
@@ -164,7 +164,7 @@ function useRailGroups(session: AppSession, teams: TeamSummary[], pathname: stri
     {
       id: "community",
       label: t("nav.community"),
-      icon: <HeartHandshake />,
+      icon: <CommunityIcon />,
       panel: "community",
       testId: "rail-community",
       entries: [
@@ -175,15 +175,16 @@ function useRailGroups(session: AppSession, teams: TeamSummary[], pathname: stri
       ],
     },
     {
-      // The tools (issues #2, #147, #310): pages of their own.
+      // The tools (issues #3, #147, #310): pages of their own. The metronome is in the header, on every page.
       id: "tools",
       label: t("nav.tools"),
       icon: <Wrench />,
       panel: "tools",
       testId: "rail-tools",
       entries: [
-        { id: "metronome", label: t("nav.metronome"), icon: <Metronome />, link: { to: "/metronome" }, pin: "metronome", here: pathname === "/metronome", testId: "rail-metronome" },
         { id: "tuner", label: t("nav.tuner"), icon: <Gauge />, link: { to: "/tuner" }, pin: "tuner", here: pathname === "/tuner", testId: "rail-tuner" },
+        // The chords from one key into another (issue #1003), as between a set's songs.
+        { id: "transitions", label: t("nav.transitions"), icon: <ArrowRightLeft />, link: { to: "/transitions" }, pin: "transitions", here: pathname === "/transitions", testId: "rail-transitions" },
         ...(bibleTurnedOn(teams, organizations) ? [{ id: "bible", label: t("nav.bible"), icon: <BookText />, link: { to: "/bible" } as LinkProps, pin: "bible" as const, here: pathname === "/bible", testId: "sidebar-bible" }] : []),
       ],
     },

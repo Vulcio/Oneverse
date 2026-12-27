@@ -303,7 +303,7 @@ await step("pointing at a rail item shows its panel: over the page when hidden, 
   const box = await page.getByTestId("sidebar-overlay").boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 4 });
   await page.waitForTimeout(500);
-  await page.getByTestId("sidebar-overlay").getByTestId("panel-metronome").waitFor();
+  await page.getByTestId("sidebar-overlay").getByTestId("panel-tuner").waitFor();
   // The page stays put as the overlay goes (issue #674): where it starts, every frame for a while.
   await page.evaluate(() => {
     const main = document.querySelector("main");

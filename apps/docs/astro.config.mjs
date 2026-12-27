@@ -66,6 +66,7 @@ export default defineConfig({
             { slug: "brands" },
             { slug: "metronome" },
             { slug: "tuner" },
+            { slug: "chord-transitions" },
             { slug: "bible" },
             { slug: "songbooks" },
             { slug: "teams" },

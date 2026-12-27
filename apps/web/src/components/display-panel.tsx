@@ -61,6 +61,7 @@ import { useWordsOnScreen } from "#/lib/words-view";
 import { useDrumsOnScreen } from "#/lib/song-beat";
 import { setTrackColours, setTrackWaves, setTrackZoom, TRACK_ZOOMS, useTrackColours, useTrackWaves, useTrackZoom } from "#/lib/track-colours";
 import { useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
@@ -719,6 +720,10 @@ function MetronomeSection({ settings, onChange }: { settings: EffectiveDisplaySe
         </Row>
       ) : null}
       <p className="text-xs text-muted-foreground">{t("display.metronomeHint")}</p>
+      {/* Its sound, volume and the rest: from Live, whose button only starts a song's (issue #1003). */}
+      <Link to="/metronome" className="self-start text-xs text-primary hover:underline" data-testid="display-metronome-settings">
+        {t("metronome.settings")}
+      </Link>
     </>
   );
 }

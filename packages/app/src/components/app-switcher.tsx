@@ -154,7 +154,7 @@ function Logo({ app, name, bar, opens = false }: { app: AppKey; name: string; ba
           </span>
         ) : null}
       </span>
-      <span className={cn("truncate font-bold text-(--app-ink)", bar ? "text-base max-[359px]:sr-only" : "max-w-full text-xs rail-compact:sr-only")}>{name}</span>
+      <span className={cn("truncate font-bold text-(--app-ink)", bar ? "text-base max-[359px]:sr-only" : "max-w-full text-xs rail-compact:sr-only")} data-app-name>{name}</span>
     </>
   );
 }

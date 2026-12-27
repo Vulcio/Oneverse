@@ -125,7 +125,8 @@ export function TransitionChordsPicker(props: Omit<ComponentProps<typeof Transit
  * chord to the next one's first, the styles of transition for the two keys
  * as they're played, as many chords as asked for, or typed (letters, or
  * Nashville numbers); every chord tapped to hear it. In the picker's popup
- * on the set's page, and under Live's transition when it's opened (#214).
+ * on the set's page, under Live's transition when it's opened (#214), and on
+ * the Chord transitions page (#1003).
  */
 export function TransitionChordsChooser({
   fromKey,
@@ -138,6 +139,7 @@ export function TransitionChordsChooser({
   notation = "LETTERS",
   player,
   framed = true,
+  clearable = true,
   onVariation,
   className,
 }: {
@@ -154,6 +156,8 @@ export function TransitionChordsChooser({
   player?: DiagramPlayer;
   /** With the song's last chord and the next one's first around the choice; not where they're shown already. */
   framed?: boolean;
+  /** Whether it can be left without chords: between two songs, not where there's nothing else to see. */
+  clearable?: boolean;
   /** Another variation of the chosen way in (a popup stays open for it); `onChange` when left out. */
   onVariation?: (degrees: string[]) => void;
   className?: string;
@@ -261,7 +265,7 @@ export function TransitionChordsChooser({
           </span>
           {invalid ? <span className="text-xs text-destructive">{t("sets.transitionChordsInvalid")}</span> : null}
         </form>
-        {degrees.length > 0 ? (
+        {clearable && degrees.length > 0 ? (
           <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => pick([])} data-testid="transition-chords-clear">
             {t("sets.transitionChordsNone")}
           </Button>

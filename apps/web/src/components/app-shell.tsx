@@ -5,7 +5,7 @@ import { OfflineBanner } from "#/components/offline-banner";
 import { SiteHeader } from "#/components/site-header";
 import { StemDockSlot } from "#/components/stem-dock-slot";
 import { SyncDetails } from "#/components/sync-details";
-import { stopMetronome, useMetronome } from "#/lib/metronome-engine";
+import { stopMetronome } from "#/lib/metronome-engine";
 import { usePagesReady } from "#/lib/neighbours";
 import { useRecordingClickBridge } from "#/lib/recording-click";
 import { useStayAwake } from "#/lib/stay-awake";
@@ -60,7 +60,7 @@ export function AppShell({
           <ShellSidebar session={session} teams={teams} songbooks={songbooks} setlists={setlists} />
           <div className="flex min-w-0 flex-1 flex-col">{children}</div>
         </SidebarProvider>
-        <Players metronome={false} />
+        <Players />
         <SyncDetails />
       </>
     );
@@ -84,7 +84,7 @@ export function AppShell({
           <DockHeight slot={dockSlot} />
         </SidebarInset>
       </SidebarProvider>
-      <Players metronome />
+      <Players />
       <SyncDetails />
     </StemDockSlot.Provider>
   );
@@ -93,23 +93,22 @@ export function AppShell({
 const ShellPlayers = lazy(() => import("#/components/shell-players"));
 
 /**
- * The stem player's and the metronome's way back, and the YouTube frame
+ * The stem player's way back, and the YouTube frame
  * (issue #343): loaded once something has played, and kept from then on so
  * the video's frame isn't taken away under it.
  */
-function Players({ metronome }: { metronome: boolean }) {
+function Players() {
   const stems = useStems();
-  const ticking = useMetronome();
   const youtube = useYouTube();
   const [wanted, setWanted] = useState(false);
-  const playing = stems.playing || ticking.playing || !!youtube.video;
+  const playing = stems.playing || !!youtube.video;
   useEffect(() => {
     if (playing) setWanted(true);
   }, [playing]);
   if (!wanted && !playing) return null;
   return (
     <Suspense fallback={null}>
-      <ShellPlayers metronome={metronome} />
+      <ShellPlayers />
     </Suspense>
   );
 }

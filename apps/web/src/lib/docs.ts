@@ -38,6 +38,7 @@ const PAGES: [RegExp, string][] = [
   [/^\/people/, "people"],
   [/^\/metronome/, "metronome"],
   [/^\/tuner/, "tuner"],
+  [/^\/transitions/, "chord-transitions"],
   [/^\/bible/, "bible"],
 ];
 

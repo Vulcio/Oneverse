@@ -136,6 +136,7 @@ const PAGES = [
   // Tools.
   S("07 Tools", "metronome", "/metronome"),
   S("07 Tools", "tuner", "/tuner"),
+  S("07 Tools", "chord-transitions", "/transitions"),
   S("07 Tools", "bible", "/bible"),
   S("07 Tools", "offline", "/offline"),
   S("07 Tools", "review", "/review"),

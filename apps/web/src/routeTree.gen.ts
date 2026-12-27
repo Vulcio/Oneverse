@@ -24,6 +24,7 @@ import { Route as ProtectedPeopleRouteImport } from './routes/_protected/people'
 import { Route as ProtectedQuickSelectionRouteImport } from './routes/_protected/quick-selection'
 import { Route as ProtectedReviewRouteImport } from './routes/_protected/review'
 import { Route as ProtectedScreensRouteImport } from './routes/_protected/screens'
+import { Route as ProtectedTransitionsRouteImport } from './routes/_protected/transitions'
 import { Route as ProtectedTunerRouteImport } from './routes/_protected/tuner'
 import { Route as AdminSplatRouteImport } from './routes/admin.$'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
@@ -148,6 +149,11 @@ const ProtectedReviewRoute = ProtectedReviewRouteImport.update({
 const ProtectedScreensRoute = ProtectedScreensRouteImport.update({
   id: '/screens',
   path: '/screens',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedTransitionsRoute = ProtectedTransitionsRouteImport.update({
+  id: '/transitions',
+  path: '/transitions',
   getParentRoute: () => ProtectedRoute,
 } as any)
 const ProtectedTunerRoute = ProtectedTunerRouteImport.update({
@@ -441,6 +447,7 @@ export interface FileRoutesByFullPath {
   '/quick-selection': typeof ProtectedQuickSelectionRoute
   '/review': typeof ProtectedReviewRouteWithChildren
   '/screens': typeof ProtectedScreensRoute
+  '/transitions': typeof ProtectedTransitionsRoute
   '/tuner': typeof ProtectedTunerRoute
   '/admin/$': typeof AdminSplatRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -507,6 +514,7 @@ export interface FileRoutesByTo {
   '/people': typeof ProtectedPeopleRoute
   '/quick-selection': typeof ProtectedQuickSelectionRoute
   '/screens': typeof ProtectedScreensRoute
+  '/transitions': typeof ProtectedTransitionsRoute
   '/tuner': typeof ProtectedTunerRoute
   '/admin/$': typeof AdminSplatRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -576,6 +584,7 @@ export interface FileRoutesById {
   '/_protected/quick-selection': typeof ProtectedQuickSelectionRoute
   '/_protected/review': typeof ProtectedReviewRouteWithChildren
   '/_protected/screens': typeof ProtectedScreensRoute
+  '/_protected/transitions': typeof ProtectedTransitionsRoute
   '/_protected/tuner': typeof ProtectedTunerRoute
   '/admin/$': typeof AdminSplatRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -645,6 +654,7 @@ export interface FileRouteTypes {
     | '/quick-selection'
     | '/review'
     | '/screens'
+    | '/transitions'
     | '/tuner'
     | '/admin/$'
     | '/auth/callback'
@@ -711,6 +721,7 @@ export interface FileRouteTypes {
     | '/people'
     | '/quick-selection'
     | '/screens'
+    | '/transitions'
     | '/tuner'
     | '/admin/$'
     | '/auth/callback'
@@ -779,6 +790,7 @@ export interface FileRouteTypes {
     | '/_protected/quick-selection'
     | '/_protected/review'
     | '/_protected/screens'
+    | '/_protected/transitions'
     | '/_protected/tuner'
     | '/admin/$'
     | '/auth/callback'
@@ -955,6 +967,13 @@ declare module '@tanstack/react-router' {
       path: '/screens'
       fullPath: '/screens'
       preLoaderRoute: typeof ProtectedScreensRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/transitions': {
+      id: '/_protected/transitions'
+      path: '/transitions'
+      fullPath: '/transitions'
+      preLoaderRoute: typeof ProtectedTransitionsRouteImport
       parentRoute: typeof ProtectedRoute
     }
     '/_protected/tuner': {
@@ -1347,6 +1366,7 @@ interface ProtectedRouteChildren {
   ProtectedQuickSelectionRoute: typeof ProtectedQuickSelectionRoute
   ProtectedReviewRoute: typeof ProtectedReviewRouteWithChildren
   ProtectedScreensRoute: typeof ProtectedScreensRoute
+  ProtectedTransitionsRoute: typeof ProtectedTransitionsRoute
   ProtectedTunerRoute: typeof ProtectedTunerRoute
   ProtectedBrandsBrandIdRoute: typeof ProtectedBrandsBrandIdRoute
   ProtectedLibrarySongVersionIdRoute: typeof ProtectedLibrarySongVersionIdRoute
@@ -1398,6 +1418,7 @@ const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedQuickSelectionRoute: ProtectedQuickSelectionRoute,
   ProtectedReviewRoute: ProtectedReviewRouteWithChildren,
   ProtectedScreensRoute: ProtectedScreensRoute,
+  ProtectedTransitionsRoute: ProtectedTransitionsRoute,
   ProtectedTunerRoute: ProtectedTunerRoute,
   ProtectedBrandsBrandIdRoute: ProtectedBrandsBrandIdRoute,
   ProtectedLibrarySongVersionIdRoute: ProtectedLibrarySongVersionIdRoute,

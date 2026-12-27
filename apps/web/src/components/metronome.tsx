@@ -1,7 +1,6 @@
 import { BEAT_GROUPINGS, beatsFromGrouping, defaultBeats, metronomeForSong, NEXT_BEAT_LEVEL, type BeatLevel, type MetronomeSettings, type TempoUnit } from "@oneverse/core";
 import { tempoText } from "#/lib/tempo-unit";
-import { Link, useRouterState } from "@tanstack/react-router";
-import { Metronome, Square } from "lucide-react";
+import { Metronome } from "lucide-react";
 import { cloneElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -219,37 +218,4 @@ export function MetronomeSongButton({
     );
   }
   return cloneElement(button, undefined, content);
-}
-
-/** While it plays, off the Metronome page and Live: its tempo and beat at the bottom, back to its page, and stop. */
-export function MetronomeReturnButton() {
-  const { t } = useTranslation();
-  const metronome = useMetronome();
-  const beat = useMetronomeBeat();
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  // On its own page, and on the song's page that started it (its metronome there stops it, issue #390): not over the page's own player.
-  const onPage = path === "/metronome" || (!!metronome.songId && path.split("/").includes(metronome.songId));
-  if (!metronome.playing || onPage) return null;
-  return (
-    <div
-      className="fixed bottom-4 left-4 z-50 flex items-center gap-1 rounded-full border bg-background p-1 shadow-lg md:left-auto md:right-4 md:bottom-20"
-      role="region"
-      aria-label={t("metronome.playing", { tempo: metronome.settings.tempo })}
-      data-testid="metronome-return"
-    >
-      <Link to="/metronome" className="flex items-center gap-2 rounded-full py-1.5 pr-3 pl-2 text-sm font-medium hover:bg-accent" aria-label={t("metronome.settings")}>
-        <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Metronome className="size-4" />
-        </span>
-        <span className="tabular-nums">{metronome.settings.tempo} BPM</span>
-        <BeatLights settings={metronome.settings} beat={beat} size="small" />
-      </Link>
-      {/* Following Sync play's leader: theirs to stop. */}
-      {metronome.following ? null : (
-        <Button type="button" variant="ghost" size="icon" className="rounded-full" onClick={stopMetronome} aria-label={t("metronome.stop")}>
-          <Square />
-        </Button>
-      )}
-    </div>
-  );
 }

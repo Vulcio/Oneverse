@@ -2,6 +2,7 @@ import { clampTempo, MAX_TEMPO, MIN_TEMPO, tapTempo } from "@oneverse/core";
 import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
 import { Minus, Play, Plus, Square } from "lucide-react";
+import { cn } from "@oneverse/ui/lib/utils";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -93,6 +94,40 @@ export function TempoTapStart({ playing, onTempo, onStart, testId }: { playing: 
         {playing ? <Square /> : <Play />}
         {playing ? t("metronome.stop") : t("metronome.start")}
       </Button>
+    </div>
+  );
+}
+
+/** The time signatures a tap away; the Editor and the Metronome page have the others. */
+const SIGNATURES = ["4/4", "3/4", "2/4", "6/8", "9/8", "12/8", "5/4", "7/8"] as const;
+interface Signature {
+  numerator: number;
+  denominator: number;
+}
+export const signatureText = (signature: Signature) => `${signature.numerator}/${signature.denominator}`;
+
+/** Picks a time signature, the usual ones a tap away: `-4-4`, `-6-8`… */
+export function SignatureChips({ timeSignature, onChange, testId }: { timeSignature: Signature; onChange: (signature: Signature) => void; testId: string }) {
+  const { t } = useTranslation();
+  const chosen = signatureText(timeSignature);
+  const signatures: string[] = SIGNATURES.some((one) => one === chosen) ? [...SIGNATURES] : [chosen, ...SIGNATURES];
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("metronome.timeSignature")}>
+      {signatures.map((one) => (
+        <button
+          key={one}
+          type="button"
+          aria-pressed={one === chosen}
+          onClick={() => {
+            const [numerator, denominator] = one.split("/").map(Number) as [number, number];
+            onChange({ numerator, denominator });
+          }}
+          className={cn("h-10 min-w-12 rounded-md border px-2 text-sm font-medium tabular-nums", one === chosen ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent")}
+          data-testid={`${testId}-${one.replace("/", "-")}`}
+        >
+          {one}
+        </button>
+      ))}
     </div>
   );
 }

@@ -3,7 +3,9 @@ title: Metronome
 description: Keep time with the metronome - set the tempo, time signature and pattern, or start it at a song's tempo in one press.
 ---
 
-**Metronome**, under **Tools** on the sidebar's rail, opens its page: everything it can do, set once and remembered on this device. It keeps time while you move around Songverse; a small button at the bottom of the screen shows its tempo and beat, takes you back to its page and stops it.
+The **Metronome** button is at the top of every page. It opens a small panel: the tempo, the usual time signatures, **Tap**, and **Start** or **Stop**. The metronome keeps time while you move around Songverse, and the button flashes with the beat, so you can change or stop it from any page. In Live, it's there when the song has no chart; with a chart, the button starts the metronome at the song's tempo.
+
+**Metronome settings**, in the panel and in the [Display](/display/) panel's **Metronome** section, opens its page: everything it can do, set once and remembered on this device.
 
 ![The metronome](../../assets/screenshots/en/metronome.jpg)
 

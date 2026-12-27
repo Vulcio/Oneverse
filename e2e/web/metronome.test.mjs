@@ -1,11 +1,11 @@
-// The metronome (issue #2), in the browser: its page from the sidebar -
+// The metronome (issue #2), in the browser: its page from the header's button -
 // tempo, tap tempo, the pattern, subdivisions, a count-in - kept going on
-// other pages with a way back; Live's button at the song's tempo and time
+// other pages, changed and stopped from that button (issue #1003); Live's button at the song's tempo and time
 // signature; the note the tempo counts (issue #377; 6/8 in quarters, issue #384); four beat levels, a
 // pattern per time signature and a song version's own (issue #384). The suites can't hear it: they read the clicks the engine
 // scheduled on the audio clock (window.songverseMetronome).
 import { chromium } from "playwright";
-import { WEB, api, finish, sidebarGo, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { WEB, api, finish, openMetronomePage, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -37,8 +37,8 @@ const now = () => page.evaluate(() => window.songverseMetronome?.now() ?? 0);
 const gaps = (list) => list.slice(1).map((c, i) => Math.round((c.time - list[i].time) * 1000) / 1000);
 const same = (list, value) => list.length > 0 && list.every((gap) => Math.abs(gap - value) < 0.002);
 
-await step("the Metronome page, from the sidebar: it starts at 100 BPM in 4/4, the first beat accented", async () => {
-  await sidebarGo(page, "Metronome");
+await step("the Metronome page, from the header: it starts at 100 BPM in 4/4, the first beat accented", async () => {
+  await openMetronomePage(page);
   await page.waitForURL(`${WEB}/metronome`);
   await page.getByTestId("metronome-play").click();
   const list = await clicks(6);
@@ -165,18 +165,34 @@ await step("a bar of 7 grouped 2+2+3, or 3+2+2 or 2+3+2 (issue #384)", async () 
   if (await groupings.count()) throw new Error("groupings in 4/4");
 });
 
-await step("it keeps going on other pages, with its tempo there, a way back and a stop", async () => {
+await step("it keeps going on other pages, and the header's button changes it, opens its page and stops it", async () => {
   await page.getByTestId("metronome-play").click();
   await page.getByRole("link", { name: "Library", exact: true }).first().click();
   await page.waitForURL(`${WEB}/library`);
-  const back = page.getByTestId("metronome-return");
-  await back.getByText("120 BPM").waitFor();
-  await back.getByRole("link", { name: "Metronome settings" }).click();
+  const button = page.getByTestId("metronome-button");
+  await page.getByRole("button", { name: "Metronome at 120 BPM" }).click();
+  const panel = page.getByTestId("metronome-panel");
+  await panel.getByTestId("metronome-panel-faster").click();
+  if ((await panel.getByTestId("metronome-panel-input").inputValue()) !== "121") throw new Error("not 121");
+  await panel.getByTestId("metronome-panel-slower").click();
+  // Another time signature there: heard from the next bar, and back.
+  await panel.getByTestId("metronome-panel-3-4").click();
+  await page.waitForTimeout(700);
+  const three = await clicks(6, await now());
+  if (Math.max(...three.map((c) => c.beat)) !== 2) throw new Error(`3/4: ${three.map((c) => c.beat)}`);
+  await panel.getByTestId("metronome-panel-4-4").click();
+  await panel.getByTestId("metronome-panel-page").click();
   await page.waitForURL(`${WEB}/metronome`);
-  if (await back.count()) throw new Error("shown on its own page");
+  await panel.waitFor({ state: "detached" });
   await page.getByRole("link", { name: "Library", exact: true }).first().click();
-  await back.getByRole("button", { name: "Stop" }).click();
-  await back.waitFor({ state: "detached" });
+  await button.click();
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await page.locator('[data-testid="metronome-button"]:not([data-playing])').waitFor();
+  // Started again from there, without its page.
+  await panel.getByRole("button", { name: "Start" }).click();
+  await clicks(3, await now());
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await page.keyboard.press("Escape");
 });
 
 await step("the settings are kept for next time", async () => {

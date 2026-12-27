@@ -1774,6 +1774,14 @@ const en = {
     loading: "Opening {{name}}…",
     failed: "{{name}} couldn't be opened here.",
   },
+  chordTransitions: {
+    description: "The chords that take you from one key into another: between two songs, or for a last chorus higher.",
+    from: "From",
+    to: "Into",
+    lastChord: "Last chord",
+    firstChord: "First chord",
+    hear: "Tap a chord to hear it.",
+  },
   tuner: {
     description: "Tune your instrument or your voice with your device's microphone: the nearest note and how far off it is, in cents.",
     start: "Start tuning",
@@ -1855,6 +1863,7 @@ const en = {
     progressions: "Progressions",
     tools: "Tools",
     tuner: "Tuner",
+    transitions: "Chord transitions",
     bible: "Bible",
     screens: "Screens",
     operator: "Operator",
