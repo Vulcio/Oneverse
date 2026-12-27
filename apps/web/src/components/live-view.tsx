@@ -7,12 +7,13 @@ import { AArrowDown, AArrowUp, ArrowLeft, ChevronDown, ChevronUp, Search, Settin
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type MutableRefObject, type ReactNode, type Ref, type TouchEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { PdfPages, ViewSwitch, type ReadingView } from "#/components/chart-or-pdf";
+import { LeavePdfFullScreen, PdfPages, ViewSwitch, type ReadingView } from "#/components/chart-or-pdf";
 import { CommandSearch, openCommandSearch } from "#/components/command-search";
 import { DropdownMenuItem } from "@oneverse/ui/components/dropdown-menu";
 import { MetronomeSongButton } from "#/components/metronome";
 import { MetronomeButton } from "#/components/metronome-button";
 import { BarsRow } from "#/components/bars-row";
+import { setPdfFullScreen, usePdfFullScreenWhile } from "#/lib/pdf-full-screen";
 import { useGridControls } from "#/lib/grid-controls";
 import { ChordGrid } from "#/components/chord-grid";
 import { StructureBar, useCurrentPass } from "#/components/structure-bar";
@@ -165,6 +166,8 @@ export function LiveView({
   const onWords = !!song.reading?.words && !song.reading?.shown;
   const textSize = onWords ? display.words.size : display.textSize;
   const fullScreen = useFullScreen();
+  // A PDF full screen stays on from song to song, until it's left or Live is.
+  usePdfFullScreenWhile(true);
   const barsOpen = useBarsOpen();
 
   // (Functions new on each render: kept in a ref.)
@@ -284,7 +287,7 @@ export function LiveView({
     music: clock.position ? { song: at, position: clock.position } : null,
     readingLine: (element) => element.clientHeight / 3,
     // Its bottom, or above the controls floating there.
-    endLine: (element) => (toolbar.current ? toolbar.current.getBoundingClientRect().top - element.getBoundingClientRect().top - 8 : element.clientHeight),
+    endLine: (element) => (toolbar.current?.getClientRects().length ? toolbar.current.getBoundingClientRect().top - element.getBoundingClientRect().top - 8 : element.clientHeight),
     onSong: (i) => {
       autoscrolled.current = { song: i, from: scroller.current?.scrollTop ?? 0 };
       setIndex(Math.max(at, i));
@@ -549,7 +552,12 @@ export function LiveView({
         {/* On a phone, Search is at the end of the view menu. */}
         <CommandSearch look={headerRoom === "narrow" && song.reading ? "hidden" : "icon"} />
         <DisplayPanel mode="LIVE" settings={display} player={head.player} compact className="size-10 border-0 text-muted-foreground [&_svg]:size-5" />
-        {fullScreen.available ? (
+        {/* With a PDF, only its pages stay: Songverse goes too, on a phone as well. */}
+        {pdf ? (
+          <IconButton label={t("live.fullScreen")} onClick={() => setPdfFullScreen(true)} testId="pdf-full-screen">
+            <Expand />
+          </IconButton>
+        ) : fullScreen.available ? (
           <span className="hidden sm:contents">
             <IconButton label={t("live.fullScreen")} pressed={fullScreen.active} onClick={fullScreen.toggle}>
               {fullScreen.active ? <Shrink /> : <Expand />}
@@ -568,6 +576,7 @@ export function LiveView({
       {steps.length > 0 && !pdf && !drumsOnScreen && shows("structure") ? <StructureBar steps={steps} chart={chart} current={current} onPick={goToPass} music={{ bars, position: clock.position }} /> : null}
 
       <PinchZoomLabel label={pinch.label} />
+      <LeavePdfFullScreen />
       <main ref={scrollerRef} className="flex-1 overflow-y-auto" data-testid="live-scroll" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {/* The whole screen's width (issue #177): a long song flows into columns rather than down. */}
         <div className={cn("flex w-full flex-col px-4 pt-6 pb-[40vh] sm:px-8", head.reading?.shown && "max-sm:pt-0")}>
@@ -746,7 +755,7 @@ function LiveSongSection({
   ].filter(Boolean);
   const id = (name: string) => (current ? name : undefined);
   return (
-    <section ref={ref} className="flex flex-col" data-testid="live-song" data-item={song.id} data-current={current ? "" : undefined}>
+    <section ref={ref} className="flex flex-col in-data-pdf-full-screen:data-full-screen-keep:p-4" data-full-screen-keep={pdf ? undefined : ""} data-testid="live-song" data-item={song.id} data-current={current ? "" : undefined}>
       {/* The text size takes the chart's own sizes (chords, headings, notes) with it. */}
       {/* A PDF isn't scaled: its pages fit the width (on a phone, edge to edge). */}
       <Scaled by={pdf ? 1 : display.textSize} className="flex flex-col gap-4">
@@ -946,16 +955,18 @@ function IconButton({
   onClick,
   disabled,
   pressed,
+  testId,
   children,
 }: {
   label: string;
   onClick: () => void;
   disabled?: boolean;
   pressed?: boolean;
+  testId?: string;
   children: ReactNode;
 }) {
   return (
-    <button type="button" className={iconClass} aria-label={label} title={label} aria-pressed={pressed} onClick={onClick} disabled={disabled}>
+    <button type="button" className={iconClass} aria-label={label} title={label} aria-pressed={pressed} onClick={onClick} disabled={disabled} data-testid={testId}>
       {children}
     </button>
   );

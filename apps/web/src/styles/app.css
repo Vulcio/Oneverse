@@ -769,3 +769,17 @@ body.sv-dragging {
   transition: background-color 150ms;
 }
 
+
+/* A PDF full screen (issue #1013, lib/pdf-full-screen.ts): in the app, only what's marked to stay, what holds it and
+   what's in it - from edge to edge. */
+[data-pdf-full-screen] [data-slot="sidebar-wrapper"] :not([data-full-screen-keep], [data-full-screen-keep] *, :has([data-full-screen-keep])) {
+  display: none !important;
+}
+[data-pdf-full-screen] [data-slot="sidebar-wrapper"] :has([data-full-screen-keep]) {
+  gap: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+[data-pdf-full-screen] [data-testid="pdf-view"] {
+  margin: 0 !important;
+}

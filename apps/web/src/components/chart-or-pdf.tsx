@@ -1,6 +1,7 @@
 import type { AppModeValue, Attachment, ChartPreferences, EffectiveDisplaySettings, LiveViewValue } from "@oneverse/core";
-import { AArrowDown, AArrowUp, AudioLines, ChevronDown, Drum, FileText, LayoutGrid, MicVocal, Music, type LucideIcon } from "lucide-react";
+import { AArrowDown, AArrowUp, AudioLines, ChevronDown, Drum, Expand, FileText, LayoutGrid, MicVocal, Music, Shrink, type LucideIcon } from "lucide-react";
 import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@oneverse/ui/components/card";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
@@ -9,6 +10,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { apiClient } from "#/lib/api-client";
 import { changeDisplaySettings, stepChartSizes } from "#/lib/display-settings";
 import { useBarsOpen } from "#/lib/bars-open";
+import { setPdfFullScreen, usePdfFullScreen, usePdfFullScreenWhile } from "#/lib/pdf-full-screen";
 import { loadPdfjs, pdfjsWasmUrl } from "#/lib/pdfjs";
 import { fileLoader, songFiles } from "#/lib/song-files";
 import { cn } from "@oneverse/ui/lib/utils";
@@ -286,10 +288,13 @@ export function ChartOrPdf({
   display?: { mode: AppModeValue; settings: EffectiveDisplaySettings };
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   const reading = useReadingView(songVersionId, attachments, defaultView, store);
   const { shown } = reading;
   const [onTracks, setOnTracks] = useTracksChoice(songVersionId);
   const [aside, setAside] = useState<HTMLElement | null>(null);
+  const onPdf = !!shown && !(tracks && onTracks);
+  usePdfFullScreenWhile(onPdf);
   const switching: ReadingView = {
     ...reading,
     choose: (view, pdfId) => {
@@ -304,9 +309,15 @@ export function ChartOrPdf({
         <span ref={setAside} className="ml-auto flex items-center" />
         {/* The drums fill the page, a PDF is zoomed by the browser, the tracks have their own zoom. */}
         {display && !shown && !(reading.drums && drums) && !(tracks && onTracks) ? <ChartSizes {...display} words={reading.words && !!words} /> : null}
+        {onPdf ? (
+          <Button type="button" variant="ghost" size="icon" className="pointer-coarse:size-11 [&_svg]:size-5" onClick={() => setPdfFullScreen(true)} aria-label={t("live.fullScreen")} title={t("live.fullScreen")} data-testid="pdf-full-screen">
+            <Expand />
+          </Button>
+        ) : null}
       </div>
       {/* On a phone, out to the screen's edges (the page's gutter, --gutter). */}
       {tracks && onTracks ? null : overlay}
+      <LeavePdfFullScreen />
       {tracks && onTracks ? (
         <ViewSwitchAside.Provider value={aside}>{tracks}</ViewSwitchAside.Provider>
       ) : shown ? (
@@ -332,6 +343,25 @@ export function ChartOrPdf({
       {/* Room for the last line to come up above autoscroll's control, which floats at the bottom (issue #972). */}
       {overlay && !(tracks && onTracks) ? <div aria-hidden className="h-9" /> : null}
     </div>
+  );
+}
+
+/** The way back from a PDF full screen (lib/pdf-full-screen.ts): always there, in the corner, see-through so the music shows under it. */
+export function LeavePdfFullScreen() {
+  const { t } = useTranslation();
+  if (!usePdfFullScreen()) return null;
+  return createPortal(
+    <button
+      type="button"
+      onClick={() => setPdfFullScreen(false)}
+      aria-label={t("chartView.leaveFullScreen")}
+      title={t("chartView.leaveFullScreen")}
+      className="fixed top-[calc(0.5rem+env(safe-area-inset-top))] right-[calc(0.5rem+env(safe-area-inset-right))] z-50 flex size-11 items-center justify-center rounded-full border bg-card/60 text-foreground shadow-md backdrop-blur-sm hover:bg-card [&_svg]:size-5"
+      data-testid="pdf-leave-full-screen"
+    >
+      <Shrink />
+    </button>,
+    document.body,
   );
 }
 
@@ -495,7 +525,7 @@ export function PdfPages({ source, name, className }: { source: () => Promise<Pd
   }, [pdf, width]);
 
   return (
-    <div className={cn("flex flex-col gap-2", className)} data-testid="pdf-view" data-state={state}>
+    <div className={cn("flex flex-col gap-2", className)} data-testid="pdf-view" data-state={state} data-full-screen-keep>
       {state === "loading" ? (
         <Card>
           <CardContent className="flex items-center gap-2 py-6 text-sm text-muted-foreground">

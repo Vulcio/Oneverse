@@ -168,7 +168,7 @@ export function PinchZoomLabel({ label }: { label: string | null }) {
 }
 
 /** What scrolls an element: the nearest scrolling box around it, or the page. */
-function scrollerOf(element: HTMLElement): HTMLElement {
+export function scrollerOf(element: HTMLElement): HTMLElement {
   for (let parent = element.parentElement; parent; parent = parent.parentElement) {
     const { overflowY } = getComputedStyle(parent);
     if ((overflowY === "auto" || overflowY === "scroll") && parent.scrollHeight > parent.clientHeight) return parent;

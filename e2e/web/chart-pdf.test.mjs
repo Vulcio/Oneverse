@@ -187,6 +187,51 @@ await step("a long PDF streams (issue #156): fetched by byte ranges, its first p
   await api(me, "PUT", "/chart-preferences", { songVersionId: book.id, preferences: { view: "CHART" } });
 });
 
+await step("full screen: only the PDF's pages, from edge to edge; the corner's button and Escape bring Songverse back (issue #1013)", async () => {
+  const leave = page.getByTestId("pdf-leave-full-screen");
+  const only = async (where) => {
+    await leave.waitFor();
+    await page.waitForFunction(() => {
+      const box = document.querySelector("[data-testid=pdf-page]")?.getBoundingClientRect();
+      return box && Math.abs(box.left) < 1 && Math.abs(box.right - document.documentElement.clientWidth) < 20 && box.top < 5;
+    }, null, { timeout: 5000 }).catch(() => { throw new Error(`${where}: not from edge to edge`); });
+    if (await page.locator("header:visible, [data-slot=sidebar]:visible, [data-testid=chart-view]:visible").count()) throw new Error(`${where}: Songverse still there`);
+  };
+  const back = async (where) => {
+    await leave.waitFor({ state: "detached" });
+    if (!(await page.locator("header:visible").count())) throw new Error(`${where}: Songverse not back`);
+  };
+  await page.goto(`${WEB}/library/${song.id}`);
+  await chooseView(page, "pdf");
+  await page.locator('[data-testid="pdf-view"][data-state="ready"]').waitFor({ timeout: 20000 });
+  await page.getByTestId("pdf-full-screen").click();
+  await only("Practice");
+  await leave.click();
+  await back("Practice");
+  await page.getByTestId("pdf-full-screen").click();
+  await only("Practice again");
+  await page.keyboard.press("Escape");
+  await back("Practice, Escape");
+  // In Live it stays on into a song with no PDF, and on the way back.
+  const two = await api(me, "POST", "/setlists", { name: `Full ${stamp}` });
+  const first = (await api(me, "POST", `/setlists/${two.id}/items`, { songVersionId: song.id })).items[0];
+  await api(me, "POST", `/setlists/${two.id}/items`, { songVersionId: plain.id });
+  await page.goto(`${WEB}/sets/${two.id}/live/${first.id}`);
+  await page.getByTestId("live-view").waitFor();
+  await chooseView(page, "pdf");
+  await page.locator('[data-testid="pdf-view"][data-state="ready"]').waitFor({ timeout: 20000 });
+  await page.getByTestId("pdf-full-screen").click();
+  await only("Live");
+  await page.keyboard.press("ArrowRight");
+  await page.getByTestId("live-song").locator('[data-chord="G"]').first().waitFor();
+  if (!(await leave.isVisible()) || (await page.locator("header:visible").count())) throw new Error("Live: not kept into the next song");
+  await page.keyboard.press("ArrowLeft");
+  await only("Live, back");
+  await leave.click();
+  await back("Live");
+  await chooseView(page, "chart");
+});
+
 await step("no page errors", async () => {
   if (errors.length) throw new Error(errors.join(" | "));
 });
