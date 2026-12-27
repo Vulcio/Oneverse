@@ -13,7 +13,7 @@ import { DropdownMenuItem } from "@oneverse/ui/components/dropdown-menu";
 import { MetronomeSongButton } from "#/components/metronome";
 import { MetronomeButton } from "#/components/metronome-button";
 import { BarsRow } from "#/components/bars-row";
-import { setPdfFullScreen, usePdfFullScreenWhile } from "#/lib/pdf-full-screen";
+import { setPdfFullScreen, usePdfFullScreenWhile, usePdfPageTurns } from "#/lib/pdf-full-screen";
 import { useGridControls } from "#/lib/grid-controls";
 import { ChordGrid } from "#/components/chord-grid";
 import { StructureBar, useCurrentPass } from "#/components/structure-bar";
@@ -168,6 +168,7 @@ export function LiveView({
   const fullScreen = useFullScreen();
   // A PDF full screen stays on from song to song, until it's left or Live is.
   usePdfFullScreenWhile(true);
+  const pageTurns = usePdfPageTurns();
   const barsOpen = useBarsOpen();
 
   // (Functions new on each render: kept in a ref.)
@@ -283,7 +284,7 @@ export function LiveView({
   useAutoscroll({
     scroller: () => scroller.current,
     songs: () => paced.map((one, i) => ({ ...one, element: sections.current[i] ?? null })),
-    playing: playing && anySeconds,
+    playing: playing && anySeconds && !pageTurns,
     music: clock.position ? { song: at, position: clock.position } : null,
     readingLine: (element) => element.clientHeight / 3,
     // Its bottom, or above the controls floating there.
@@ -413,7 +414,8 @@ export function LiveView({
     const start = swipe.current;
     const touch = event.changedTouches[0];
     swipe.current = null;
-    if (!start || !touch) return;
+    // A page of a PDF full screen was turned with it.
+    if (!start || !touch || event.defaultPrevented) return;
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
     if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - start.at > 800) return;

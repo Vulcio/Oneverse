@@ -1771,6 +1771,8 @@ const fr: Messages = {
     page: "Page {{page}} sur {{pages}}",
     loading: "Ouverture de {{name}}…",
     failed: "{{name}} ne peut pas être ouvert ici.",
+    turnPages: "Tourner les pages",
+    scroll: "Faire défiler les pages",
     leaveFullScreen: "Quitter le plein écran",
   },
   chordTransitions: {

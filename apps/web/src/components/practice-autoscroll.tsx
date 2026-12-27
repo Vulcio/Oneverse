@@ -2,6 +2,7 @@ import { barSeconds, chartBars, chartSeconds, type RenderedChart, type SongDocum
 import { useEffect, useMemo, useState, type RefObject } from "react";
 import { FloatingAutoscroll } from "#/components/autoscroll-control";
 import { SongTimeButton } from "#/components/song-time";
+import { usePdfPageTurns } from "#/lib/pdf-full-screen";
 import { useAutoscroll } from "#/lib/autoscroll";
 import { useBarsClock } from "#/lib/bars-clock";
 import { dockHeight } from "#/lib/follow-view";
@@ -42,10 +43,11 @@ export function PracticeAutoscroll({
   const position = files.position ?? click.position;
   const [playing, setPlaying] = useState(false);
   useEffect(() => setPlaying(false), [songVersionId]);
+  const pageTurns = usePdfPageTurns();
   useAutoscroll({
     scroller: () => document.scrollingElement as HTMLElement | null,
     songs: () => [{ element: area.current, bars, seconds }],
-    playing,
+    playing: playing && !pageTurns,
     music: position ? { song: 0, position } : null,
     // A third of the way down what the header (h-14) and the docked player leave.
     readingLine: () => 56 + (window.innerHeight - 56 - dockHeight()) / 3,

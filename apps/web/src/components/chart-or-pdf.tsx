@@ -1,5 +1,5 @@
 import type { AppModeValue, Attachment, ChartPreferences, EffectiveDisplaySettings, LiveViewValue } from "@oneverse/core";
-import { AArrowDown, AArrowUp, AudioLines, ChevronDown, Drum, Expand, FileText, LayoutGrid, MicVocal, Music, Shrink, type LucideIcon } from "lucide-react";
+import { AArrowDown, AArrowUp, AudioLines, BookOpen, ChevronDown, Drum, Expand, FileText, LayoutGrid, MicVocal, MoveVertical, Music, Shrink, type LucideIcon } from "lucide-react";
 import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -10,8 +10,9 @@ import { Button } from "@oneverse/ui/components/button";
 import { apiClient } from "#/lib/api-client";
 import { changeDisplaySettings, stepChartSizes } from "#/lib/display-settings";
 import { useBarsOpen } from "#/lib/bars-open";
-import { setPdfFullScreen, usePdfFullScreen, usePdfFullScreenWhile } from "#/lib/pdf-full-screen";
+import { setPdfFullScreen, setPdfReading, usePdfFullScreen, usePdfFullScreenWhile, usePdfReading } from "#/lib/pdf-full-screen";
 import { loadPdfjs, pdfjsWasmUrl } from "#/lib/pdfjs";
+import { scrollerOf } from "#/lib/pinch-zoom";
 import { fileLoader, songFiles } from "#/lib/song-files";
 import { cn } from "@oneverse/ui/lib/utils";
 import { Spinner } from "@oneverse/ui/components/spinner";
@@ -346,21 +347,29 @@ export function ChartOrPdf({
   );
 }
 
-/** The way back from a PDF full screen (lib/pdf-full-screen.ts): always there, in the corner, see-through so the music shows under it. */
+/** On a PDF full screen (lib/pdf-full-screen.ts), always there in the corner, see-through so the music shows under them: scrolling or turning pages, and the way back. */
 export function LeavePdfFullScreen() {
   const { t } = useTranslation();
+  const pages = usePdfReading() === "pages";
   if (!usePdfFullScreen()) return null;
+  const look = "flex size-11 items-center justify-center rounded-full border bg-card/60 text-foreground shadow-md backdrop-blur-sm hover:bg-card [&_svg]:size-5";
+  const other = t(pages ? "chartView.scroll" : "chartView.turnPages");
   return createPortal(
+    <div className="fixed top-[calc(0.5rem+env(safe-area-inset-top))] right-[calc(0.5rem+env(safe-area-inset-right))] z-50 flex gap-2">
+    <button type="button" onClick={() => setPdfReading(pages ? "scroll" : "pages")} aria-label={other} title={other} className={look} data-testid="pdf-reading">
+      {pages ? <MoveVertical /> : <BookOpen />}
+    </button>
     <button
       type="button"
       onClick={() => setPdfFullScreen(false)}
       aria-label={t("chartView.leaveFullScreen")}
       title={t("chartView.leaveFullScreen")}
-      className="fixed top-[calc(0.5rem+env(safe-area-inset-top))] right-[calc(0.5rem+env(safe-area-inset-right))] z-50 flex size-11 items-center justify-center rounded-full border bg-card/60 text-foreground shadow-md backdrop-blur-sm hover:bg-card [&_svg]:size-5"
+      className={look}
       data-testid="pdf-leave-full-screen"
     >
       <Shrink />
-    </button>,
+    </button>
+    </div>,
     document.body,
   );
 }
@@ -503,6 +512,8 @@ export function PdfPages({ source, name, className }: { source: () => Promise<Pd
         if (cancelled) return;
         setState("ready");
         // The rest as they come within a screen's height of being seen.
+        // In Live it's the view that scrolls: the margin counts only from the box that does.
+        const scroller = scrollerOf(el);
         observer = new IntersectionObserver(
           (entries) => {
             for (const entry of entries) {
@@ -511,7 +522,7 @@ export function PdfPages({ source, name, className }: { source: () => Promise<Pd
               void draw(canvas, Number(canvas.dataset.page)).catch(() => {});
             }
           },
-          { rootMargin: "100% 0px" },
+          { root: scroller === document.scrollingElement ? null : scroller, rootMargin: "100% 0px" },
         );
         for (const canvas of canvases.slice(1)) observer.observe(canvas);
       } catch {

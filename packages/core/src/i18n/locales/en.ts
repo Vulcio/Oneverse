@@ -1773,6 +1773,8 @@ const en = {
     page: "Page {{page}} of {{pages}}",
     loading: "Opening {{name}}…",
     failed: "{{name}} couldn't be opened here.",
+    turnPages: "Turn whole pages",
+    scroll: "Scroll through the pages",
     leaveFullScreen: "Leave full screen",
   },
   chordTransitions: {
