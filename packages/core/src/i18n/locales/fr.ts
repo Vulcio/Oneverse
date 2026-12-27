@@ -1771,6 +1771,9 @@ const fr: Messages = {
     page: "Page {{page}} sur {{pages}}",
     loading: "Ouverture de {{name}}…",
     failed: "{{name}} ne peut pas être ouvert ici.",
+    turnPages: "Tourner les pages",
+    scroll: "Faire défiler les pages",
+    leaveFullScreen: "Quitter le plein écran",
   },
   chordTransitions: {
     description: "Les accords qui mènent d'une tonalité à une autre : entre deux chants, ou pour un dernier refrain plus haut.",

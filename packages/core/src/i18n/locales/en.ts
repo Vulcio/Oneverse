@@ -1773,6 +1773,9 @@ const en = {
     page: "Page {{page}} of {{pages}}",
     loading: "Opening {{name}}…",
     failed: "{{name}} couldn't be opened here.",
+    turnPages: "Turn whole pages",
+    scroll: "Scroll through the pages",
+    leaveFullScreen: "Leave full screen",
   },
   chordTransitions: {
     description: "The chords that take you from one key into another: between two songs, or for a last chorus higher.",

@@ -187,6 +187,116 @@ await step("a long PDF streams (issue #156): fetched by byte ranges, its first p
   await api(me, "PUT", "/chart-preferences", { songVersionId: book.id, preferences: { view: "CHART" } });
 });
 
+await step("full screen: only the PDF's pages, from edge to edge; the corner's button and Escape bring Songverse back (issue #1013)", async () => {
+  const leave = page.getByTestId("pdf-leave-full-screen");
+  const only = async (where) => {
+    await leave.waitFor();
+    await page.waitForFunction(() => {
+      const box = document.querySelector("[data-testid=pdf-page]")?.getBoundingClientRect();
+      return box && Math.abs(box.left) < 1 && Math.abs(box.right - document.documentElement.clientWidth) < 20 && box.top < 5;
+    }, null, { timeout: 5000 }).catch(() => { throw new Error(`${where}: not from edge to edge`); });
+    if (await page.locator("header:visible, [data-slot=sidebar]:visible, [data-testid=chart-view]:visible").count()) throw new Error(`${where}: Songverse still there`);
+  };
+  const back = async (where) => {
+    await leave.waitFor({ state: "detached" });
+    if (!(await page.locator("header:visible").count())) throw new Error(`${where}: Songverse not back`);
+  };
+  await page.goto(`${WEB}/library/${song.id}`);
+  await chooseView(page, "pdf");
+  await page.locator('[data-testid="pdf-view"][data-state="ready"]').waitFor({ timeout: 20000 });
+  await page.getByTestId("pdf-full-screen").click();
+  await only("Practice");
+  await leave.click();
+  await back("Practice");
+  await page.getByTestId("pdf-full-screen").click();
+  await only("Practice again");
+  await page.keyboard.press("Escape");
+  await back("Practice, Escape");
+  // In Live it stays on into a song with no PDF, and on the way back.
+  const two = await api(me, "POST", "/setlists", { name: `Full ${stamp}` });
+  const first = (await api(me, "POST", `/setlists/${two.id}/items`, { songVersionId: song.id })).items[0];
+  await api(me, "POST", `/setlists/${two.id}/items`, { songVersionId: plain.id });
+  await page.goto(`${WEB}/sets/${two.id}/live/${first.id}`);
+  await page.getByTestId("live-view").waitFor();
+  await chooseView(page, "pdf");
+  await page.locator('[data-testid="pdf-view"][data-state="ready"]').waitFor({ timeout: 20000 });
+  await page.getByTestId("pdf-full-screen").click();
+  await only("Live");
+  await page.keyboard.press("ArrowRight");
+  await page.getByTestId("live-song").locator('[data-chord="G"]').first().waitFor();
+  if (!(await leave.isVisible()) || (await page.locator("header:visible").count())) throw new Error("Live: not kept into the next song");
+  await page.keyboard.press("ArrowLeft");
+  await only("Live, back");
+  await leave.click();
+  await back("Live");
+  await chooseView(page, "chart");
+});
+
+await step("full screen, whole pages turned: by a tap, keys and a swipe, each fitted to the screen; then the next song in Live (issue #1013)", async () => {
+  // The page at the top of the screen, whole on it; null when none is.
+  const showing = (at) => at.evaluate(() => {
+    const whole = [...document.querySelectorAll("[data-testid=pdf-page]")].find((one) => { const box = one.getBoundingClientRect(); return Math.abs(box.top) < 2 && Math.abs(box.height - innerHeight) < 2; });
+    return whole?.dataset.page ?? null;
+  });
+  const shows = async (at, number, how) => {
+    for (let i = 0; i < 30 && (await showing(at)) !== number; i++) await at.waitForTimeout(100);
+    if ((await showing(at)) !== number) throw new Error(`${how}: page ${await showing(at)}, not ${number}`);
+    await at.locator(`[data-testid="pdf-page"][data-page="${number}"][data-state="drawn"]`).first().waitFor();
+  };
+  await page.goto(`${WEB}/library/${song.id}`);
+  await chooseView(page, "pdf");
+  await page.locator('[data-testid="pdf-view"][data-state="ready"]').waitFor({ timeout: 20000 });
+  await page.getByTestId("pdf-full-screen").click();
+  await page.getByTestId("pdf-reading").click();
+  await shows(page, "1", "opened");
+  await page.mouse.click(900, 500);
+  await shows(page, "2", "a tap on the right");
+  await page.mouse.click(100, 500);
+  await shows(page, "1", "a tap on the left");
+  await page.keyboard.press("PageDown");
+  await shows(page, "2", "Page Down");
+  await page.keyboard.press("ArrowLeft");
+  await shows(page, "1", "the left arrow");
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 700);
+  await shows(page, "2", "the wheel, stopping at a page");
+  // Back to one long scroll, at the same page.
+  await page.getByTestId("pdf-reading").click();
+  await page.waitForTimeout(500);
+  const second = await page.locator('[data-testid="pdf-page"][data-page="2"]').boundingBox();
+  if (Math.abs(second.y) > 5) throw new Error(`the page read was lost: ${JSON.stringify(second)}`);
+  await page.getByTestId("pdf-reading").click();
+  await page.getByTestId("pdf-leave-full-screen").click();
+  // In Live, kept for the device: the last page's next is the next song.
+  const two = await api(me, "POST", "/setlists", { name: `Pages ${stamp}` });
+  const first = (await api(me, "POST", `/setlists/${two.id}/items`, { songVersionId: song.id })).items[0];
+  await api(me, "POST", `/setlists/${two.id}/items`, { songVersionId: plain.id });
+  await page.goto(`${WEB}/sets/${two.id}/live/${first.id}`);
+  await page.getByTestId("live-view").waitFor();
+  await chooseView(page, "pdf");
+  await page.locator('[data-testid="pdf-view"][data-state="ready"]').waitFor({ timeout: 20000 });
+  await page.getByTestId("pdf-full-screen").click();
+  await shows(page, "1", "Live");
+  const swipe = (from, to) => page.evaluate(([a, b]) => {
+    const target = document.elementFromPoint(600, 400);
+    const fire = (type, x, down) => { const one = new Touch({ identifier: 1, target, clientX: x, clientY: 400 }); target.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: down ? [one] : [], changedTouches: [one] })); };
+    fire("touchstart", a, true);
+    fire("touchend", b, false);
+  }, [from, to]);
+  await swipe(900, 400);
+  await shows(page, "2", "a swipe");
+  if (!page.url().includes(first.id)) throw new Error("the swipe changed song too");
+  await swipe(400, 900);
+  await shows(page, "1", "a swipe back");
+  await page.keyboard.press("ArrowRight");
+  await shows(page, "2", "the right arrow");
+  await page.keyboard.press("ArrowRight");
+  await page.getByTestId("live-song").locator('[data-chord="G"]').first().waitFor();
+  await page.getByTestId("pdf-reading").click();
+  await page.getByTestId("pdf-leave-full-screen").click();
+  await api(me, "PUT", "/chart-preferences", { songVersionId: song.id, preferences: { view: "CHART" } });
+});
+
 await step("no page errors", async () => {
   if (errors.length) throw new Error(errors.join(" | "));
 });

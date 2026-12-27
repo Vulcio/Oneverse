@@ -769,3 +769,37 @@ body.sv-dragging {
   transition: background-color 150ms;
 }
 
+
+/* A PDF full screen (issue #1013, lib/pdf-full-screen.ts): in the app, only what's marked to stay, what holds it and
+   what's in it - from edge to edge. */
+[data-pdf-full-screen] [data-slot="sidebar-wrapper"] :not([data-full-screen-keep], [data-full-screen-keep] *, :has([data-full-screen-keep])) {
+  display: none !important;
+}
+[data-pdf-full-screen] [data-slot="sidebar-wrapper"] :has([data-full-screen-keep]) {
+  gap: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+[data-pdf-full-screen] [data-testid="pdf-view"] {
+  margin: 0 !important;
+}
+/* Read a whole page at a time: each takes the screen, and the scroll (the page's, or Live's own) stops only at their tops. */
+[data-pdf-full-screen="pages"],
+[data-pdf-full-screen="pages"] [data-testid="live-scroll"] {
+  scroll-snap-type: y mandatory;
+}
+[data-pdf-full-screen="pages"] [data-testid="pdf-view"] > div {
+  gap: 0;
+}
+[data-pdf-full-screen="pages"] [data-testid="pdf-page"] {
+  height: 100dvh;
+  object-fit: contain;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+[data-pdf-full-screen="pages"] [data-testid="live-song"][data-full-screen-keep] {
+  scroll-snap-align: start;
+}
