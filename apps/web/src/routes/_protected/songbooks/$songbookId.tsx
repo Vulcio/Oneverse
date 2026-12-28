@@ -6,6 +6,7 @@ import { ChevronDown, Settings2, Share2, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
+import { openPacks, PACK_EXTENSIONS } from "#/lib/song-pack";
 import { SongPicker } from "#/components/song-picker";
 import { LanguageSelect } from "#/components/language-select";
 import { AppearanceCard } from "@oneverse/planning/components/appearance-card";
@@ -210,7 +211,9 @@ function SongbookDetail() {
     }
   }
 
-  async function selectBulkUploadFiles(files: File[], type = bulkUploadType) {
+  async function selectBulkUploadFiles(chosen: File[], type = bulkUploadType) {
+    // A .zip, a Word document or one text file of many songs, opened into one file per song (issue #1031).
+    const files = await openPacks(chosen).catch(() => chosen);
     setBulkUploadFiles(files);
     setBulkUploadResult(null);
     setBulkUploadError(null);
@@ -612,7 +615,7 @@ function SongbookDetail() {
                   type="file"
                   multiple
                   // The chosen kind's files, in the picker (issue #201).
-                  accept={BULK_UPLOAD_EXTENSIONS[bulkUploadType].join(",")}
+                  accept={[...BULK_UPLOAD_EXTENSIONS[bulkUploadType], ...PACK_EXTENSIONS].join(",")}
                   disabled={previewingBulkUpload || committingBulkUpload}
                   onChange={(e) => {
                     const files = Array.from(e.target.files ?? []);

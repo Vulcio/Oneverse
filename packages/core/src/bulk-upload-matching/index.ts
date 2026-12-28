@@ -90,3 +90,4 @@ export function matchFilenamesToEntryCodes(filenames: string[], entryCodes: stri
       : { filename, entryCode, status: "MATCHED" };
   });
 }
+export * from "./pack.js";

@@ -4,6 +4,7 @@
 // "At most 200 files at once" rather than multer's "Unexpected file field".
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { strToU8, zipSync } from "fflate";
 import { chromium } from "playwright";
 import { API, SP, WEB, api, check, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -63,6 +64,47 @@ try {
     const matched = await page.locator('[data-testid="bulk-upload-row"][data-status="MATCHED"]').count();
     const rows = await page.locator('[data-testid="bulk-upload-row"]').allInnerTexts();
     if (matched !== 2 || !rows.some((row) => row.includes("notes.pdf") && row.includes("left out"))) throw new Error(rows.join(" | "));
+  });
+
+  await step("a .zip of numbered text files (issue #1031): each matched by its name", async () => {
+    const zip = path.join(dir, "words.zip");
+    writeFileSync(zip, zipSync({ "words/0004.txt": strToU8("Four words\n"), "words/5 Five.txt": strToU8("Five words\n"), "__MACOSX/._0004.txt": strToU8("x") }));
+    await page.setInputFiles("#bulk-upload-files", zip);
+    await page.locator('[data-testid="bulk-upload-row"][data-status="MATCHED"]').filter({ hasText: "5 Five.txt" }).waitFor();
+    const rows = await page.locator('[data-testid="bulk-upload-row"]').allInnerTexts();
+    if (rows.length !== 2 || !rows.some((row) => row.includes("0004.txt")) || !rows.some((row) => row.includes("5 Five.txt"))) throw new Error(rows.join(" | "));
+  });
+
+  await step("a Word document of many songs (issue #1031): cut at its numbered headings, section titles left out, then uploaded", async () => {
+    const paragraph = (text, style) => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ""}<w:r><w:t>${text.replace(/\n/g, "</w:t><w:br/><w:t>")}</w:t></w:r></w:p>`;
+    const body = [
+      paragraph("Chants du recueil", "Titre1"),
+      paragraph(`6. Six ${stamp}`, "Titre3"),
+      paragraph(`1. Sixth song first verse ${stamp}\nIts second line`),
+      paragraph("2. Sixth song second verse"),
+      paragraph("Louange", "Titre1"),
+      paragraph(`7. Seven ${stamp}`, "Titre3"),
+      paragraph("1. Seventh song words"),
+    ].join("");
+    const docx = path.join(dir, "pack.docx");
+    writeFileSync(docx, zipSync({ "[Content_Types].xml": strToU8("<Types/>"), "word/document.xml": strToU8(`<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`) }));
+    await page.setInputFiles("#bulk-upload-files", docx);
+    await page.locator('[data-testid="bulk-upload-row"][data-status="MATCHED"]').filter({ hasText: `7 Seven ${stamp}.txt` }).waitFor();
+    const rows = await page.locator('[data-testid="bulk-upload-row"]').allInnerTexts();
+    if (rows.length !== 2 || !rows[0].includes(`6 Six ${stamp}.txt`)) throw new Error(rows.join(" | "));
+    await page.getByRole("button", { name: "Confirm upload" }).click();
+    await page.getByText("2 file(s) queued for processing.").waitFor({ timeout: 30000 });
+    const six = (await api(me, "GET", `/songbooks/${songbook.id}`)).entries.find((entry) => entry.entryCode === "6");
+    for (let i = 0; i < 40; i++) {
+      const song = await api(me, "GET", `/song-versions/${six.songVersionId}`);
+      const words = JSON.stringify(song.documentJson ?? song.document ?? song);
+      if (words.includes(`Sixth song first verse ${stamp}`)) {
+        if (words.includes("Louange")) throw new Error("the section title went into the song");
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    throw new Error("song 6 never got its words");
   });
 
   await step(`${COUNT} files: sent in batches, every one queued`, async () => {
