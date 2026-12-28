@@ -80,6 +80,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Chants et jeu
 
+- **Fusionner avec un doublon** ne fait qu'un chant de deux qui sont le même : vous choisissez lequel garder, et les déroulés, fichiers, versions et notes de l'autre passent sur lui (voir [Fusionner des doublons](/fr/library/#fusionner-des-doublons)).
 - Pincez pour zoomer sur les grilles en Répétition et en Live, paroles et accords ensemble.
 - Les vues d'un chant sans cadre autour ; la barre des sections regroupe les reprises (Intro ×4) et les compte.
 - Le défilement automatique avance en douceur, jusqu'au chant suivant quand ils s'enchaînent, et vous laisse faire quand vous faites défiler à la main. En Live et en Session, la durée du chant est à côté : touchez-la pour changer le temps que met la page, et enregistrez-la dans le chant si vous voulez. Voir [Jouer un déroulé en live](/fr/sets/#jouer-un-déroulé-en-live).

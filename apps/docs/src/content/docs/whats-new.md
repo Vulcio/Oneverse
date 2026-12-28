@@ -80,6 +80,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Songs and playing
 
+- **Merge with a duplicate** makes one song of two that are the same: you choose which to keep, and the other's sets, files, versions and notes move to it (see [Merging duplicates](/library/#merging-duplicates)).
 - Pinch to zoom charts in Practice and Live, words and chords together.
 - Song views without a box around them; the sections bar folds repeats (Intro ×4) and counts them.
 - Autoscroll moves smoothly, on into the next song when they follow on, and lets go while you scroll by hand. In Live and Practice, the song's time is beside it: tap it to change how long the page takes, and save it to the song if you like. See [Playing a set live](/sets/#playing-a-set-live).

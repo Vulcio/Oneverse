@@ -71,6 +71,7 @@ import { ArrangementsTab } from "./arrangements-tab";
 import { HistoryTab } from "./history-tab";
 import { ShareDialog } from "./share-dialog";
 import { DeleteSongDialog } from "./delete-song-dialog";
+import { MergeSongDialog } from "./merge-song-dialog";
 import { ArtworkCard } from "./artwork-card";
 import { AttachmentsTab, SaveFirst } from "./song-tabs";
 import { LinksTab } from "./links-tab";
@@ -245,6 +246,7 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
     return () => observer.disconnect();
   }, [canChangeChart]);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [merging, setMerging] = useState(false);
   // The More menu asking for the notes (issue #256), on a screen too narrow for their button.
   const [notesAsked, setNotesAsked] = useState(0);
   const leaving = useRef(false);
@@ -863,6 +865,9 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
                 {canManage ? (
                   <>
                     <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => setMerging(true)} data-testid="menu-merge">
+                      {t("mergeSongs.action")}…
+                    </DropdownMenuItem>
                     <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setConfirmingDelete(true)}>
                       {t("songEditor.deleteSong")}
                     </DropdownMenuItem>
@@ -1058,6 +1063,21 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
         />
       ) : null}
       {savedElsewhere ? <SavedElsewhere by={savedElsewhere.by} dirty={dirty} onLoad={loadTheirs} onDismiss={() => setSavedElsewhere(null)} /> : null}
+
+      {edit && canManage ? (
+        <MergeSongDialog
+          songVersionId={edit.version.id}
+          title={edit.version.title}
+          open={merging}
+          onOpenChange={setMerging}
+          unsaved={dirty}
+          onMerged={async (kept) => {
+            setMessage({ kind: "ok", text: t("mergeSongs.merged", { title: kept.title }) });
+            if (kept.id !== edit.version.id) await navigate({ to: "/library/$songVersionId", params: { songVersionId: kept.id } });
+            await router.invalidate();
+          }}
+        />
+      ) : null}
 
       {edit ? (
         <DeleteSongDialog

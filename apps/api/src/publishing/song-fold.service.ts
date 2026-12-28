@@ -22,6 +22,14 @@ type Tx = Prisma.TransactionClient;
 /** One fold at a time, whichever process runs it. */
 const FOLD_LOCK = 7_502_075;
 
+/** What a merge by someone who manages both songs (issue #1034) does otherwise than one into the catalogue. */
+export interface FoldOptions {
+  /** Who merges them: what differs isn't suggested to anyone, as they chose which song stays. */
+  mergedByUserId?: string;
+  /** Both songs have the same owner: who saw its files still does. */
+  sameOwner?: boolean;
+}
+
 /**
  * Folds a song into a catalogue song it duplicates (issue #75), so there's
  * one song rather than a copy: a song published as a copy before #73, or
@@ -34,7 +42,8 @@ const FOLD_LOCK = 7_502_075;
  * from it - and how its owner had it becomes their arrangement of the
  * catalogue song (with its own notes as the description). Details and
  * credits that differ become a suggestion (#74) from its owner. Then it's
- * deleted, with its history.
+ * deleted, with its history. Merging two songs of one's own (issue #1034,
+ * SongMergeService) goes through here too.
  */
 @Injectable()
 export class SongFoldService {
@@ -47,7 +56,7 @@ export class SongFoldService {
    * details and credits where they differ (its owner, if a person, when
    * left out).
    */
-  async fold(tx: Tx, songId: string, targetId: string, proposerId: string | null): Promise<{ arrangementId: string | null }> {
+  async fold(tx: Tx, songId: string, targetId: string, proposerId: string | null, { mergedByUserId, sameOwner = false }: FoldOptions = {}): Promise<{ arrangementId: string | null }> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${FOLD_LOCK})`;
     const song = await tx.songVersion.findUniqueOrThrow({
       where: { id: songId },
@@ -67,7 +76,7 @@ export class SongFoldService {
         ownerTeam: { select: { name: true } },
       },
     });
-    const target = await tx.songVersion.findUniqueOrThrow({ where: { id: targetId }, select: { id: true, workId: true, capo: true, documentJson: true } });
+    const target = await tx.songVersion.findUniqueOrThrow({ where: { id: targetId }, select: { id: true, workId: true, capo: true, notes: true, documentJson: true } });
     const songDoc = readSongDocument(song.documentJson);
     const targetDoc = readSongDocument(target.documentJson);
     const map = mapChartIds(songDoc, targetDoc);
@@ -93,7 +102,8 @@ export class SongFoldService {
     // How its owner had it: their arrangement of the catalogue song.
     let ownArrangementId: string | null = null;
     const played = arrangementFromChart(songDoc, targetDoc, map, targetId, { capo: song.capo, toCapo: target.capo });
-    const notes = song.notes?.trim() || null;
+    // (Notes the other song has too need no arrangement to keep them.)
+    const notes = song.notes?.trim() === target.notes?.trim() ? null : song.notes?.trim() || null;
     // (A song with no chart has nothing to play.)
     // (Arrangements are people's and teams', not an organisation's, issue #620.)
     if ((played || notes) && (song.ownerScope === "USER" || song.ownerScope === "TEAM") && songDoc.sections.length > 0) {
@@ -110,7 +120,7 @@ export class SongFoldService {
     }
 
     // Its details and credits, where they differ: a suggestion (not its own notes, which stay private).
-    const proposer = proposerId ?? song.ownerUserId;
+    const proposer = mergedByUserId ? null : (proposerId ?? song.ownerUserId);
     const [songNow, targetNow] = await Promise.all([this.history.before(tx, songId), this.history.before(tx, targetId)]);
     if (proposer && songNow && targetNow) {
       const proposed: SongSnapshot = {
@@ -132,7 +142,9 @@ export class SongFoldService {
     }
 
     // Files: still its owner's (or team's) only, as publishing does (#73).
-    if (song.ownerScope === "TEAM" && song.ownerTeamId) {
+    if (sameOwner) {
+      // Seen by the same people as before.
+    } else if (song.ownerScope === "TEAM" && song.ownerTeamId) {
       await tx.attachment.updateMany({ where: { songVersionId: songId, visibility: { in: ["SONG", "SHARED"] } }, data: { visibility: "TEAM", visibleToTeamId: song.ownerTeamId } });
     } else {
       await tx.attachment.updateMany({ where: { songVersionId: songId, visibility: { in: ["SONG", "SHARED"] }, uploadedByUserId: null }, data: { uploadedByUserId: song.ownerUserId } });
@@ -147,7 +159,9 @@ export class SongFoldService {
     }
     await tx.attachment.updateMany({ where: { songVersionId: songId }, data: { songVersionId: targetId } });
     // Its reference recordings (issue #346) too, kept to their adders as its files are.
-    if (song.ownerScope === "TEAM" && song.ownerTeamId) {
+    if (sameOwner) {
+      // As its files.
+    } else if (song.ownerScope === "TEAM" && song.ownerTeamId) {
       await tx.songLink.updateMany({ where: { songVersionId: songId, visibility: { in: ["SONG", "SHARED"] } }, data: { visibility: "TEAM", visibleToTeamId: song.ownerTeamId } });
     } else {
       await tx.songLink.updateMany({ where: { songVersionId: songId, visibility: { in: ["SONG", "SHARED"] }, addedByUserId: null }, data: { addedByUserId: song.ownerUserId } });
@@ -198,11 +212,16 @@ export class SongFoldService {
     // The plays it was sung in (issue #1028) follow it, into the other song's work.
     await tx.songPlay.updateMany({ where: { songVersionId: songId }, data: { songVersionId: targetId, workId: target.workId } });
 
-    // Songbooks: one entry per song and songbook.
-    for (const entry of await tx.songbookEntry.findMany({ where: { songVersionId: songId }, select: { id: true, songbookId: true } })) {
-      const there = await tx.songbookEntry.count({ where: { songVersionId: targetId, songbookId: entry.songbookId } });
-      if (there > 0) await tx.songbookEntry.delete({ where: { id: entry.id } });
-      else await tx.songbookEntry.update({ where: { id: entry.id }, data: { songVersionId: targetId } });
+    // The requests it fulfilled (issue #1034) are fulfilled by the other song.
+    await tx.songRequest.updateMany({ where: { songVersionId: songId }, data: { songVersionId: targetId } });
+
+    // Songbooks: one entry per song and songbook, with its number there if the other song has none.
+    for (const entry of await tx.songbookEntry.findMany({ where: { songVersionId: songId }, select: { id: true, songbookId: true, entryCode: true } })) {
+      const there = await tx.songbookEntry.findFirst({ where: { songVersionId: targetId, songbookId: entry.songbookId }, select: { id: true, entryCode: true } });
+      if (there) {
+        await tx.songbookEntry.delete({ where: { id: entry.id } });
+        if (!there.entryCode && entry.entryCode) await tx.songbookEntry.update({ where: { id: there.id }, data: { entryCode: entry.entryCode } });
+      } else await tx.songbookEntry.update({ where: { id: entry.id }, data: { songVersionId: targetId } });
     }
 
     // Offline pins: one per user and song.
@@ -241,7 +260,8 @@ export class SongFoldService {
     await tx.submission.updateMany({ where: { songVersionId: songId }, data: { songVersionId: targetId } });
     await tx.changeProposal.updateMany({ where: { songVersionId: songId }, data: { songVersionId: targetId } });
 
-    // Versions derived from it (a translation) now derive from the catalogue song, in its Work.
+    // Versions derived from it (a translation) now derive from the catalogue song, in its Work - which can't derive from itself.
+    await tx.songVersion.updateMany({ where: { id: targetId, parentVersionId: songId }, data: { parentVersionId: null, relationshipType: null } });
     await tx.songVersion.updateMany({ where: { parentVersionId: songId }, data: { parentVersionId: targetId } });
     if (song.workId !== target.workId) {
       await tx.songVersion.updateMany({ where: { workId: song.workId, NOT: { id: songId } }, data: { workId: target.workId } });
@@ -254,7 +274,7 @@ export class SongFoldService {
     await tx.songVersion.delete({ where: { id: songId } });
     await tx.work.deleteMany({ where: { id: song.workId, versions: { none: {} } } });
     await tx.auditEvent.create({
-      data: { action: "UPDATED", entityType: "SongVersion", entityId: targetId, songVersionId: targetId, metadata: { folded: songId, arrangement: ownArrangementId } },
+      data: { action: "UPDATED", entityType: "SongVersion", entityId: targetId, songVersionId: targetId, ...(mergedByUserId && { actorUserId: mergedByUserId }), metadata: { folded: songId, arrangement: ownArrangementId } },
     });
     return { arrangementId: ownArrangementId };
   }

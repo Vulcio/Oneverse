@@ -22,6 +22,10 @@ export const MergeSubmissionSchema = z.strictObject({
   notes: note,
 });
 
+export const MergeSongSchema = z.strictObject({
+  intoId: z.string().min(1).describe("The song to keep: this one's sets, plays, files and the rest move to it, then this one is deleted"),
+});
+
 export const ReviewNotesSchema = z.strictObject({
   notes: z.string().min(1).max(2000).describe("What needs changing, or why it's rejected - shown to the submitter"),
 });

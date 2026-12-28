@@ -108,7 +108,7 @@ Your picture at the bottom of the rail opens a menu with the light or dark switc
 
 In Songverse, right-click a song, a set, something in a set or a songbook - in a list, on a card or in the sidebar - for what you can do without opening it. On a touch screen, press and hold it (a card on the Library's home opens its preview instead, with the same buttons).
 
-- **A song**: **Preview**, **Open**, **Open in a new tab**, **Add to favorites**, **Add to set**, **Add to Quick selection**, and **Delete song** for one of yours or of a team you're an admin of (it goes to the [bin](/library/#deleting-a-song)). In a songbook you can change, **Remove from the songbook** instead.
+- **A song**: **Preview**, **Open**, **Open in a new tab**, **Add to favorites**, **Add to set**, **Add to Quick selection**, and, for one of yours or of a team you're an admin of, **Merge with a duplicate** (see [Merging duplicates](/library/#merging-duplicates)) and **Delete song** (it goes to the [bin](/library/#deleting-a-song)). In a songbook you can change, **Remove from the songbook** instead.
 - **A set**: **Open**, **Open in a new tab**, and **Delete set** if it's yours to delete, or **Leave set** if it was shared with you.
 - **What's in a set**: **Open**, **Open in a new tab**, **Open the song in the Library**, the same buttons to star or gather a song, and, if you can change the set, **Move up**, **Move down** and **Remove from the set**.
 - **A songbook**: **Open**, **Open in a new tab**, and **Delete songbook** or **Remove from my songbooks**.
