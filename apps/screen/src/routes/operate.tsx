@@ -1,12 +1,13 @@
-import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect, useParams } from "@tanstack/react-router";
 import { MonitorUp } from "lucide-react";
 import { useMemo } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { createI18n, loadLocale } from "@oneverse/app/i18n";
 import { getSession } from "@oneverse/app/server-auth";
+import { useAccountTheme } from "@oneverse/app/components/account-cards";
 import { AppFrame } from "@oneverse/app/components/app-frame";
-import { oneverseUrl } from "@oneverse/app/public-env";
 import type { AppSession } from "@oneverse/app/session";
+import { screenAccount } from "#/components/screen-account";
 import { apiClient } from "#/lib/api-client";
 
 /**
@@ -27,6 +28,8 @@ function OperateLayout() {
   const { session } = Route.useRouteContext();
   // Per locale, not a module-level one (see createI18n).
   const i18n = useMemo(() => createI18n(session.locale), [session.locale]);
+  // Light or dark as the account says (issue #1027).
+  useAccountTheme(session.theme);
   return (
     <I18nextProvider i18n={i18n}>
       <ScreenFrame session={session} />
@@ -34,9 +37,11 @@ function OperateLayout() {
   );
 }
 
-/** The console in the apps' frame (issue #855). */
+/** The sets in the apps' frame (issue #855); a set's console is the whole window, its tools in the sidebar (issue #1025). */
 function ScreenFrame({ session }: { session: AppSession }) {
   const { t } = useTranslation();
+  const { setlistId } = useParams({ strict: false });
+  if (setlistId) return <Outlet />;
   return (
     <AppFrame
       app="screen"
@@ -44,12 +49,7 @@ function ScreenFrame({ session }: { session: AppSession }) {
       session={session}
       items={[{ id: "operator", label: t("nav.operator"), icon: <MonitorUp />, active: true, element: <Link to="/operate" data-testid="nav-operate" /> }]}
       home="/operate"
-      account={{
-        settings: <a href={`${oneverseUrl()}/settings/account`} />,
-        docs: "screens",
-        // The console's session, then Oneverse's (issue #303).
-        onSignOut: () => (window.location.href = "/auth/sign-out"),
-      }}
+      account={screenAccount()}
     >
       <Outlet />
     </AppFrame>

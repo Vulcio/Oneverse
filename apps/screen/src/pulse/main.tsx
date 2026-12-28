@@ -4,10 +4,10 @@ import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { createI18n, loadLocale, supportedLocale } from "@oneverse/app/i18n";
+import { RailFrame } from "@oneverse/app/components/app-rail";
 import { OperatorConsole } from "@oneverse/operator/components/operator-console";
 import { OperatorProvider } from "@oneverse/operator/host";
 import { createLiveClient } from "@oneverse/operator/lib/live-client";
-import { setlistTitle } from "@oneverse/screen/lib/set-items";
 import { Alert, AlertTitle } from "@oneverse/ui/components/alert";
 
 /**
@@ -78,7 +78,7 @@ function PulsePage({ pass }: { pass: string | null }) {
 }
 
 function PulseConsole({ copy, pass }: { copy: SetlistOfflineCopy; pass: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const live = useMemo(() => createLiveClient({ apiUrl: location.origin, token: async () => null, pass: () => pass }), [pass]);
   useEffect(() => {
     live.open(copy.set.id);
@@ -90,14 +90,9 @@ function PulseConsole({ copy, pass }: { copy: SetlistOfflineCopy; pass: string }
   const itemId = (picked && copy.songs.some((one) => one.item.id === picked) ? picked : null) ?? session?.presenting?.itemId ?? session?.itemId ?? copy.songs[0]?.item.id ?? null;
   return (
     <OperatorProvider host={live.host}>
-      <main className="flex flex-col gap-4 px-4 py-6 md:px-6">
-        <Alert variant="warning" data-testid="pulse-banner">
-          <AlertTitle className="font-normal">
-          {t("screens.operator.pulse.onPulse")}
-        </AlertTitle>
-        </Alert>
-        <OperatorConsole copy={copy} members={[]} positions={[]} itemId={itemId} onLook={setPicked} title={setlistTitle(copy.set, t, i18n.language)} />
-      </main>
+      <div data-app="screen">
+        <OperatorConsole copy={copy} members={[]} positions={[]} itemId={itemId} onLook={setPicked} notice={<Alert variant="warning" className="rounded-none border-x-0 border-t-0 py-1.5" data-testid="pulse-banner"><AlertTitle className="font-normal">{t("screens.operator.pulse.onPulse")}</AlertTitle></Alert>} renderRail={(items) => <RailFrame items={items} />} />
+      </div>
     </OperatorProvider>
   );
 }

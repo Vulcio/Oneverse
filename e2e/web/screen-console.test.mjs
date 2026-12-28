@@ -8,6 +8,7 @@
 import { chromium } from "playwright";
 import { ONEVERSE, SCREEN, WEB, api, call, check, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
+import { changeControl, takeScreens } from "../lib/operator.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -106,8 +107,7 @@ try {
 
   await step("the console locks control: the singer's Live says who has it and waits; given back, it presents", async () => {
     page = desk;
-    await desk.getByTestId("operator-take-exclusive").click();
-    await desk.locator('[data-testid="operator-control"][data-control="exclusive"]').waitFor();
+    await takeScreens(desk, "exclusive");
     page = tablet;
     await tablet.getByTestId("present-locked").getByText("Desk", { exact: false }).waitFor();
     if (!(await tablet.getByTestId("present-next").isDisabled())) throw new Error("Live could still present");
@@ -116,7 +116,7 @@ try {
     page = tablet;
     await tablet.locator('[data-testid="present-panel"][data-slide="2"]').waitFor();
     page = desk;
-    await desk.getByTestId("operator-control-release").click();
+    await changeControl(desk, "release", "none");
     page = tablet;
     await tablet.getByTestId("present-locked").waitFor({ state: "detached" });
     await tablet.getByTestId("present-next").click();

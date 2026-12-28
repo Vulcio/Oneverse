@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { API, ONEVERSE, PLANIVERSE, SCREEN, SLIDES, WEB, api, signIn, sql, user } from "../lib/harness.mjs";
+import { letGo, operatorTool, takeScreens } from "../lib/operator.mjs";
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../apps/docs/src/assets/screenshots");
 const STEMS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/stems");
@@ -503,24 +504,40 @@ try {
       page = await live.context().newPage();
       await page.setViewportSize(live.viewportSize());
       await shoot("operator-view", `/sets/${set.id}/operate`, async () => {
-        await page.getByTestId("operator-take-shared").click();
-        await page.locator('[data-testid="operator-control"][data-control="shared"]').waitFor();
+        await takeScreens(page);
+        // Neither the button's hint nor its focus in the picture.
+        await letGo(page);
+        await page.mouse.move(640, 700);
         await page.locator('[data-testid="operator-slide"][aria-current="true"]').waitFor({ timeout: 10000 });
       });
-      // Its layers (issues #280, #287), in the Screens & layers panel: the overlays cleared until the next slide.
+      // The sidebar's Screens (issues #280, #287, #1025): the overlays cleared until the next slide.
       await shoot(
         "operator-layers",
         null,
         async () => {
-          await page.getByTestId("operator-drawer-open").click();
-          await page.getByTestId("operator-clear-menu").click();
+          const panel = await operatorTool(page, "screens");
+          await panel.getByTestId("operator-clear-menu").click();
           await page.getByTestId("operator-clear-overlays").click();
-          await page.locator('[data-testid="operator-layer-overlays"][data-state="cleared"]').waitFor({ timeout: 5000 });
+          await panel.locator('[data-testid="operator-layer-overlays"][data-state="cleared"]').waitFor({ timeout: 5000 });
           await page.waitForTimeout(400);
         },
-        { element: page.getByTestId("operator-drawer") },
+        { element: page.getByTestId("operator-panel") },
       );
       await page.getByTestId("operator-layers-reset").click();
+      // Advanced (issue #1025): each screen, the timers and the messages on the page.
+      await operatorTool(page, "set");
+      await shoot("operator-advanced", null, async () => {
+        await page.getByTestId("operator-mode-advanced").click();
+        await page.getByTestId("operator-screens-view").getByTestId("screen-grid").first().waitFor({ timeout: 10000 });
+        await page.waitForTimeout(600);
+      });
+      await page.getByTestId("operator-mode-simple").click();
+      // On a phone: the set as one list.
+      await page.setViewportSize({ width: 390, height: 780 });
+      await shoot("operator-phone", null, async () => {
+        await page.getByTestId("operator-phone").waitFor();
+        await page.waitForTimeout(600);
+      });
       await page.close();
       page = live;
     }

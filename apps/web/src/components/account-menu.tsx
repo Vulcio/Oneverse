@@ -3,7 +3,10 @@ import { Code, HardDrive, HelpCircle, KeyRound, LayoutDashboard, LogOut } from "
 import { useTranslation } from "react-i18next";
 import { SOURCE_CODE_URL } from "@oneverse/core";
 import type { AppSession } from "@oneverse/app/server-auth";
-import { DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator } from "@oneverse/ui/components/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@oneverse/ui/components/avatar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
+import { sizedAvatarUrl } from "@oneverse/ui/lib/avatar-url";
+import { initials } from "@oneverse/ui/lib/initials";
 import { SongverseThemeSwitch } from "#/components/theme-choice";
 import { apiClient } from "#/lib/api-client";
 import { docsUrl, docsView } from "#/lib/docs";
@@ -12,8 +15,23 @@ import { useMode } from "#/lib/mode";
 import { forgetSmartLists } from "#/lib/smart-lists";
 import { forgetQuickSelection } from "#/lib/quick-selection";
 
+/** One's account at the foot of the sidebar, and its menu. */
+export function AccountMenu({ session, phone = false }: { session: AppSession; phone?: boolean }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<button type="button" className="shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="account-menu" aria-label={session.displayName} />}>
+        <Avatar className="size-8">
+          {session.avatarUrl ? <AvatarImage src={sizedAvatarUrl(session.avatarUrl, 32)} alt="" /> : null}
+          <AvatarFallback className="text-xs">{initials(session.displayName)}</AvatarFallback>
+        </Avatar>
+      </DropdownMenuTrigger>
+      <AccountMenuContent session={session} side={phone ? "top" : "right"} align={phone ? "start" : "end"} />
+    </DropdownMenu>
+  );
+}
+
 /** The account menu (your name, at the bottom of the sidebar): dashboard, settings, offline, help, sign out. */
-export function AccountMenuContent({ session, side, align }: { session: AppSession; side: "top" | "right"; align: "start" | "end" }) {
+function AccountMenuContent({ session, side, align }: { session: AppSession; side: "top" | "right"; align: "start" | "end" }) {
   const { t, i18n } = useTranslation();
   const { mode } = useMode();
   const pathname = useRouterState({ select: (s) => s.location.pathname });

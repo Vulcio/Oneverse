@@ -76,13 +76,15 @@ export function useStageShowing({
   const live = useMemo<StageLive>(() => {
     const songs = set?.songs ?? [];
     const at = view ? songs.indexOf(view) : -1;
-    const next = at >= 0 ? songs.slice(at + 1).find((one) => one.song) : undefined;
+    // Not one put up only for now (issue #1025).
+    const planned = at >= 0 ? songs.slice(at + 1).filter((one) => !one.item.unplanned) : [];
+    const next = planned.find((one) => one.song);
     return {
       details: view?.song && song ? { title: view.song.title, key: song.chart?.key ?? view.song.key, tempo: view.song.tempo } : null,
       nextSong: next?.song ? { title: next.song.title, slides: setItemView(next).slides } : null,
       // The set's items (issue #272): the one on screen and the one after, whatever they are.
       item: view && at >= 0 ? { title: setItemTitle(view, t), position: at + 1, count: songs.length } : null,
-      nextItem: at >= 0 && songs[at + 1] ? { title: setItemTitle(songs[at + 1]!, t) } : null,
+      nextItem: planned[0] ? { title: setItemTitle(planned[0], t) } : null,
       itemStartedAt,
       slideStarts,
       // The media operator's (issue #269).

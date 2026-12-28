@@ -1,4 +1,5 @@
 import type { BrandAssetKind, BrandContent } from "../../brands/index.js";
+import type { ScreenLookKind } from "../../requests/screens.js";
 import type { ScreenMode } from "../../screens/index.js";
 import type { ScreenBackgroundTheme, ScreenContentTheme, ScreenEffects, ScreenPartKind, ScreenTemplateLayout } from "../../screens/parts.js";
 import type { ScreenReport, ScreenTier } from "../../screens/reports.js";
@@ -199,6 +200,10 @@ export interface SetScreenLooks {
     theme: ScreenTheme;
     /** Its template's name: a saved one's, or (name null) a built-in one's id. */
     template: { name: string | null; builtIn: string | null };
+    /** Its template for each kind of item (issue #1025); null: the same as for songs. Left out by an older API. */
+    templates?: Record<ScreenLookKind, ScreenTemplateRef | null>;
+    /** Those changed for this set alone, each with what the screen goes back to; left out: none. */
+    changed?: Partial<Record<ScreenLookKind, ScreenTemplateRef | null>>;
     /** Its effects shown, or off on a screen that can't keep up. */
     effects: boolean;
     itemThemes: Record<string, ScreenTheme>;
@@ -210,6 +215,21 @@ export interface SetScreenLooks {
   /** The events of their templates' calendars (issue #291), by `deckCalendarKey`; left out by an older API. */
   calendars?: DeckCalendars;
   credits: Record<string, { writers: string[]; copyright: string | null; ccli: string | null }>;
+}
+
+/** A screen's template by name (issue #1025): a saved one, or a built-in one by its id (`name` null). */
+export interface ScreenTemplateRef {
+  id: string | null;
+  name: string | null;
+  builtIn: string | null;
+}
+
+/** The templates a screen offers (issue #1025), as they look: its owner's saved ones, before the built-in ones the client has. */
+export interface ScreenTemplateChoices {
+  templates: { id: string; name: string; madeFor: ScreenLookKind[]; theme: ScreenTheme }[];
+  assets: ScreenThemeAsset[];
+  /** Whether one may be kept as the screen's own: for whoever manages it. */
+  canKeep: boolean;
 }
 
 /** What a screen shows (GET /screens/current, with its own token): itself, and its set to keep - each song as the song view gives it - with the songs' credits. */

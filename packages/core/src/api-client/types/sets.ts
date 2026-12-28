@@ -146,6 +146,8 @@ export interface SetlistItem {
   autoNext?: SetAutoNext | null;
   /** A presentation plays by its slides' own times in this set (issue #895); left out: yes. */
   autoplay?: boolean;
+  /** Only for now (issue #1025): put up from the operator's console, taken out once the screens leave it. Left out: a planned item. */
+  unplanned?: boolean;
   /** A song in a team set: how often it was played in the team's other sets lately (issue #335); left out otherwise. */
   recentPlays?: RecentPlays | null;
   /** Its first and last chords as played (issue #217); null when the viewer can't read it. */
@@ -217,7 +219,7 @@ export interface SetlistSongView {
   set: SetlistSummary;
   /** Whether the viewer may change this item: with the whole set, or in a segment of their team (issue #887). Left out by an older server. */
   canEditItem?: boolean;
-  item: { id: string; position: number; transposeSteps: number; /** Its own tempo in this set (issue #382); null or left out: the song's. */ tempoOverride?: number | null; notes: string | null; arrangementId: string | null; kind?: SetlistItemKind };
+  item: { id: string; position: number; transposeSteps: number; /** Its own tempo in this set (issue #382); null or left out: the song's. */ tempoOverride?: number | null; notes: string | null; arrangementId: string | null; kind?: SetlistItemKind; /** Only for now (issue #1025); left out: planned. */ unplanned?: boolean };
   /** A text item's title and body (issue #305); null or left out for a song. */
   text?: SetlistItemText | null;
   /** A passage item's Bible, reference and verses (issue #301); null or left out for any other kind. */

@@ -17,6 +17,8 @@ import { ThemeSwitch } from "./theme-switch";
 export interface RailItem {
   id: string;
   label: string;
+  /** Written under its icon in place of its name, which it keeps for a screen reader: a running time. */
+  caption?: string;
   icon: ReactNode;
   active?: boolean;
   /** What it is: a link (`<Link … />`) or a button (`<button type="button" onClick … />`), drawn as a rail item. */
@@ -56,13 +58,24 @@ export interface RailProps {
  * what's open there; one's account at the foot.
  */
 export function AppRail({ app, api, session, items, account, home, alone = false, className, testId = "app-rail" }: RailProps & { className?: string; testId?: string }) {
+  return (
+    <RailFrame
+      items={items}
+      className={className}
+      testId={testId}
+      head={alone ? <AppHomeLink current={app} home={home} /> : <AppSwitcher current={app} api={api} admin={session.isGlobalAdmin} home={home} />}
+      foot={<AccountMenu api={api} session={session} account={account} />}
+    />
+  );
+}
+
+/** The rail itself, what's at its head and its foot given: with neither on Oneverse Pulse's own page, which has no account (issue #1025). */
+export function RailFrame({ items, head, foot, className, testId = "app-rail" }: { items: RailItem[]; head?: ReactNode; foot?: ReactNode; className?: string; testId?: string }) {
   const { t } = useTranslation();
   const { top, apart } = splitItems(items);
   return (
     <nav className={cn("app-tint bg-app-rail flex h-full w-[4.75rem] shrink-0 flex-col border-r", className)} aria-label={t("nav.rail")} data-testid={testId}>
-      <div className="flex shrink-0 justify-center px-1 pt-3 pb-3">
-        {alone ? <AppHomeLink current={app} home={home} /> : <AppSwitcher current={app} api={api} admin={session.isGlobalAdmin} home={home} />}
-      </div>
+      <div className="flex shrink-0 justify-center px-1 pt-3 pb-3">{head}</div>
       <div className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto px-0.5">
         {top.map((item) => (
           <RailButton key={item.id} item={item} />
@@ -72,9 +85,7 @@ export function AppRail({ app, api, session, items, account, home, alone = false
           <RailButton key={item.id} item={item} />
         ))}
       </div>
-      <div className="flex shrink-0 justify-center border-t pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <AccountMenu api={api} session={session} account={account} />
-      </div>
+      {foot ? <div className="flex shrink-0 justify-center border-t pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">{foot}</div> : null}
     </nav>
   );
 }
@@ -111,13 +122,13 @@ function RailButton({ item, wide = false }: { item: RailItem; wide?: boolean }) 
     <Tooltip>
       <TooltipTrigger
         render={item.element}
-        aria-label={item.label}
+        aria-label={item.caption ? `${item.label}, ${item.caption}` : item.label}
         aria-current={item.active ? "true" : undefined}
         data-active={item.active || undefined}
         className={cn(itemClass, wide ? "flex h-11 w-full items-center gap-3 px-3 text-sm" : "flex w-full flex-col items-center gap-0.5 py-1.5 text-center text-[0.625rem] leading-tight max-sm:py-2")}
       >
         {item.icon}
-        <span className={wide ? "truncate" : "w-full hyphens-auto break-words max-sm:sr-only"}>{item.label}</span>
+        <span className={wide ? "truncate" : "w-full hyphens-auto break-words max-sm:sr-only"}>{item.caption ?? item.label}</span>
       </TooltipTrigger>
       <TooltipContent side="right" className={cn("pointer-events-none", wide ? "hidden" : "sm:hidden")}>
         {item.label}

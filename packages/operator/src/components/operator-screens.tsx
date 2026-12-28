@@ -1,96 +1,39 @@
-import { readSyncLayers, SCREEN_SWITCHABLE_LAYERS, type QuizRunView, type ScreenSummary, type ScreenSwitchableLayer, type SetlistOfflineCopy, type SetScreenLooks, type SyncMember, type SyncStageCommand } from "@oneverse/core";
+import { readSyncLayers, SCREEN_SWITCHABLE_LAYERS, type ScreenSwitchableLayer, type SyncStageCommand } from "@oneverse/core";
 import { ChevronDown, CornerUpLeft, Eraser, MonitorUp, Eye, EyeOff, Image, Layers2, LayoutGrid, MonitorOff, Presentation, RotateCcw, SquareDashed, TvMinimal, Type, Undo2, Video, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { cn } from "@oneverse/ui/lib/utils";
-import { ScreenStage } from "@oneverse/screen/components/screen-stage";
-import { DeckPlaysOnline } from "@oneverse/screen/components/deck-slide";
-import { DeckHtmlHere, DeckPressesHeard } from "@oneverse/screen/components/deck-html";
-import { setlistTitle } from "@oneverse/screen/lib/set-items";
-import { useStageShowing } from "@oneverse/screen/lib/stage-showing";
 import { useLive, useOperatorHost } from "../host";
+import { useConsole, type SetScreen } from "../lib/console";
 import { changeOperatorDisplay, useOperatorDisplay } from "../lib/display-options";
-import { setShowsQuizzes, useOperatorQuizRuns } from "../lib/quiz-runs";
 import { ScreenChoices } from "./screen-choices";
-import { ProgramCard } from "./operator-stage";
-import type { OperatorItem } from "./operator-rundown";
-
-type Look = SetScreenLooks["screens"][number];
-
-/**
- * How the set's screens look (issue #358), from the API through the host:
- * read again when the set's screens come and go. Null where the host can't
- * tell (offline): each screen is drawn in the default look.
- */
-export function useScreenLooks(): SetScreenLooks | null {
-  const { screenLooks } = useOperatorHost();
-  const { members } = useLive();
-  const connected = members
-    .filter((member) => member.screen)
-    .map((member) => member.id)
-    .sort()
-    .join(",");
-  const [looks, setLooks] = useState<SetScreenLooks | null>(null);
-  useEffect(() => {
-    if (!screenLooks) return;
-    let live = true;
-    screenLooks()
-      .then((found) => live && setLooks(found))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [screenLooks, connected]);
-  return looks;
-}
-
-/** A screen of the set: connected now (a member of its session), or set to show it and not connected. */
-interface SetScreen {
-  id: string;
-  name: string;
-  connected: boolean;
-  lastSeenAt: string | null;
-  /** Borrowed for this set (issue #480): until when, and by whom. */
-  borrowed: { until: string; by: string } | null;
-}
-
-function useSetScreens(expected: ScreenSummary[] | null): SetScreen[] {
-  const { members } = useLive();
-  const connected = members.filter((member): member is SyncMember & { screen: true } => !!member.screen);
-  return [
-    ...connected.map((member) => ({ id: member.id, name: member.name, connected: true, lastSeenAt: null, borrowed: expected?.find((screen) => screen.id === member.id)?.borrowed ?? null })),
-    ...(expected ?? []).filter((screen) => !connected.some((member) => member.id === screen.id)).map((screen) => ({ id: screen.id, name: screen.name, connected: false, lastSeenAt: screen.lastSeenAt, borrowed: screen.borrowed ?? null })),
-  ];
-}
+import { StagePicture } from "./operator-program";
+import { TemplateButton } from "./operator-templates";
 
 /** Each layer's icon (issue #358), top first: the bars name them in a tooltip rather than in words. */
 const LAYER_ICONS: Record<ScreenSwitchableLayer, LucideIcon> = { masks: SquareDashed, overlays: Layers2, content: Type, media: Image, video: Video };
 const LAYERS_TOP_FIRST = [...SCREEN_SWITCHABLE_LAYERS].reverse();
 
 /**
- * Screens & layers (issues #275, #287, #358), the drawer's body: what's on
- * the screens and what's next, the layers of every screen in one bar, then
- * each screen of the set as it draws the set now - its template, the slide,
- * its layers - in a grid or one at a time, with its own bar. The pictures
- * can be hidden, for a bar per screen alone.
+ * Screens & layers (issues #275, #287, #358, #1025), the sidebar's Screens
+ * panel, or on the page itself in Advanced: the layers of every screen in one
+ * bar, then each screen of the set as it draws the set now - its template, to
+ * change, the slide, its layers - in a grid or one at a time, with its own
+ * bar. The pictures can be hidden, for a bar per screen alone.
  */
-export function ScreensView({ copy, items, itemId, expected, send, onScreensChanged }: { copy: SetlistOfflineCopy; items?: OperatorItem[]; itemId?: string | null; expected: ScreenSummary[] | null; send: (command: SyncStageCommand) => void; onScreensChanged?: () => void }) {
+export function ScreensView() {
   const { t } = useTranslation();
   const display = useOperatorDisplay();
-  const looks = useScreenLooks();
-  const screens = useSetScreens(expected);
-  const quizRuns = useOperatorQuizRuns(setShowsQuizzes(copy));
+  const { copy, screens, send, onScreensChanged } = useConsole();
   const [picked, setPicked] = useState<string | null>(null);
   const one = screens.find((screen) => screen.id === picked) ?? screens.find((screen) => screen.connected) ?? screens[0] ?? null;
-  const lookOf = (id: string) => looks?.screens.find((look) => look.id === id) ?? null;
   const shown = display.previews ? (display.screens === "tabs" && one ? [one] : screens) : screens;
 
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t("screens.operator.screensView.title")} data-testid="operator-screens-view" data-view={display.previews ? display.screens : "off"}>
-      {items ? <ProgramCard items={items} itemId={itemId ?? null} compact /> : null}
       <div className="flex flex-col gap-1.5 rounded-lg border bg-muted/30 p-2">
         <span className="text-xs font-semibold text-muted-foreground">{t("screens.operator.allScreens")}</span>
         <LayerBar send={send} />
@@ -129,10 +72,10 @@ export function ScreensView({ copy, items, itemId, expected, send, onScreensChan
           ))}
         </div>
       ) : null}
-      <ul className={cn("grid gap-3", display.previews && display.screens === "grid" ? "grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]" : "grid-cols-1")}>
+      <ul className={cn("grid gap-3", display.previews && display.screens === "grid" ? "grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]" : "grid-cols-1")}>
         {shown.map((screen) => (
           <li key={screen.id}>
-            <ScreenTile copy={copy} quizRuns={quizRuns} screen={screen} look={lookOf(screen.id)} looks={looks} send={send} picture={display.previews} onGivenBack={onScreensChanged} />
+            <ScreenTile screen={screen} picture={display.previews} />
           </li>
         ))}
       </ul>
@@ -150,26 +93,14 @@ function IconToggle({ icon: Icon, label, on, onClick, testid, className, state }
 }
 
 /** One screen: its name and details, a picture of what it draws now (unless hidden), and its own layer bar. */
-function ScreenTile({ copy, quizRuns, screen, look, looks, send, picture, onGivenBack }: { copy: SetlistOfflineCopy; quizRuns: Record<string, QuizRunView>; screen: SetScreen; look: Look | null; looks: SetScreenLooks | null; send: (command: SyncStageCommand) => void; picture: boolean; onGivenBack?: () => void }) {
+function ScreenTile({ screen, picture }: { screen: SetScreen; picture: boolean }) {
   const { t, i18n } = useTranslation();
-  const { session, stage, offset } = useLive();
-  const presenting = session?.presenting ?? null;
+  const { session, stage } = useLive();
+  const { looks, send, onScreensChanged } = useConsole();
+  const look = looks?.screens.find((one) => one.id === screen.id) ?? null;
   const own = !!readSyncLayers(stage?.layers).screens?.[screen.id];
-  // What the presenter did on an HTML presentation's page (issue #768), done in the preview too.
-  const actsKey = JSON.stringify(presenting?.acts ?? []);
-  const htmlControl = useMemo(() => ({ acts: presenting?.acts ?? [] }), [actsKey]);
-  const showing = useStageShowing({ set: copy, credits: looks?.credits, presenting, stage, offset: offset ?? 0, screen: { id: screen.id, hiddenLayers: look?.hiddenLayers }, theme: look?.theme, itemThemes: look?.itemThemes, calendars: looks?.calendars, quizRuns });
-  const details = look
-    ? [
-        look.template.name ?? t(`screens.templates.${look.template.builtIn}.name`, { defaultValue: look.template.builtIn ?? "" }),
-        look.hiddenLayers.length ? t("screens.operator.screensView.neverShows", { layers: look.hiddenLayers.map((layer) => t(`screens.layers.${layer}`)).join(", ") }) : null,
-        look.effects ? null : t("screens.operator.screensView.effectsOff"),
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : "";
+  const details = look ? [look.hiddenLayers.length ? t("screens.operator.screensView.neverShows", { layers: look.hiddenLayers.map((layer) => t(`screens.layers.${layer}`)).join(", ") }) : null, look.effects ? null : t("screens.operator.screensView.effectsOff")].filter(Boolean).join(" · ") : "";
   const lastSeen = screen.lastSeenAt ? t("screens.operator.lastSeen", { time: new Date(screen.lastSeenAt).toLocaleString(i18n.language, { dateStyle: "short", timeStyle: "short" }) }) : t("screens.operator.notConnected");
-  const idle = <div className="flex size-full items-center justify-center p-[6%] text-center text-[clamp(0.6rem,4cqw,1.4rem)] text-neutral-400">{setlistTitle(copy.set, t, i18n.language)}</div>;
   return (
     <article className="flex min-w-0 flex-col gap-1" data-testid="operator-screen-tile" data-screen={screen.id} data-state={screen.connected ? "following" : "missing"} data-own-layers={own ? "" : undefined} data-borrowed={screen.borrowed ? "" : undefined}>
       <header className="flex min-w-0 items-center gap-1.5 text-sm">
@@ -178,21 +109,16 @@ function ScreenTile({ copy, quizRuns, screen, look, looks, send, picture, onGive
         <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={screen.connected ? details : lastSeen} data-testid="operator-screen-details">
           {screen.connected ? details : lastSeen}
         </span>
-        {screen.borrowed ? <GiveBack screen={screen} borrowed={screen.borrowed} onGivenBack={onGivenBack} /> : null}
+        {screen.borrowed ? <GiveBack screen={screen} borrowed={screen.borrowed} onGivenBack={onScreensChanged} /> : null}
       </header>
-      {picture ? (
-        <div className={cn("relative overflow-hidden rounded-md bg-black ring-1 ring-border [container-type:size]", !screen.connected && "opacity-50")} style={{ aspectRatio: "16/9" }}>
-          {screen.connected ? (
-            <DeckPlaysOnline.Provider value={false}>
-              <DeckHtmlHere.Provider value={htmlControl}><DeckPressesHeard slideId={showing.song?.slides[presenting?.slide ?? 0]?.deck?.slideId} presenting={presenting}><ScreenStage className="absolute inset-0" theme={showing.look} song={showing.presented ? showing.song : null} slide={presenting?.slide ?? 0} line={presenting?.line} black={!!presenting?.black && look?.blackOut !== false} idle={idle} assets={looks?.assets ?? []} live={showing.live} /></DeckPressesHeard></DeckHtmlHere.Provider>
-            </DeckPlaysOnline.Provider>
-          ) : (
-            <div className="flex size-full items-center justify-center text-neutral-500" data-testid="operator-screen-missing">
-              <MonitorOff className="size-5" aria-label={lastSeen} />
-            </div>
-          )}
+      {screen.connected && look ? <TemplateButton screen={screen} look={look} /> : null}
+      {!picture ? null : screen.connected ? (
+        <StagePicture presenting={session?.presenting ?? null} look={look} now className="ring-1 ring-border" />
+      ) : (
+        <div className="flex aspect-video items-center justify-center rounded-md bg-black text-neutral-500 opacity-50 ring-1 ring-border" data-testid="operator-screen-missing">
+          <MonitorOff className="size-5" aria-label={lastSeen} />
         </div>
-      ) : null}
+      )}
       {screen.connected ? <LayerBar send={send} screen={screen.id} /> : null}
     </article>
   );

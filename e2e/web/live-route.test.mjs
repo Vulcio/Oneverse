@@ -51,7 +51,7 @@ try {
     const routing = console.getByTestId("operator-route-only");
     await routing.getByText("Your role routes the screens").waitFor({ timeout: 15000 });
     await routing.getByTestId("operator-layers").waitFor();
-    if ((await console.getByTestId("operator-tab-slides").count()) + (await console.getByTestId("operator-not-allowed").count()) > 0) throw new Error("the slides, or a refusal, are offered to someone who only routes");
+    if ((await console.getByTestId("operator-slides").count()) + (await console.getByTestId("operator-not-allowed").count()) > 0) throw new Error("the slides, or a refusal, are offered to someone who only routes");
   });
 
   await step("hiding the media there reaches the set's screens", async () => {

@@ -371,28 +371,49 @@ Qui pilote les écrans pendant le culte - l'opérateur média - a sa propre vue 
 
 La même console est sur **screen.oneverse.top/operate**, sans Songverse : connectez-vous avec votre compte Oneverse, puis choisissez un déroulé sous **Gérer les écrans**. Elle pilote les écrans, leur minuteur, leurs messages et leurs calques, mais jamais le métronome ni les pistes.
 
-![La vue opérateur : qui pilote les écrans, le déroulé, et les diapositives du chant](../../../assets/screenshots/fr/operator-view.jpg)
+![La vue opérateur en Simple : le déroulé, les diapositives du chant, ce qui est à l'écran et la suite](../../../assets/screenshots/fr/operator-view.jpg)
+
+### Simple et Avancé
+
+La vue s'ouvre en **Simple** : le déroulé, les diapositives, ce qui est à l'écran et la suite, et en bas ce que vous pressez tout le temps. **Avancé**, en haut à droite, garde toutes les commandes sur la page : chaque écran et ses calques, les minuteurs, les messages, un bouton par section, les notes, la recherche et les raccourcis clavier. Passer de l'un à l'autre ne change jamais ce que montrent les écrans, et cet appareil retient votre choix.
+
+![La vue opérateur en Avancé : chaque écran, les minuteurs et les messages sur la page](../../../assets/screenshots/fr/operator-advanced.jpg)
+
+**Panneaux**, en Avancé, choisit ce qui reste ouvert : **Boutons des sections**, **Minuteurs**, **Messages**, **Chaque écran et ses calques**. Si quelque chose réglé en Avancé est encore affiché quand vous revenez en Simple - un message à la scène, un calque masqué, la carte de titre - une ligne en haut le dit, avec **Remettre** pour l'annuler.
+
+La barre latérale contient les outils : **Déroulé**, **Chants**, **Bible** et **Slides** pour choisir quoi afficher, puis **Minuteurs**, **Messages** et **Écrans**. Chacun s'ouvre à côté des diapositives ; appuyez à nouveau pour le replier.
+
+Dans Oneverse Screen, le menu sous votre photo, en bas de la barre latérale, choisit clair, sombre ou comme l'appareil, comme dans les autres applications (voir [Apparence](/fr/account/)).
 
 ### Qui pilote les écrans
 
-Vous pouvez envoyer des diapositives dès que la vue opérateur s'ouvre, à côté du Live de qui mène : chaque diapositive envoyée fait avancer les écrans depuis ce qu'ils montrent, si bien qu'un « suivant » pressé ici et dans Live au même moment les fait avancer une fois. La barre en haut dit qui pilote les écrans, et vous permet de les prendre :
+Appuyez sur une diapositive et elle est à l'écran. Si personne ne pilote encore le déroulé, ce premier appui prend les écrans pour vous ; si quelqu'un présente depuis Live, vous envoyez des diapositives à ses côtés : chacune fait avancer les écrans depuis ce qu'ils montrent, si bien qu'un « suivant » pressé ici et dans Live au même moment les fait avancer une fois. Le bouton avec des personnes, en haut, dit qui pilote les écrans (**Vous**, **Vous seul**, le nom de qui mène). Appuyez dessus pour changer :
 
-- **Prendre les écrans** - la barre montre à tous que vous les pilotez ; Live continue aussi de présenter.
+- **Prendre les écrans** - tout le monde voit que vous les pilotez ; Live continue aussi de présenter.
 - **Les prendre seul** - vous seul envoyez des diapositives. Dans Live, le panneau de présentation dit qui pilote les écrans, et ses commandes attendent que vous les rendiez (**Les rendre**).
 - **Partager avec Live** et **Les piloter seul** passent de l'un à l'autre ; **Les rendre** redonne les écrans à qui mène.
 - **Prendre le contrôle complet** vous fait aussi mener le déroulé : le métronome, les pistes et le chant que tout le monde suit, comme dans Live.
 
-En dessous, une ligne dit où en sont les choses d'un coup d'œil : ce qui est sur les écrans (le chant et sa diapositive, ou **Noir**), combien d'écrans suivent le déroulé, chaque écran réglé sur lui qui n'est pas connecté (*Hall n'est pas connecté*, en orange), et **Envoi…** tant qu'un changement que vous avez fait est en route. La pastille d'un écran ouvre **Écrans et calques**.
+À côté, **2 écrans allumés** compte les écrans qui suivent le déroulé, et nomme celui qui est réglé sur lui mais n'est pas connecté (*Hall n'est pas connecté*, en orange). Appuyez dessus pour les voir.
 
-Si vous fermez la vue opérateur, les écrans reviennent à qui mène. Si c'est votre connexion qui tombe (le Wi-Fi de la régie, un rechargement), ils vous attendent une minute, toujours à vous seul si vous les aviez pris seul, et la vue opérateur les reprend en se reconnectant ; entre-temps, la barre et Live indiquent que vous avez perdu la connexion. Sans retour dans la minute, ils reviennent à qui mène.
+Si vous fermez la vue opérateur, les écrans reviennent à qui mène. Si c'est votre connexion qui tombe (le Wi-Fi de la régie, un rechargement), ils vous attendent une minute, toujours à vous seul si vous les aviez pris seul, et la vue opérateur les reprend en se reconnectant ; entre-temps, la vue et Live indiquent que vous avez perdu la connexion. Sans retour dans la minute, ils reviennent à qui mène.
 
 ### Le déroulé et ses diapositives
 
-Les diapositives d'abord. Sur un ordinateur portable, le **Déroulé** est une colonne à gauche et les diapositives occupent le reste ; sur une tablette tenue droite, ou un téléphone, le déroulé est une rangée qu'on fait défiler au-dessus d'elles. **Affichage** le place où vous voulez sur cet appareil : **À gauche**, **En haut** (une rangée de cartes au-dessus des diapositives), ou **Masqué**, quand la barre latérale de Songverse montre déjà les chants du déroulé. **Minuteurs et messages** est un onglet à côté de **Diapositives**. Ce qui est sur les écrans, et les écrans eux-mêmes, sont dans **Écrans et calques** (plus bas).
+**Déroulé**, dans la barre latérale, montre chaque élément du déroulé, avec son nombre de diapositives. Celui qui est sur les écrans est marqué **À l'écran**, avec sa diapositive et où il en est. Choisissez un élément pour voir ses diapositives ; son bouton écran affiche aussitôt sa première diapositive. Pour changer l'ordre, revenez à la page du déroulé.
 
-Le **Déroulé** montre chaque élément du déroulé, avec son nombre de diapositives. Celui qui est sur les écrans est marqué **À l'écran**, avec sa diapositive. Choisissez un élément pour voir ses diapositives ; son bouton écran affiche aussitôt sa première diapositive. Dans Songverse, la barre latérale montre aussi les chants du déroulé, comme dans Live : celui qui est sur les écrans est marqué **En cours**, et ceux que les écrans ont dépassés sont cochés comme joués (**Reprendre au début** les efface).
+Les diapositives de l'élément choisi s'affichent en vignettes, colorées selon leur section (couplet, refrain, pont…), celle des écrans marquée **À l'écran** et celle d'après **Suivante**. Une vignette envoie sa diapositive à tous les écrans. Une partie sans paroles, comme une intro, a une vignette vide, *Musique, sans paroles*. Une diapositive de présentation qui avance d'elle-même indique combien de secondes elle reste, et une ligne en fait le tour à mesure que son temps passe.
 
-Les diapositives de l'élément choisi s'affichent en vignettes, colorées selon leur section (couplet, refrain, pont…). Une vignette envoie sa diapositive à tous les écrans ; les flèches (**Diapositive suivante** et retour) les font défiler, et **Écran noir** et **Arrêter la présentation** marchent comme dans Live. Au-dessus, les sections du chant dans l'ordre où elles sont chantées - *Couplet 1*, *Refrain*, *Couplet 2* - mènent à la première diapositive de la section ; les touches **1** à **9** font de même, pour le chant à l'écran.
+En bas :
+
+- **Suivante** - le grand bouton : il dit ce qui vient, et l'affiche. Après la dernière diapositive d'un élément, il va à l'élément suivant. **Retour** va dans l'autre sens.
+- **Sans paroles** - retire les paroles des écrans jusqu'à la diapositive suivante ; **Remettre les paroles** les ramène aussitôt.
+- **Écran noir** - tout noir, puis **Remettre l'image**.
+- En Avancé, **Voir avant** : une diapositive touchée vous est montrée sous **Prête à envoyer**, et va sur les écrans quand vous appuyez sur **Envoyer**. **Arrêter la présentation** y est aussi.
+
+Si la connexion tombe, la barre indique **Non connecté** à la place de Suivante : les écrans gardent leur diapositive, et **Réessayer** reconnecte.
+
+En Avancé, les sections d'un chant sont au-dessus de ses diapositives, dans l'ordre où elles sont chantées - *Couplet 1*, *Refrain*, *Couplet 2* - et mènent à la première diapositive de la section ; les touches **1** à **9** font de même, pour le chant à l'écran.
 
 **Affichage**, en haut, règle l'apparence des diapositives sur cet appareil - l'ordinateur de la régie et la tablette près de la scène gardent chacun les leurs :
 
@@ -403,16 +424,30 @@ Les diapositives de l'élément choisi s'affichent en vignettes, colorées selon
 
 **Revenir aux réglages par défaut** annule tout.
 
-Cochez **Notes** pour voir les notes du chant sous les diapositives où elles sont : **Toutes les notes**, ou seulement celles des personnes qui tiennent l'un des [postes](/fr/organizations/#postes) de l'équipe (*Notes de : Média*), pour les repères qui vous sont destinés.
+En Avancé, cochez **Notes** pour voir les notes du chant sous les diapositives où elles sont : **Toutes les notes**, ou seulement celles des personnes qui tiennent l'un des [postes](/fr/organizations/#postes) de l'équipe (*Notes de : Média*), pour les repères qui vous sont destinés.
 
 ### Ce qui est à l'écran, et la suite
 
-En haut d'**Écrans et calques** :
+À côté des diapositives, ou au-dessus sur un écran plus étroit, deux images dessinées comme l'assemblée les voit. En Avancé, faites glisser le bord gauche de la colonne pour l'élargir ou la rétrécir (les flèches du clavier aussi, et un double clic la remet comme avant).
 
 - **Sur les écrans** - la diapositive que les écrans affichent, son chant et sa section, s'ils sont au noir ou leurs paroles masquées, et le message par-dessus, s'il y en a un.
 - **Suivante** - la diapositive où les écrans iront ensuite : la suivante du chant, ou la première de l'élément suivant après la dernière. Appuyez dessus pour l'afficher (la flèche droite fait de même). À la fin du déroulé, elle indique **Fin du déroulé**.
 
+Quand une présentation est à l'écran, **Pointeur laser** et **Surligneur** sont sous les images (voir [Pointer sur la diapositive](/fr/slides/#pointer-sur-la-diapositive)).
+
+### Quelque chose que personne n'avait prévu
+
+Le prédicateur demande un chant qui n'est pas dans le déroulé. En Avancé, pressez **Ctrl K** (**Cmd K** sur un Mac) ou la recherche en haut, et tapez un titre, des paroles, ou un passage comme *Jean 3:16*. **Tout**, **Chants**, **Bible** et **Slides** affinent la recherche. Celui que vous choisissez vous est montré avec ses diapositives, à vous seul ; choisissez celle par où commencer, puis **Entrée** ou **Afficher sur les écrans**.
+
+Il n'est pas ajouté au déroulé. **Retour au déroulé**, en bas, ramène exactement à la diapositive que vous avez quittée, et **Suivante** aussi après sa dernière diapositive ; une deuxième recherche entre-temps garde la première place. Une fois que les écrans l'ont quitté, il disparaît du déroulé, où il était marqué **Seulement aujourd'hui**. Pour l'avoir pour de bon, appuyez sur **Garder dans le déroulé** ; **Ajouter après cet élément**, dans la recherche, le met dans le déroulé sans l'afficher.
+
+**Chants**, **Bible** et **Slides** dans la barre latérale font de même sans quitter la page, en Simple aussi : ce que vous choisissez s'ouvre pour que vous le voyiez, et un appui sur sa diapositive l'affiche. Seul qui peut modifier le déroulé peut y ajouter quelque chose ainsi.
+
+Dans le déroulé d'une équipe, un chant ou une présentation à vous demande d'abord quoi faire : le partager, ou le déplacer dans l'équipe.
+
 ### Minuteurs et messages
+
+**Minuteurs** et **Messages**, dans la barre latérale, contiennent tout ce qui suit. Avancé garde aussi les minuteurs et les messages tout prêts sous les diapositives, à un appui : un message pressé à nouveau est retiré, et **Plus** ouvre le reste.
 
 - **Minuteur** - le minuteur principal : ce qu'affichent les widgets **Compte à rebours** et **Chronomètre** quand leur temps est donné par **L'opérateur média** et qu'ils ne nomment aucun minuteur. Choisissez une durée (1, 3, 5, 10, 15 ou 30 minutes, ou tapez-en une et **Régler**), ou **Chronomètre** ; puis **Démarrer** et **Pause**, **Remettre à zéro**, une minute de moins ou de plus (**-** et **+**), ou **Effacer**. Après zéro, un compte à rebours passe au rouge.
 - **Minuteurs nommés** - plusieurs minuteurs à la fois, chacun avec son nom : le chronomètre du culte, le compte à rebours de la prédication, celui des annonces. Appuyez sur l'un des minuteurs de l'équipe pour le lancer (appuyé à nouveau, il repart de zéro) ; chacun a ensuite ses propres **Démarrer** et **Pause**, **Remettre à zéro**, une minute de plus, et une croix pour le retirer. Un widget en affiche un par son nom : **Quel minuteur, par son nom**, dans les réglages du widget (voir [Widgets](/fr/screens/#widgets)). Un widget qui n'en nomme aucun affiche le minuteur principal, ou le premier minuteur nommé tant qu'il n'y a pas de minuteur principal.
@@ -424,9 +459,7 @@ Un chant du déroulé peut avoir son propre minuteur (**Minuteur sur les écrans
 
 ### Écrans et calques
 
-**Écrans et calques**, en haut à droite, ouvre un panneau sur la droite, à côté des diapositives plutôt que par-dessus, comme le panneau **Affichage**. Faites glisser son bord gauche pour l'élargir ou le rétrécir (les flèches du clavier aussi, et un double clic le remet comme avant) ; cet appareil garde la largeur. Sur un téléphone, il s'ouvre en bas. Les diapositives, la barre latérale et le clavier restent utilisables pendant qu'il est ouvert.
-
-De haut en bas : ce qui est à l'écran et la suite (plus haut), les calques de tous les écrans, puis chaque écran.
+**Écrans**, dans la barre latérale, a les calques de tous les écrans, puis chaque écran. En Avancé, dans une fenêtre large, ils restent plutôt sur la page, sous ce qui est à l'écran et la suite.
 
 **Tous les écrans** est une rangée des calques que dessinent les écrans (voir [Calques](/fr/screens/#calques)), du haut vers le bas, chacun une icône : **Masques**, **Superpositions**, **Contenu**, **Média** et **Entrée vidéo**. Survolez-en une pour son nom. Un calque enfoncé est affiché ; appuyez pour le masquer, et à nouveau pour l'afficher. Sans **Contenu**, les écrans n'affichent que le fond (pour une vidéo ou un moment calme) pendant que les diapositives continuent d'avancer ; sans **Média**, les paroles s'affichent sur la couleur de base. Ensuite :
 
@@ -436,25 +469,46 @@ De haut en bas : ce qui est à l'écran et la suite (plus haut), les calques de 
 
 **Écrans** montre chaque écran du déroulé tel qu'il est : son propre modèle, la diapositive affichée, ses minuteurs et messages, noir ou non, et les calques qu'il montre. À côté de son nom, ses détails : son modèle, les calques qu'il ne montre jamais, et *effets désactivés* sur un écran qui ne suit pas. Un écran réglé sur le déroulé qui n'est pas connecté y est aussi, grisé, avec la dernière fois qu'on l'a vu. Les icônes à côté d'**Écrans** les montrent tous en **Grille**, ou **Un seul** à la fois avec un onglet par écran, et masquent ou affichent les aperçus : masqués, chaque écran est une ligne avec son nom et ses calques, pour un petit écran d'ordinateur.
 
+#### Le modèle d'un écran
+
+Le bouton au-dessus de l'image d'un écran porte le nom de son modèle. Appuyez dessus pour en choisir un autre : chacun est dessiné avec la diapositive du moment, et celui que vous pressez s'applique aussitôt. **Chants**, **Bible** et **Slides** ont chacun le leur. Le changement vaut pour ce déroulé seulement : l'écran retrouve son modèle quand il montre un autre déroulé, après douze heures au plus, ou avec **Revenir à** et son nom. **Toujours l'utiliser** garde le nouveau pour de bon, pour qui gère l'écran.
+
+#### Emprunter un écran
+
 **Emprunter un écran**, l'icône d'écran à côté d'**Écrans**, affiche ce déroulé sur un autre de vos écrans pour un moment - l'écran du hall, ou les écrans latéraux d'une salle qu'un autre déroulé utilise - si vous pouvez modifier le déroulé. Elle montre les écrans sur lesquels vous pouvez mettre un déroulé (les vôtres, ceux de vos équipes et organisations), avec ce que chacun affiche. Choisissez la durée - **1 heure**, **3 heures**, **6 heures** ou **12 heures** - puis **Emprunter** : l'écran affiche le déroulé aussitôt, et sa vignette indique **Emprunté jusqu'à** l'heure. Sa flèche le rend plus tôt. Si quelqu'un d'autre présente sur cet écran, on vous demande avant de le prendre. Dans les deux cas, il revient tout seul à ce qu'il affichait : son déroulé, le déroulé du jour ou celui de son lieu. Dans **Écrans**, sa vignette indique qui l'a emprunté et jusqu'à quand, avec **Le rendre** ; changer son déroulé là met fin à l'emprunt.
+
+#### Les calques d'un seul écran
 
 Sous chaque écran, la même rangée de calques, pour cet écran seul : le retour de scène sans les paroles un instant, le hall sans le média. Un changement pour un écran lui est propre ; un changement pour tous les écrans l'atteint aussi. Son icône de remise à zéro le remet comme tous les écrans.
 
-![Écrans et calques : les superpositions vidées jusqu'à la diapositive suivante](../../../assets/screenshots/fr/operator-layers.jpg)
+![Le panneau Écrans : les superpositions vidées jusqu'à la diapositive suivante](../../../assets/screenshots/fr/operator-layers.jpg)
 
 Un calque qu'un écran écarte dans ses propres réglages reste masqué sur lui, quoi que dise le panneau.
 
 Qui a un rôle qui permet d'**Orienter les écrans** (voir [Rôles](/fr/admin/#rôles)) - la technique à la régie, par exemple - ouvre aussi la vue opérateur, depuis le panneau Synchro de Live, et n'y a que ces écrans et ces calques : il change ce que dessinent les écrans, mais ne présente pas, et ne touche ni au minuteur ni aux messages. Quand quelqu'un pilote les écrans seul, lui seul change les calques, y compris qui mène le déroulé ; le reste revient quand il les rend.
 
+### Sur un téléphone
+
+Sur un téléphone, la vue est toujours Simple : ce qui est à l'écran en haut, tout le déroulé en une seule liste de diapositives, et un grand **Suivante** sous le pouce. Appuyez sur une diapositive de l'élément affiché et elle va à l'écran ; celle d'un autre élément vous est seulement montrée d'abord, et Suivante devient **Envoyer**, pour qu'un pouce qui glisse ne change rien. **Outils** ouvre les chants, la Bible, les présentations, les minuteurs, les messages et les écrans.
+
+Tournez le téléphone sur le côté et c'est une télécommande : ce qui est à l'écran, et Suivante aussi grand que possible.
+
+![La vue opérateur sur un téléphone : le déroulé en une liste, et Suivante sous le pouce](../../../assets/screenshots/fr/operator-phone.jpg)
+
+### Une présentation HTML sur une tablette
+
+Quand une [présentation HTML](/fr/slides/#présentations-html) passe sur les écrans, une tablette la montre d'elle-même aussi grande que possible, à toucher pendant que vous parlez. En bas, choisissez ce que fait votre doigt - **Toucher** ses boutons, **Pointeur** ou **Surligneur** - puis **Pages** pour aller à l'une d'elles par son nom, **Noir**, et **Retour** et **Suivante** dans les coins. **Plus** a **Suivante à gauche**, pour les gauchers. La flèche, **Retour au déroulé**, ramène au déroulé ; **L'afficher aussi grand que cet appareil**, au-dessus des diapositives, la rouvre - sur un ordinateur aussi.
+
 ### Raccourcis clavier
 
-Le clavier pilote aussi les écrans. Le bouton clavier à côté de **Écrans et calques** liste les raccourcis :
+Le clavier pilote aussi les écrans, en Simple comme en Avancé. Le bouton clavier, en haut en Avancé, liste les raccourcis :
 
 | Touches | Effet |
 | --- | --- |
 | → ↓ Page suivante | Diapositive suivante, jusque dans le chant suivant après la dernière |
 | ← ↑ Page précédente | Diapositive précédente, jusque dans le chant précédent |
-| Entrée | Afficher le chant que vous regardez |
+| Entrée | Afficher le chant que vous regardez, ou envoyer la diapositive que vous vérifiez |
+| Ctrl K | Trouver quoi afficher, en Avancé |
 | Début, Fin | Première ou dernière diapositive du chant |
 | 1 à 9 | Cette section du chant à l'écran (1 = la première) |
 | B ou . | Écran noir, ou retour |

@@ -104,7 +104,8 @@ export async function user(name, { songverse = true } = {}) {
     headers: { "Content-Type": "application/json", Origin: ORIGIN },
     body: JSON.stringify({ email, password: "hunter2pass", name: String(name) }),
   });
-  const [link] = await waitForLog(offset, VERIFY_LINK);
+  // The mail to this address: another suite running beside this one signs people up too.
+  const [, link] = await waitForLog(offset, new RegExp(`To: ${email.replaceAll(".", "\\.").replaceAll("+", "\\+")}\\n[^]*?(${VERIFY_LINK.source})`));
   await fetch(link, { redirect: "manual" });
   const res = await fetch(`${API}/api/auth/sign-in/email`, {
     method: "POST",

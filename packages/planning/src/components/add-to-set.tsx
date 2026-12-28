@@ -31,7 +31,7 @@ import { usePlanning } from "../host";
 import { RequestSongDialog } from "./request-song-dialog";
 import { SET_MEDIA_ICONS, SetMediaForm, type SetMediaKind } from "./set-media";
 import { TextItemForm } from "./set-text-dialog";
-import { TeamAccessDialog } from "./team-access";
+import { TeamAccessDialog } from "@oneverse/app/components/team-access";
 
 type Kind = "songs" | "text" | "bible" | SetMediaKind | "decks" | "quizzes";
 type Filter = "all" | Kind;

@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { SCREEN, WEB, addToSet, api, check, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { takeScreens } from "../lib/operator.mjs";
 
 const tmp = mkdtempSync("/tmp/video-tracks-");
 writeFileSync(`${tmp}/inside.srt`, "1\n00:00:00,000 --> 00:00:30,000\nBonjour à tous\n\n2\n00:00:30,000 --> 00:01:00,000\n<i>Plus tard</i>\n");
@@ -77,7 +78,7 @@ try {
 
   await step("on a screen: its original language, no subtitles", async () => {
     await desk.goto(`${WEB}/sets/${set.id}/operate`);
-    await desk.getByTestId("operator-take-shared").click();
+    await takeScreens(desk);
     await desk.getByTestId("operator-rundown-card").filter({ hasText: "film" }).click();
     await desk.getByTestId("operator-slide").first().click();
     await desk.locator('[data-testid="media-controls"][data-playing="true"][data-heard]').waitFor();

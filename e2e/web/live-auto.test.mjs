@@ -5,6 +5,7 @@
 import { chromium } from "playwright";
 import { ONEVERSE, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
+import { takeScreens } from "../lib/operator.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -72,8 +73,7 @@ try {
   await screen.next((m) => m.type === "session");
   await step("the operator's view counts down to the next item, holds and goes on", async () => {
     await page.goto(`${WEB}/sets/${set.id}/operate`);
-    await page.getByTestId("operator-take-shared").click();
-    await page.getByTestId("operator-control-switch").waitFor();
+    await takeScreens(page);
     screen.send({ type: "command", id: `show-${stamp}`, op: { kind: "present", presenting: { itemId: welcome.id, slide: 0, black: false } } });
     await page.getByTestId("moves-on-said").getByText(/Notices .* in 0:0/).waitFor();
     await page.getByTestId("moves-on-hold").click();

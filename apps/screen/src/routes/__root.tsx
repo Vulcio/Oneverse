@@ -11,11 +11,12 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: ReactNode }) {
   // A meeting's page on a phone (issue #818) is light or dark, as the phone is or as its reader chose.
-  const phone = useMatches({ select: (matches) => matches.some((match) => match.routeId === "/m/$code") });
+  // So is the operator's console (issue #1027), as the account says: the same choice as in every app.
+  const themed = useMatches({ select: (matches) => matches.some((match) => match.routeId === "/m/$code" || match.routeId === "/operate") });
   return (
     // Songverse's address: where a screen is paired (its QR code). Dark otherwise: a screen is black under its words.
     // Its service worker (issue #195): a screen reloaded with no network still opens.
-    <AppDocument app="screen" env={["SONGVERSE_URL", "ONEVERSE_URL"]} serviceWorker themeScript={phone ? THEME_SCRIPT : undefined} htmlClassName={phone ? undefined : "dark"} bodyClassName={phone ? undefined : "min-h-screen bg-black text-white antialiased"}>
+    <AppDocument app="screen" env={["SONGVERSE_URL", "ONEVERSE_URL"]} serviceWorker themeScript={themed ? THEME_SCRIPT : undefined} htmlClassName={themed ? undefined : "dark"} bodyClassName={themed ? undefined : "min-h-screen bg-black text-white antialiased"}>
       {children}
     </AppDocument>
   );

@@ -146,11 +146,13 @@ export const AddSetlistItemSchema = z
     afterItemId: optional(z.string().min(1).max(40)).describe("Played right after this item of the set (issue #199), in its segment; at the end when left out"),
     segmentId: optional(z.string().min(1).max(40)).describe("At the end of this segment of the set (issue #887); give this or afterItemId"),
     screenTemplate: optional(SetlistItemScreenTemplateSchema).describe("A passage's screen template (issue #310); the screen's own when left out"),
+    unplanned: optional(z.boolean()).describe("Only for now (issue #1025): shown from the operator's console, passed over by the set's own order, and taken out once the screens leave it"),
     teamAccess: optional(z.enum(["share", "move"])).describe(
       "One of your own personal songs in a team's set (issue #331): share it with the set's team to view, or move it to the team, then add it. Without it, such a song is refused with code SONG_NOT_SHARED. For one of your own presentations (issue #898): share it with those who change the set, for as long as it's in it, or move it to the team you run; refused with DECK_NOT_SHARED without it",
     ),
   })
   .refine((item) => [item.songVersionId, item.text, item.passage, item.request, item.deckId, item.media, item.quizId].filter((one) => one !== undefined).length === 1, "Give one of songVersionId, text, passage, request, deckId, media or quizId")
+  .refine((item) => !item.unplanned || !!(item.songVersionId || item.passage || item.deckId), "Only a song, a passage or a presentation is unplanned")
   .refine((item) => !item.afterItemId || !item.segmentId, "Give afterItemId or segmentId, not both");
 
 /** The segments a set may have, and an event type its usual ones (issue #887). */
@@ -216,6 +218,7 @@ export const UpdateSetlistItemSchema = z.strictObject({
   text: optional(SetlistItemTextSchema).describe("A text item's title and body (issue #305); refused for a song"),
   passage: optional(SetlistItemPassageSchema).describe("A passage item's Bible and reference (issue #301); refused for any other kind"),
   screenTemplate: SetlistItemScreenTemplateSchema.nullable().optional().describe("A passage item's screen template (issue #310); null: the screen's own. Refused for any other kind"),
+  unplanned: optional(z.literal(false, { error: "unplanned can only be false: kept in the set" })).describe("An unplanned item kept in the set (issue #1025)"),
 });
 export type UpdateSetlistItemRequest = z.input<typeof UpdateSetlistItemSchema>;
 

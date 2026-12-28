@@ -112,6 +112,26 @@ export const BorrowScreenSchema = z.strictObject({
 });
 export type BorrowScreenRequest = z.input<typeof BorrowScreenSchema>;
 
+/** What a screen has a template of its own for: songs (and texts), Bible passages (issue #402), decks of slides (issue #682). */
+export const SCREEN_LOOK_KINDS = ["songs", "scripture", "slides"] as const;
+export type ScreenLookKind = (typeof SCREEN_LOOK_KINDS)[number];
+
+/** PUT /screens/:id/template (issue #1025): the template of a screen showing a set, changed from the operator's console. */
+export const SetScreenTemplateSchema = z
+  .strictObject({
+    setlistId: z.string().min(1).max(40).describe("The set it shows, which the person can edit or runs the screens of"),
+    for: z.enum(SCREEN_LOOK_KINDS),
+    themeId: screenFields.themeId.optional().describe("A saved template of the screen's owner"),
+    themeTemplate: screenFields.themeTemplate.optional().describe("...or a built-in one by its id. Neither: the screen's own again"),
+    keep: optional(z.boolean()).describe("The screen's own from now on, for whoever manages it; left out, for this set alone, twelve hours at most"),
+  })
+  .refine((change) => !change.themeId || !change.themeTemplate, "Give themeId or themeTemplate, not both")
+  .refine((change) => !change.keep || !!change.themeId || !!change.themeTemplate, "keep needs a template");
+export type SetScreenTemplateRequest = z.input<typeof SetScreenTemplateSchema>;
+
+/** GET /screens/:id/templates (issue #1025): the templates it offers, for the set it shows. */
+export const ScreenTemplatesQuerySchema = z.strictObject({ setlistId: z.string().min(1).max(40) });
+
 /** GET /screens/borrowable (issue #480): the screens one may borrow for this set. */
 export const BorrowableScreensQuerySchema = z.strictObject({
   setlistId: z.string().min(1).max(40),

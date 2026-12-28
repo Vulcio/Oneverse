@@ -1055,6 +1055,9 @@ importers:
 
   packages/operator:
     dependencies:
+      '@oneverse/app':
+        specifier: workspace:*
+        version: link:../app
       '@oneverse/core':
         specifier: workspace:*
         version: link:../core

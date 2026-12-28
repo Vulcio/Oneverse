@@ -2,11 +2,11 @@ import type { BrandAssetKind } from "../../brands/index.js";
 import type { CreateBrandRequest, UpdateBrandRequest } from "../../requests/brands.js";
 import type { z } from "zod";
 import type { YouVersionSearchQuerySchema } from "../../requests/scriptures.js";
-import type { AskScreenRequest, BorrowScreenRequest, DeclineScreenRequestRequest, ConfirmScreenPairingRequest, CreateScreenPartRequest, CreateScreenThemeRequest, SaveScreenWidgetDefaultRequest, UpdatePhoneLinkRequest, UpdateScreenPartRequest, UpdateScreenRequest, UpdateScreenThemeRequest } from "../../requests/screens.js";
+import type { AskScreenRequest, BorrowScreenRequest, DeclineScreenRequestRequest, ConfirmScreenPairingRequest, CreateScreenPartRequest, CreateScreenThemeRequest, SaveScreenWidgetDefaultRequest, UpdatePhoneLinkRequest, UpdateScreenPartRequest, UpdateScreenRequest, UpdateScreenThemeRequest, SetScreenTemplateRequest } from "../../requests/screens.js";
 import type { ScreenWidgetKind } from "../../screens/theme.js";
 import type { ScreenPartKind } from "../../screens/parts.js";
 import type { BiblePassage, BibleVersionBook, ImportedBible, YouVersionBible, YouVersionPassage, YouVersionSearchResult } from "../types/bibles.js";
-import type { Brand, BrandAsset, DateScreen, ScreenPartSummary, ScreenRequestToAnswer, ScreenSummary, ScreenThemeAsset, ScreenThemeSummary, ScreenWidgetDefault, SetScreenLooks } from "../types/screens.js";
+import type { Brand, BrandAsset, DateScreen, ScreenPartSummary, ScreenRequestToAnswer, ScreenSummary, ScreenThemeAsset, ScreenThemeSummary, ScreenWidgetDefault, SetScreenLooks, ScreenTemplateChoices } from "../types/screens.js";
 import type { PhoneLink, PhoneLinkOpened } from "../../phones/index.js";
 import type { EndpointContext } from "./context.js";
 
@@ -46,6 +46,9 @@ export function screensEndpoints({ request }: EndpointContext) {
     listScreenPairingOwners: () => request<{ teams: { id: string; name: string }[]; organizations: { id: string; name: string }[] }>("/screens/owners"),
     listScreens: (setlistId?: string) => request<ScreenSummary[]>(`/screens${setlistId ? `?setlistId=${encodeURIComponent(setlistId)}` : ""}`),
     getSetScreenLooks: (setlistId: string) => request<SetScreenLooks>(`/screens/looks?setlistId=${encodeURIComponent(setlistId)}`),
+    /** The templates a set's screen offers, and one of them picked (issue #1025): for that set alone, or kept. */
+    listScreenTemplates: (screenId: string, setlistId: string) => request<ScreenTemplateChoices>(`/screens/${screenId}/templates?setlistId=${encodeURIComponent(setlistId)}`),
+    setScreenTemplate: (screenId: string, data: SetScreenTemplateRequest) => request<void>(`/screens/${screenId}/template`, { method: "PUT", body: JSON.stringify(data) }),
     /** The screens one may borrow for a set (issue #480); with `all`, also those showing it already (issue #786). */
     listBorrowableScreens: (setlistId: string, all = false) => request<ScreenSummary[]>(`/screens/borrowable?setlistId=${encodeURIComponent(setlistId)}${all ? "&all=true" : ""}`),
     /** Refused with SCREEN_BUSY (409) while someone else presents on it, unless `takeOver` (issue #786). */

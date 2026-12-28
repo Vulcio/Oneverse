@@ -353,6 +353,9 @@ export function useScreenDisplay(): ScreenDisplayState {
     let remoteKeys = false;
     /** The session's presentingRev: a move by key is based on it, so two presses at once move the screens once. */
     let presentingRev = 0;
+    // A set read again for an item it doesn't have yet (issue #1025), and what's drawn meanwhile.
+    let awaited = false;
+    let shown: SyncPresenting | null = null;
     /** The words last loaded again for: a key this screen still can't match isn't fetched over and over. */
     let reloadedFor: string | null = null;
     /** Its set changed (issue #909): read again, once for changes that come together. */
@@ -399,7 +402,9 @@ export function useScreenDisplay(): ScreenDisplayState {
       if (online && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "played", ...said }));
     };
     const show = () => {
-      if (current) setState({ kind: "showing", current, presenting: presenting.current, online, stage: stage.current, offset: offset.current, music: music.current, keys: !online || remoteKeys, step, played, quizRuns });
+      // Something just added to the set (issue #1025): what was up stays until the set is here again, rather than nothing.
+      if (!awaited || !presenting.current) shown = presenting.current;
+      if (current) setState({ kind: "showing", current, presenting: shown, online, stage: stage.current, offset: offset.current, music: music.current, keys: !online || remoteKeys, step, played, quizRuns });
     };
     async function load() {
       // Its own day and time: a screen following its owner's schedule shows the set of the day (issue #274).
@@ -410,8 +415,9 @@ export function useScreenDisplay(): ScreenDisplayState {
       const query = new URLSearchParams({ today, time, ...(held && held.length <= 4000 && { held }) });
       const response = await fetch(api(`/screens/current?${query}`), { headers: { Authorization: `Screen ${token}` } }).catch(() => null);
       if (stopped) return;
+      awaited = false;
       if (response?.status === 404) return forget();
-      if (!response?.ok) return;
+      if (!response?.ok) return show();
       const answer = await json<ScreenCurrent>(response).catch(() => null);
       if (stopped || !answer) return;
       const loaded = withHeld(answer, before);
@@ -490,7 +496,10 @@ export function useScreenDisplay(): ScreenDisplayState {
           const itemId = presenting.current?.itemId;
           const view = itemId ? current?.set?.songs.find((song) => song.item.id === itemId) : undefined;
           const wanted = presenting.current?.slideKey;
-          if (itemId && current?.set && !view) void load();
+          if (itemId && current?.set && !view) {
+            awaited = true;
+            void load();
+          }
           else if (view && wanted && wanted !== reloadedFor && slideKey(setItemView(view).slides) !== wanted) {
             reloadedFor = wanted;
             void load();

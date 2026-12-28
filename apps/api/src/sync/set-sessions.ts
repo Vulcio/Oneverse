@@ -1,3 +1,4 @@
+import { removeUnplanned } from "../setlists/unplanned-items.js";
 import { Logger } from "@nestjs/common";
 import { applyLiveOp, autoDue, samePresenting, applyStageCommand, LIVE_SCREENS_GRACE_MS, LiveHandbackSchema, liveHandedBack, liveSessionAt, mayCue, mayPresent, mayRoute, readItemTimer, readScreenReport, SCREEN_REPORT_MIN_GAP_MS, stageOnlyLayers, SYNC_DEVICE_ID, LIVE_COMMAND_ID, type LiveActor, type LiveOp, type LiveOpContext, type LiveResult, type LiveSessionState, type SyncClientMessage, type SyncMember, type SyncPresenting, type SyncSession, type SyncStage, type SyncStageCommand, SyncPointedSchema, type SyncPointed, MediaPlayedSchema, type ScreenPlayed } from "@oneverse/core";
 import { randomUUID } from "node:crypto";
@@ -696,8 +697,9 @@ export class SetSessions {
       if (!autoDue(auto, current.presenting, now)) return this.schedule(setId, auto.at !== null && auto.at > now ? auto.at : null);
       const presentingRev = (current.presentingRev ?? 0) + 1;
       // An item from its start: its times count from now.
-      const session: LiveSessionState = { ...current, rev: current.rev + 1, presenting: auto.to, presentingRev, ...(auto.item && { auto: undefined, autoRev: presentingRev }) };
+      const session: LiveSessionState = { ...current, rev: current.rev + 1, presenting: { ...auto.to, ...(!auto.item && current.presenting?.from && { from: current.presenting.from }) }, presentingRev, ...(auto.item && { auto: undefined, autoRev: presentingRev }) };
       await this.write(setId, session, auto.item ? null : current);
+      if (auto.item && auto.itemId !== auto.to.itemId) this.dropUnplanned(setId, auto.itemId);
       const op: LiveOp = { kind: "present", presenting: auto.to };
       this.followQuizzes(setId, op, current.presenting, auto.to, null);
       if (session.sessionId) await recordLiveOp({ sessionId: session.sessionId, rev: session.rev, epoch: session.epoch ?? 0, at: now, userId: null, deviceId: "auto", origin: "cloud", op }).catch(() => undefined);
@@ -735,6 +737,13 @@ export class SetSessions {
   /** The session changed from `previous`: kept with its next move by itself, and announced. */
   private async write(setId: string, session: LiveSessionState, previous: LiveSessionState | null) {
     await this.keep(setId, await this.withMove(setId, session, previous));
+    const left = previous?.presenting?.itemId;
+    if (left && left !== session.presenting?.itemId) this.dropUnplanned(setId, left);
+  }
+
+  /** Something put up only for now (issue #1025), out of the set once the screens left it (`itemId`), or Live is over. */
+  private dropUnplanned(setId: string, itemId?: string) {
+    void removeUnplanned(this.prisma, setId, itemId).catch((err: unknown) => this.logger.warn(`Unplanned items left in ${setId}: ${String(err)}`));
   }
 
   private async keep(setId: string, session: LiveSessionState) {
@@ -747,6 +756,7 @@ export class SetSessions {
     await redis().del(sessionKey(setId));
     await this.noteShown(setId, null, null);
     await this.changed(setId);
+    this.dropUnplanned(setId);
   }
 
   /** What's been presented, for the set's public page (issue #937); losing it never stops the screens. */

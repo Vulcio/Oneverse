@@ -18,7 +18,7 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { Badge } from "@oneverse/ui/components/badge";
 import { SongbookShareDialog } from "#/components/songbook-share-dialog";
-import { TeamAccessDialog } from "@oneverse/planning/components/team-access";
+import { TeamAccessDialog } from "@oneverse/app/components/team-access";
 import { OrganizationAccessDialog } from "#/components/set-team-access";
 import { OfflinePinButton } from "#/components/offline-pin-button";
 import { SectionsEditor } from "#/components/sections-editor";

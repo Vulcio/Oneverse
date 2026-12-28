@@ -1,4 +1,4 @@
-import type { HideQuizWordRequest, MoveQuizRunRequest, QuizClockRequest, QuizJoiningRequest, OperatorPresets, PhoneLink, OperatorPresetsRequest, ScreenPlayed, QuizRunView, ScreenSummary, SetScreenLooks, SyncMember, SyncPointed, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
+import type { ApiClient, FeatureKey, HideQuizWordRequest, MoveQuizRunRequest, QuizClockRequest, QuizJoiningRequest, OperatorPresets, PhoneLink, OperatorPresetsRequest, ScreenPlayed, QuizRunView, ScreenSummary, ScreenTemplateChoices, SetlistDetail, SetScreenTemplateRequest, SetScreenLooks, SyncMember, SyncPointed, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
 import { createContext, useContext, type ReactNode } from "react";
 
 /**
@@ -53,8 +53,8 @@ export interface OperatorHost {
   sendStage: (command: SyncStageCommand) => void;
   /** Takes the whole lead (tempo too), where the app can play along; left out, the console doesn't offer it. */
   lead?: () => void;
-  /** The screens & layers panel opened beside the page, on a large screen: the app makes room for it, as wide as `width` (a CSS length; 20rem left out). */
-  usePanelRoom?: (open: boolean, width?: string) => void;
+  /** Tries the connection again at once, where the app can; it comes back by itself all the same. */
+  reconnect?: () => void;
   /** The set's named timers and quick messages, read and changed through the API (issue #358); left out (offline), the built-in ones. */
   presets?: { load: () => Promise<OperatorPresets>; save: (data: OperatorPresetsRequest) => Promise<OperatorPresets> };
   /** The screens set to show this set, connected or not (issue #358): the console says which are missing. */
@@ -67,6 +67,31 @@ export interface OperatorHost {
   phones?: PhoneSharing;
   /** Screens not on this set, borrowed for it for a while (issue #480); left out (offline), the console doesn't offer it. */
   borrowing?: ScreenBorrowing;
+  /** Something to show that isn't in the set (issue #1025): found, added for now or for good; left out (offline, on Pulse), only what's in it. */
+  finding?: OperatorFinding;
+  /** A screen's template, changed for this set (issue #1025); left out, it's only named. */
+  templates?: OperatorTemplates;
+}
+
+/** What the API takes as a new item of a set. */
+export type NewSetItem = Parameters<ApiClient["addSetlistItem"]>[1];
+
+/** Songs, passages and presentations found from the console (issue #1025). */
+export interface OperatorFinding {
+  /** What they're searched and read with. */
+  api: ApiClient;
+  /** The features turned on for this person: presentations aren't for everyone yet. */
+  features?: readonly FeatureKey[];
+  /** Adds it; the set with it. */
+  add: (item: NewSetItem) => Promise<SetlistDetail>;
+  /** One added only for now, in the set for good. */
+  keep: (itemId: string) => Promise<unknown>;
+}
+
+/** The templates a screen offers, and one put on it (issue #1025). */
+export interface OperatorTemplates {
+  list: (screenId: string) => Promise<ScreenTemplateChoices>;
+  set: (screenId: string, change: Omit<SetScreenTemplateRequest, "setlistId">) => Promise<unknown>;
 }
 
 /** A set's public link (issue #818). */

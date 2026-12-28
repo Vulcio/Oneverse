@@ -151,7 +151,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
   }));
 
   const ownedBy = userId ? { ownerUserId: userId } : { ownerTeamId: { in: teamIds } };
-  const setRows = await db.setlist.findMany({ where: ownedBy, orderBy: { createdAt: "asc" }, include: { items: { orderBy: { position: "asc" }, include: { songVersion: { select: { title: true } }, deck: { select: { name: true } }, quiz: { select: { name: true } } } }, segments: { orderBy: { position: "asc" }, select: { id: true, name: true, repeats: true } } } });
+  const setRows = await db.setlist.findMany({ where: ownedBy, orderBy: { createdAt: "asc" }, include: { items: { where: { unplanned: false }, orderBy: { position: "asc" }, include: { songVersion: { select: { title: true } }, deck: { select: { name: true } }, quiz: { select: { name: true } } } }, segments: { orderBy: { position: "asc" }, select: { id: true, name: true, repeats: true } } } });
   const sets: ArchiveSet[] = setRows.map((set) => ({
     id: set.id,
     teamId: set.ownerTeamId,
