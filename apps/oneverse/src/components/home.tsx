@@ -3,7 +3,7 @@ import { ChevronRight, Globe, HandHelping, MessageCircle, Settings } from "lucid
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
-import { EventDateRow, eventDatesKey, groupEventDates } from "@oneverse/planning/components/event-date-row";
+import { EventDateList, EventDateRow, eventDatesKey, groupEventDates } from "@oneverse/planning/components/event-date-row";
 import { usePartLabel } from "@oneverse/planning/components/lineup";
 import { NotificationList } from "@oneverse/planning/components/notification-list";
 import { OpenPlacesCard } from "@oneverse/planning/components/open-places-card";
@@ -140,18 +140,18 @@ function Planning() {
             {t("hub.openCalendar")}
           </Link>
         </CardHeader>
-        <CardContent>
+        {/* On a phone, the dates' boxes take the card's room. */}
+        <CardContent className="px-3 @lg:px-6">
           {error ? <FieldError>{error}</FieldError> : null}
           {dates === null ? null : dates.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("hub.noDates")}</p>
           ) : (
-            <ul className="flex flex-col divide-y">
+            <EventDateList>
               {/* My calendar's row (issue #575): its page, its line-up and its set, as everywhere. */}
-              {/* A day said once: the dates after the first on it show their time only. */}
-              {dates.map((group, index) => (
-                <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} withDay={index === 0 || dates[index - 1]![0]!.date !== group[0]!.date} />
+              {dates.map((group) => (
+                <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} />
               ))}
-            </ul>
+            </EventDateList>
           )}
         </CardContent>
       </Card>

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { MyAwayDays } from "../components/my-away-days";
 import { CalendarFeedCard } from "../components/calendar-feed-card";
 import { OpenPlacesCard } from "../components/open-places-card";
-import { EventDateRow, eventDatesKey, groupEventDates } from "../components/event-date-row";
+import { EventDateList, EventDateRow, eventDatesKey, groupEventDates } from "../components/event-date-row";
 import { usePartLabel } from "../components/lineup";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent } from "@oneverse/ui/components/card";
@@ -84,25 +84,24 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
       )}
       {error ? <FieldError>{error}</FieldError> : null}
       <div className="grid grid-cols-1 items-start gap-6 @6xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @6xl:has-[>:last-child:empty]:grid-cols-1">
-        <Card data-testid="my-calendar">
-          <CardContent className="flex flex-col gap-4">
-            {dates === null ? null : dates.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("teamCalendar.noDates")}</p>
-            ) : (
-              <ul className="flex flex-col divide-y" aria-label={t("teamCalendar.myCalendar")}>
-                {/* A day said once: the dates after the first on it show their time only. */}
-                {dates.map((group, index) => (
-                  <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} withDay={index === 0 || dates[index - 1]![0]!.date !== group[0]!.date} />
+        <div className="flex flex-col gap-4" data-testid="my-calendar">
+          {dates === null ? null : dates.length === 0 ? (
+            <Card>
+              <CardContent className="text-sm text-muted-foreground">{t("teamCalendar.noDates")}</CardContent>
+            </Card>
+          ) : (
+            <>
+              <EventDateList aria-label={t("teamCalendar.myCalendar")}>
+                {dates.map((group) => (
+                  <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} />
                 ))}
-              </ul>
-            )}
-            {dates && dates.length > 0 ? (
+              </EventDateList>
               <Button variant="ghost" size="sm" className="self-start" onClick={() => setWeeks((shown) => shown + SHOWN_WEEKS)}>
                 {t("teamCalendar.showMore")}
               </Button>
-            ) : null}
-          </CardContent>
-        </Card>
+            </>
+          )}
+        </div>
         <div className="flex flex-col gap-6 empty:hidden">
           {/* The dates signed up for, in one's own calendar (issue #235). */}
           <OpenPlacesCard

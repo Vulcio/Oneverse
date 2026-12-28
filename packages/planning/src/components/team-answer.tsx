@@ -42,15 +42,15 @@ function standingOf(date: TeamAnswerDate): Standing {
  */
 export function TeamAnswerLines<D extends TeamAnswerDate>({ dates, partLabel, act, below }: { dates: readonly D[]; partLabel: (part: EventPart) => string; act: (work: () => Promise<unknown>) => Promise<void>; below?: (date: D) => ReactNode }) {
   return (
-    // A block per team, ruled off from the date's title and from each other.
-    <div className="flex flex-col divide-y border-t" data-testid="team-answers">
+    // A block per team, no lines between: a line reads as another date (issue #1040).
+    <div className="flex flex-col gap-3 pt-1" data-testid="team-answers">
       {dates.map((date) => {
         const named = dates.length > 1 || !!date.team?.leaders;
         return (
           // The team's line-up under its own line, so who leads what reads with the team it's for.
-          <div key={date.teamId} className="flex flex-col gap-1 py-2.5 last:pb-0">
+          <div key={date.teamId} className="flex flex-col gap-1">
             <TeamAnswerLine date={date} partLabel={partLabel} act={act} named={named} />
-            {below ? <div className={cn(named && "pl-[26px]")}>{below(date)}</div> : null}
+            {below ? <div className={cn("empty:hidden", named && "pl-[26px]")}>{below(date)}</div> : null}
           </div>
         );
       })}
@@ -165,7 +165,9 @@ function TeamAnswerLine({ date, partLabel, act, named }: { date: TeamAnswerDate;
                 aria-pressed={pressed}
                 onClick={onClick}
                 className={cn(
-                  "flex h-7 min-w-0 flex-1 items-center justify-center gap-1 border px-2 text-xs whitespace-nowrap transition-colors disabled:opacity-50 @lg:flex-none [&_svg]:size-3.5",
+                  "flex h-7 min-w-0 flex-auto items-center justify-center gap-1 border px-1 text-xs whitespace-nowrap transition-colors disabled:opacity-50 @lg:flex-none @lg:px-2 [&_svg]:size-3.5",
+                  // Four on a small phone: their words whole, without the icons.
+                  all.length > 3 && "@max-sm:[&_svg]:hidden",
                   index === 0 && "rounded-l-md",
                   index === all.length - 1 && "rounded-r-md",
                   index > 0 && "-ml-px",

@@ -9,7 +9,7 @@ import { FieldError } from "@oneverse/ui/components/field";
 import { calendarLocale, useWeekStart } from "@oneverse/ui/lib/dates";
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 import { cn } from "@oneverse/ui/lib/utils";
-import { EventDateRow, eventDatesKey, groupEventDates } from "./event-date-row";
+import { EventDateList, EventDateRow, eventDatesKey, groupEventDates } from "./event-date-row";
 import { usePartLabel } from "./lineup";
 import { HostLink, usePlanning } from "../host";
 
@@ -371,11 +371,11 @@ export function MyMonthCalendar({ month, onMonth, changed = 0 }: { month: string
           <p className="text-sm text-muted-foreground">{t("monthCalendar.nothing")}</p>
         ) : (
           // Its own container: the rows lay out for the panel's width, not the page's.
-          <ul className="@container flex flex-col divide-y rounded-lg border px-3 py-3">
+          <EventDateList className="@container">
             {onDay.map((group) => (
               <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} withDay={false} />
             ))}
-          </ul>
+          </EventDateList>
         )}
       </MonthGrid>
     </>

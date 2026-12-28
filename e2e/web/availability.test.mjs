@@ -58,6 +58,26 @@ try {
     await row(plus(16)).locator('[data-standing="UNAVAILABLE"]:not([data-away])').waitFor();
   });
 
+  await step("each date is a box of its own, saying its day (issue #1040); on small phones the answers' words are whole", async () => {
+    const size = page.viewportSize();
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      const found = await page.getByTestId("my-calendar").evaluate((list) => {
+        const boxes = [...list.querySelectorAll("li[data-event-date]")];
+        const at = boxes.map((box) => box.getBoundingClientRect());
+        return {
+          count: boxes.length,
+          gap: Math.min(...at.slice(1).map((box, n) => box.top - at[n].bottom)),
+          ruled: boxes.every((box) => getComputedStyle(box).borderTopWidth !== "0px"),
+          inside: [...list.querySelectorAll('[data-testid="team-answers"]')].some((teams) => getComputedStyle(teams).borderTopWidth !== "0px"),
+          cut: [...list.querySelectorAll('[data-testid="team-answer"] button span')].filter((word) => word.scrollWidth > word.clientWidth && word.clientWidth > 0).map((word) => word.textContent),
+        };
+      });
+      if (found.count < 2 || found.gap < 8 || !found.ruled || found.inside || found.cut.length) throw new Error(`${width}px: ${JSON.stringify(found)}`);
+    }
+    await page.setViewportSize(size);
+  });
+
   await step("days away edited on the calendar: a day longer, the note kept", async () => {
     const card = page.getByTestId("away-card");
     await card.locator(`[data-away-range="${plus(8)}/${plus(10)}"]`).getByTestId("away-edit").click();

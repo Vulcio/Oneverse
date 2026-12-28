@@ -1,5 +1,6 @@
 import { partKey, wherePlace, type AvailabilityAnswer, type EventPart, type MyEventAnswer, type MyEventDate } from "@oneverse/core";
 import { MapPin, Repeat } from "lucide-react";
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
@@ -46,6 +47,14 @@ function sharedAnswer(answering: readonly MyEventDate[]): MyEventAnswer {
 }
 
 /**
+ * One's dates, each a box of its own (issue #1040): which day an answer is for
+ * shows at a glance. Give it `EventDateRow`s.
+ */
+export function EventDateList({ className, ...props }: ComponentProps<"ul">) {
+  return <ul className={cn("flex flex-col gap-3", className)} {...props} />;
+}
+
+/**
  * One date of one's calendar (issue #575), the same on My calendar and
  * Oneverse's home: its day and time, its title (to its page), team and
  * place, one's answer, its line-up and its set. `act` runs a change and
@@ -83,13 +92,13 @@ export function EventDateRow({ dates, partLabel, act, withDay = true }: { dates:
     <li
       // Narrow (a phone, the month's day panel): one column - the date and its set on one line, the rest under them.
       // Wide: the date, its title and place, its set; the teams under the title, to the row's end.
-      className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0 @lg:grid-cols-[7rem_minmax(0,1fr)_auto]", date.cancelled && "text-muted-foreground")}
+      className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 rounded-xl border bg-card p-3 @lg:p-4 @lg:grid-cols-[7rem_minmax(0,1fr)_auto]", date.cancelled && "text-muted-foreground")}
       data-event-date={date.date}
       data-event-id={date.eventId}
       data-teams={dates.length}
     >
       <div className="text-sm tabular-nums">
-        {withDay ? <div className="font-medium">{dayFormat.format(new Date(`${date.date}T12:00:00Z`))}</div> : null}
+        {withDay ? <div className="text-base font-semibold">{dayFormat.format(new Date(`${date.date}T12:00:00Z`))}</div> : null}
         <div className={cn(withDay ? "text-xs text-muted-foreground" : "font-medium")}>{timeFormat.format(new Date(date.startsAt))}</div>
         {date.callAt ? (
           <div className="text-xs text-muted-foreground" data-testid="calendar-call">
@@ -113,7 +122,7 @@ export function EventDateRow({ dates, partLabel, act, withDay = true }: { dates:
             {t("teamCalendar.rehearsalOf", { title: date.rehearsalFor.title, date: dayFormat.format(new Date(`${date.rehearsalFor.date}T12:00:00Z`)) })}
           </span>
         ) : null}
-        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground empty:hidden">
           {/* A team whose line names it isn't listed here again. */}
           {dates.filter((one) => !(underTeams.has(one.teamId) && (answering.length > 1 || !!one.team?.leaders))).map((one) => (
             <HostLink key={one.teamId} href={links.team(one.teamId)} className="flex items-center gap-1.5 hover:text-foreground" data-testid="event-date-team">
