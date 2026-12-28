@@ -123,7 +123,7 @@ await step("owner sees the guest, but not their note", async () => {
 await step("owner moves the set to their team; their songs show as shared", async () => {
   await ownerPage.goto(`${WEB}/sets/${set.id}`);
   await ownerPage.waitForLoadState("networkidle");
-  await ownerPage.selectOption("#set-owner", team.id);
+  await ownerPage.selectOption("#set-owner", `team:${team.id}`);
   const dialog = ownerPage.getByRole("dialog");
   await dialog.getByText(`It will belong to Worship ${tag}`).waitFor();
   await dialog.getByText(/Your personal songs in it stay/).waitFor();
