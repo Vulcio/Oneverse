@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import type { Prisma } from "@oneverse/db";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -113,8 +114,10 @@ export class PlaysService {
    * each row would be. Unmatched rows are kept by their title unless
    * `skipUnmatched`, so a song added later still knows it was sung.
    */
-  async importPlays(user: AuthenticatedUser, teamId: string, rows: PlayRow[], options: { dryRun?: boolean; skipUnmatched?: boolean; requestMissing?: boolean; startFromCatalog?: boolean; note?: string } = {}) {
+  async importPlays(user: AuthenticatedUser, teamId: string, rows: PlayRow[], options: { dryRun?: boolean; skipUnmatched?: boolean; requestMissing?: boolean; startFromCatalog?: boolean; asSets?: boolean; note?: string } = {}) {
     const team = await this.assertRuns(user, teamId);
+    // A past set is the team's (issue #1033): only a team that uses Songverse owns sets.
+    if (options.asSets) await this.access.assertSongverseTeam(teamId);
     if (rows.length === 0) throw new BadRequestException(["plays must have at least one row"]);
     if (rows.length > PLAYS_PER_IMPORT) throw new BadRequestException([`plays must have at most ${PLAYS_PER_IMPORT} rows: send the rest in another import`]);
     const today = isoDate(new Date(startOfTodayUtc()));
@@ -290,10 +293,53 @@ export class PlaysService {
         const requestId = await this.requests.fromPlays(tx, user.id, teamId, { title: one.title, artist: one.artist, note });
         if (requestId) for (const row of one.rows) requestOf.set(row, requestId);
       }
-      await tx.songPlay.createMany({ data: toWrite.map((result) => ({ ...result.data!, teamId, source: "IMPORT" as const, importId: created.id, songRequestId: requestOf.get(result) ?? null })) });
-      return { id: created.id, requests: new Set(requestOf.values()).size };
+      const setOf = options.asSets ? await this.pastSets(tx, user, teamId, created.id, toWrite, requestOf) : new Map<number, string>();
+      await tx.songPlay.createMany({
+        data: toWrite.map((result) => ({ ...result.data!, teamId, source: "IMPORT" as const, importId: created.id, songRequestId: requestOf.get(result) ?? null, setlistId: setOf.get(result.data!.date.getTime()) ?? null })),
+      });
+      return { id: created.id, requests: new Set(requestOf.values()).size, sets: setOf.size };
     });
-    return { team: { id: team.id, name: team.name }, written: toWrite.length, dryRun: false, ...summary, ...(batch.requests && { requestsAsked: batch.requests }), ...(toStart.size && { songsStarted: toStart.size }), rows: results.map(({ data: _data, asked: _asked, pending: _pending, ...rest }) => rest), importId: batch.id };
+    return { team: { id: team.id, name: team.name }, written: toWrite.length, dryRun: false, ...summary, ...(batch.requests && { requestsAsked: batch.requests }), ...(toStart.size && { songsStarted: toStart.size }), ...(options.asSets && { setsMade: batch.sets }), rows: results.map(({ data: _data, asked: _asked, pending: _pending, ...rest }) => rest), importId: batch.id };
+  }
+
+  /**
+   * One past set per date of an import (issue #1033), the team's, with
+   * nothing but its songs in the order given: a song found is a song item, a
+   * song asked for in Library > Requests a request item tied to it (fulfilled,
+   * the song takes its place in every such set). A date the team already has
+   * a set on gets none. Archived like any set long past; tied to no calendar date.
+   */
+  private async pastSets(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUser,
+    teamId: string,
+    importId: string,
+    rows: { row: number; data?: { songVersionId: string | null; title: string; date: Date; position: number | null }; asked?: { artist: string | null } }[],
+    requestOf: Map<unknown, string>,
+  ): Promise<Map<number, string>> {
+    const byDate = new Map<number, typeof rows>();
+    for (const row of rows) byDate.set(row.data!.date.getTime(), [...(byDate.get(row.data!.date.getTime()) ?? []), row]);
+    const taken = await tx.setlist.findMany({ where: { ownerTeamId: teamId, eventDate: { in: [...byDate.keys()].map((time) => new Date(time)) } }, select: { eventDate: true } });
+    const takenDays = new Set(taken.map((set) => set.eventDate!.getTime()));
+    const setOf = new Map<number, string>();
+    for (const [time, dayRows] of byDate) {
+      if (takenDays.has(time)) continue;
+      // In the order given; a row with no position after those with one, as it came.
+      const ordered = [...dayRows].sort((a, b) => (a.data!.position ?? Infinity) - (b.data!.position ?? Infinity) || a.row - b.row);
+      const items = ordered.flatMap((row): Omit<Prisma.SetlistItemCreateManyInput, "setlistId" | "position">[] => {
+        if (row.data!.songVersionId) return [{ kind: "SONG" as const, songVersionId: row.data!.songVersionId }];
+        const songRequestId = requestOf.get(row);
+        if (!songRequestId) return [];
+        return [{ kind: "REQUEST" as const, request: { title: row.data!.title, ...(row.asked?.artist && { artist: row.asked.artist }) }, requestedByUserId: user.id, songRequestId }];
+      });
+      const set = await tx.setlist.create({
+        data: { ownerTeamId: teamId, eventDate: new Date(time), playImportId: importId, songRequestCount: items.filter((item) => item.kind === "REQUEST").length },
+        select: { id: true },
+      });
+      if (items.length) await tx.setlistItem.createMany({ data: items.map((item, position) => ({ ...item, setlistId: set.id, position })) });
+      setOf.set(time, set.id);
+    }
+    return setOf;
   }
 
   /** The song a row names, among those the person can see. */
@@ -370,8 +416,13 @@ export class PlaysService {
     const batch = await this.prisma.client.songPlayImport.findUnique({ where: { id: importId }, select: { id: true, teamId: true, _count: { select: { plays: true } } } });
     if (!batch) throw new NotFoundException("No such import");
     await this.assertRuns(user, batch.teamId);
-    await this.prisma.client.songPlayImport.delete({ where: { id: importId } });
-    return { importId, removed: batch._count.plays };
+    // Its past sets go with it (issue #1033); the batch's plays by cascade.
+    const sets = await this.prisma.client.$transaction(async (tx) => {
+      const { count } = await tx.setlist.deleteMany({ where: { playImportId: importId } });
+      await tx.songPlayImport.delete({ where: { id: importId } });
+      return count;
+    });
+    return { importId, removed: batch._count.plays, ...(sets && { setsRemoved: sets }) };
   }
 
   /**

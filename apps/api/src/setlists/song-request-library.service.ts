@@ -217,6 +217,8 @@ export class SongRequestLibraryService {
     if (row.status !== "OPEN" && row.status !== "FULFILLED") throw new ConflictException(NOT_OPEN);
     await this.answer(id, ["OPEN", "FULFILLED"], { status: "DECLINED", declineReason: dto.reason, reviewNote: dto.note ?? null, reviewedByUserId: user.id, reviewedAt: new Date() });
     await this.leaveSets(id);
+    // Not a song after all (issue #1033): the past plays imported for it go too.
+    await this.prisma.client.songPlay.deleteMany({ where: { songRequestId: id, songVersionId: null, source: "IMPORT" } });
     await this.tellAskers(user, row, "SONG_REQUEST_REFUSED");
     return this.get(user, id);
   }

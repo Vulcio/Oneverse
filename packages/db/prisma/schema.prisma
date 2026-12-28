@@ -1739,6 +1739,9 @@ model Setlist {
   liveSessions      LiveSession[]
   // The songs played from it (issue #1028).
   songPlays         SongPlay[]
+  // The past plays' import that made it (issue #1033): taken back with it.
+  playImportId      String?
+  playImport        SongPlayImport?        @relation(fields: [playImportId], references: [id], onDelete: SetNull)
   /// Its quizzes played from Live (issue #709).
   quizRuns          QuizRun[]
   /// Its public link (issue #818).
@@ -1746,6 +1749,7 @@ model Setlist {
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
+  @@index([playImportId])
 }
 
 /// A set's public link (issues #818, #933): one each. Whoever has it sees the
@@ -5543,6 +5547,8 @@ model SongPlayImport {
   team      Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
   createdBy User?      @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
   plays     SongPlay[]
+  // Its past sets (issue #1033).
+  sets      Setlist[]
 
   @@index([teamId])
 }

@@ -128,6 +128,30 @@ check("…and both plays are that song's", sql(`select count(*) from "SongPlay" 
 check("…the number not in the file stays unstarted", sql(`select count(*) from "SongbookEntry" where "songbookId"='${fromCatalog.id}'`) === "1");
 check("(that batch taken back)", !(await asLead.call("undo_play_import", { importId: catWritten.data?.importId })).isError);
 
+// --- Past sets: one light set per date, songs in the order given, songs not in Songverse as requests (issue #1033)
+const kept = await api(lead, "POST", "/setlists", { name: "Kept Sunday", teamId: team.id });
+sql(`update "Setlist" set "eventDate"='${day(-161)}' where id='${kept.id}'`);
+const setRows = [
+  { date: day(-154), title: `Plays Chorus ${stamp}`, position: 2 },
+  { date: day(-154), title: `Lost Hymn ${stamp}`, position: 3 },
+  { date: day(-154), title: `Plays Hymn ${stamp}`, position: 1 },
+  { date: day(-147), title: `Plays Anthem ${stamp}` },
+  { date: day(-161), title: `Plays Anthem ${stamp}` },
+];
+const madeSets = await asLead.call("record_plays", { teamId: team.id, plays: setRows, asSets: true, requestMissing: true });
+const setOn = (date) => sql(`select id from "Setlist" where "ownerTeamId"='${team.id}' and "eventDate"='${date}' and "playImportId" is not null`);
+const sunday = setOn(day(-154));
+check("asSets: a set for each new date, none on a date the team already has a set on", !madeSets.isError && madeSets.data?.setsMade === 2 && sunday && setOn(day(-147)) && !setOn(day(-161)), madeSets.text.slice(0, 400));
+check("…its songs in the order given, the song not in Songverse as a request item", sql(`select string_agg(coalesce(s.title, i.request->>'title') || ':' || i.kind, ' | ' order by i.position) from "SetlistItem" i left join "SongVersion" s on s.id=i."songVersionId" where i."setlistId"='${sunday}'`) === `Plays Hymn ${stamp}:SONG | Plays Chorus ${stamp}:SONG | Lost Hymn ${stamp}:REQUEST`);
+check("…light: no name, no event date of a calendar", sql(`select coalesce(name,'') || (select count(*) from "TeamEventDate" where "setlistId"='${sunday}') from "Setlist" where id='${sunday}'`) === "0");
+check("…the plays point to their set", sql(`select count(*) from "SongPlay" where "setlistId"='${sunday}'`) === "3");
+check("…archived: not in the team's current sets", !(await api(lead, "GET", "/setlists")).some?.((one) => one.id === sunday && !one.archived));
+const lost = sql(`select id from "SongRequest" where "teamId"='${team.id}' and title='Lost Hymn ${stamp}'`);
+check("(the lead declines the request: it wasn't a song)", (await call(lead, "POST", `/song-requests/${lost}/decline`, { reason: "WRONG_SONG" })).status < 300);
+check("…it leaves the past set, and its imported play goes", sql(`select count(*) from "SetlistItem" where "setlistId"='${sunday}'`) === "2" && sql(`select count(*) from "SongPlay" where "songRequestId"='${lost}'`) === "0");
+const setsUndone = await asLead.call("undo_play_import", { importId: madeSets.data?.importId });
+check("undo_play_import takes its past sets back too; the team's own set stays", !setsUndone.isError && setsUndone.data?.setsRemoved === 2 && !setOn(day(-154)) && sql(`select count(*) from "Setlist" where id='${kept.id}'`) === "1", setsUndone.text);
+
 // --- Listing and taking back
 const listed = await asLead.call("list_play_imports", { teamId: team.id });
 check("list_play_imports shows the batch: by whom, through which app, how many, which days", listed.data?.imports?.[0]?.id === written.data?.importId && listed.data.imports[0].plays === 4 && listed.data.imports[0].viaApp === "Plays Agent" && listed.data.imports[0].from === day(-70), listed.text.slice(0, 400));
