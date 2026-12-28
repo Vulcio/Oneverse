@@ -294,6 +294,37 @@ export interface SongUsage {
   teams: { id: string; name: string }[];
 }
 
+/** Why a song can't go into another (issue #1034): people would lose it, only the catalogue takes a catalogue song, or it's waiting for review. */
+export type SongMergeRefusal = "WOULD_BE_LOST" | "CATALOGUE" | "UNDER_REVIEW";
+
+/** What becomes of the other song's chart: it's the same, the song kept takes it (it had none), it becomes an arrangement, or it goes. */
+export type SongMergeChart = "SAME" | "TAKEN" | "ARRANGEMENT" | "DROPPED";
+
+/** A song that looks like another, or one of two to merge. */
+export interface MergeableSong {
+  id: string;
+  title: string;
+  versionName: string | null;
+  artists: string[];
+  /** Who wrote it, only when it has no artist (issue #791): see songCredit(). */
+  writtenBy?: string[];
+  ownerScope: "GLOBAL" | "TEAM" | "USER" | "ORGANIZATION";
+  /** The team or the organisation it belongs to. */
+  ownerName: string | null;
+}
+
+/** One of two songs to merge, with what's on it, and what keeping it means for the other. */
+export interface SongToMerge extends MergeableSong {
+  key: string | null;
+  sets: number;
+  plays: number;
+  songbooks: number;
+  files: number;
+  arrangements: number;
+  notes: number;
+  ifKept: { refused: SongMergeRefusal | null; chart: SongMergeChart };
+}
+
 /** A song in the bin (issue #340). */
 export interface BinnedSong {
   id: string;

@@ -475,5 +475,7 @@
 "web/team-add-people": 12,
 "web/team-joining": 10,
 "web/songbook-readers": 21,
-"web/app-ready": 34
+"web/app-ready": 34,
+"api/song-merge": 5,
+"web/song-merge": 12
 }

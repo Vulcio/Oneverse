@@ -15,7 +15,7 @@ import type { Attachment, AttachmentAudience, AttachmentType, AttachmentVisibili
 import type { SongNote, SongNotes } from "../types/notes.js";
 import type { SongPublication, SongRevisionDetail, SongRevisionEntry, Submission, Suggestion, SuggestionDetail } from "../types/song-changes.js";
 import type { SongMoveResult, SongOrganizationShare, SongShare, SongTeamShare } from "../types/song-sharing.js";
-import type { ArtistCount, TagCount, ArtistDetail, ArtworkCandidate, BinnedSong, CreateSongVersionInput, CreditSuggestion, LibraryHome, LinkCandidate, LinkSearchServices, ListSongVersionsQuery, MetadataSearchResult, SmartList, SmartListFilters, SongLink, SongMatch, SongNeighbors, SongOwnershipRequest, SongPage, SongRepeat, SongUsage, SongVersionDetail, SongVersionLink, SongVersionSongbookMembership, SongVersionSummary, StreamingLinkType, Tag, UpdateSongVersionInput, WorkDetail } from "../types/songs.js";
+import type { ArtistCount, TagCount, ArtistDetail, ArtworkCandidate, BinnedSong, CreateSongVersionInput, CreditSuggestion, LibraryHome, LinkCandidate, LinkSearchServices, ListSongVersionsQuery, MetadataSearchResult, SmartList, SmartListFilters, SongLink, SongMatch, SongNeighbors, SongOwnershipRequest, SongPage, SongRepeat, MergeableSong, SongToMerge, SongUsage, SongVersionDetail, SongVersionLink, SongVersionSongbookMembership, SongVersionSummary, StreamingLinkType, Tag, UpdateSongVersionInput, WorkDetail } from "../types/songs.js";
 import type { EndpointContext } from "./context.js";
 
 export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetrying }: EndpointContext) {
@@ -233,6 +233,12 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
       request<void>(`/song-versions/${songVersionId}`, { method: "DELETE" }),
     /** Where the song is used beyond its owner, before deleting it (issue #340). */
     getSongUsage: (songVersionId: string) => request<SongUsage>(`/song-versions/${songVersionId}/usage`),
+    /** Songs that look like this one, among those one could merge it with (issue #1034). */
+    listSongDuplicates: (songVersionId: string) => request<MergeableSong[]>(`/song-versions/${songVersionId}/duplicates`),
+    /** Both songs, with what's on each and what keeping it would do. */
+    previewSongMerge: (songVersionId: string, otherId: string) => request<[SongToMerge, SongToMerge]>(`/song-versions/${songVersionId}/merge/${otherId}`),
+    /** Everything on the song moves to `intoId`, then it's deleted: can't be undone. */
+    mergeSong: (songVersionId: string, intoId: string) => request<{ id: string }>(`/song-versions/${songVersionId}/merge`, { method: "POST", body: JSON.stringify({ intoId }) }),
     listSongBin: () => request<BinnedSong[]>("/song-bin"),
     restoreSong: (songVersionId: string) => request<void>(`/song-bin/${songVersionId}/restore`, { method: "POST" }),
     deleteSongForGood: (songVersionId: string) => request<void>(`/song-bin/${songVersionId}`, { method: "DELETE" }),

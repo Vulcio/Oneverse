@@ -1,7 +1,7 @@
 import { canEditSetItem, setRows, type SetlistDetail, type SetlistItem, type SetlistSummary, type SongbookSummary, type SongVersionSummary, type TeamSummary } from "@oneverse/core";
 import { rowMoved } from "@oneverse/planning/components/set-segments";
 import { getRouteApi, Link, useNavigate, useRouter, type LinkProps } from "@tanstack/react-router";
-import { ArrowDown, ArrowRight, ArrowUp, ExternalLink, Eye, ListChecks, ListPlus, LogOut, Music, Star, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, ExternalLink, Eye, ListChecks, ListPlus, LogOut, Merge, Music, Star, Trash2, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -12,6 +12,7 @@ import type { MenuPlace } from "@oneverse/ui/components/row-menu";
 import { toast } from "@oneverse/ui/components/toast";
 import { AddToSetPopover } from "#/components/add-to-set";
 import { DeleteSongDialog } from "#/components/song-editor/delete-song-dialog";
+import { MergeSongDialog } from "#/components/song-editor/merge-song-dialog";
 import { SongPeek, type PeekSong } from "#/components/song-peek";
 import { apiClient } from "#/lib/api-client";
 import { setFavorite, useIsFavorite } from "#/lib/favorites";
@@ -182,7 +183,7 @@ function useSongGathering(onFavoriteChange?: () => void) {
   };
 }
 
-/** A song's: looked at, opened, gathered, deleted. */
+/** A song's: looked at, opened, gathered, merged, deleted. */
 export function useSongMenu({ onPeek, onFavoriteChange, onDeleted }: {
   /** Its preview, where the list has its own; else this menu's. */
   onPeek?: (song: MenuSong) => void;
@@ -198,6 +199,8 @@ export function useSongMenu({ onPeek, onFavoriteChange, onDeleted }: {
   const [peek, setPeek] = useState<{ song: PeekSong; from?: string } | null>(null);
   const [deleting, setDeleting] = useState<MenuSong | null>(null);
   const [asking, setAsking] = useState(false);
+  const [merging, setMerging] = useState<MenuSong | null>(null);
+  const [choosing, setChoosing] = useState(false);
   return {
     /** `link` opens it as its row does; `more`: the list's own, last. */
     items: (song: MenuSong, link: LinkProps, at: MenuPlace, more?: ReactNode) => (
@@ -218,6 +221,16 @@ export function useSongMenu({ onPeek, onFavoriteChange, onDeleted }: {
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem
+              onClick={() => {
+                setMerging(song);
+                setChoosing(true);
+              }}
+              data-testid="row-menu-merge"
+            >
+              <Merge />
+              {t("mergeSongs.action")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
               variant="destructive"
               onClick={() => {
                 setDeleting(song);
@@ -236,6 +249,22 @@ export function useSongMenu({ onPeek, onFavoriteChange, onDeleted }: {
       <>
         {gathering.popover}
         {onPeek ? null : <SongPeek songs={peek ? [peek.song] : []} index={peek ? 0 : null} onIndexChange={() => undefined} onClose={() => setPeek(null)} from={peek?.from} onFavoriteChange={onFavoriteChange} />}
+        {merging ? (
+          <MergeSongDialog
+            key={merging.id}
+            songVersionId={merging.id}
+            title={merging.title}
+            open={choosing}
+            onOpenChange={setChoosing}
+            onMerged={async (kept) => {
+              toast.success(t("mergeSongs.merged", { title: kept.title }));
+              if (kept.id !== merging.id) {
+                onDeleted?.(merging.id);
+                await gone(`/library/${merging.id}`, "/library/songs");
+              } else await router.invalidate();
+            }}
+          />
+        ) : null}
         {deleting ? (
           <DeleteSongDialog
             key={deleting.id}

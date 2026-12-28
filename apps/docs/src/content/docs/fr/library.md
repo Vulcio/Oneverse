@@ -165,6 +165,16 @@ Si un chant n'est pas à vous (un chant global, ou un chant d'équipe dont vous 
 
 **Mettre à la corbeille** retire le chant de la vue de tous - la bibliothèque, les déroulés, les recueils - pendant 30 jours. Les déroulés gardent sa place, vide, jusqu'à son retour. La **Corbeille**, sous **Bibliothèque** dans la barre latérale, liste ce que vous avez supprimé et les chants à vous ou à vos équipes que quelqu'un d'autre a supprimés, avec la date où chacun part pour de bon. **Remettre** remet un chant là où il était, avec ses fichiers, versions, notes et historique ; **Supprimer pour de bon** le supprime tout de suite, après confirmation. Après 30 jours, il est supprimé pour de bon de lui-même.
 
+## Fusionner des doublons
+
+Le même chant deux fois dans la bibliothèque, écrit de deux façons ou ajouté par deux personnes ? **Fusionner avec un doublon**, dans le menu **⋯** d'un chant que vous gérez (à vous, ou à une équipe ou une organisation dont vous êtes administrateur) et dans son menu du clic droit, n'en fait qu'un seul. **Ils se ressemblent** liste les chants que vous gérez dont le titre est presque le même, ou qui ont le même numéro CCLI ; cherchez-en un autre au besoin.
+
+Choisissez ensuite **lequel vous gardez**. Chacun montre à qui il est, sa tonalité et ce qui est dessus : déroulés, nombre de fois où il a été chanté, recueils, fichiers, versions et notes. Tout ce qui est sur l'autre passe sur lui, avec ses étiquettes, ses étoiles, ses partages et les demandes auxquelles il répondait. Le chant gardé reste tel quel, et ne prend de l'autre que les détails qui lui manquent : un numéro CCLI, un album, un tempo. Si les grilles sont différentes, l'autre devient une [version](/fr/versions/) du chant gardé, et vos propres déroulés qui le jouaient jouent cette version ; si le chant gardé n'a pas de grille, il prend celle de l'autre. Si les deux chants ne sont pas à la même personne ou à la même équipe, les fichiers de celui qui disparaît ne restent visibles que pour son propriétaire (vous, ou son équipe).
+
+L'autre chant est ensuite supprimé pour de bon, sans passer par la corbeille : une fusion est irréversible.
+
+Personne ne perd de chant ainsi. Votre propre chant peut aller dans celui de votre équipe, mais pas celui d'une équipe dans le vôtre ou dans celui d'une autre équipe, et un chant du catalogue seulement dans un autre chant du catalogue : Songverse le dit, et vous laisse garder l'autre. Un chant qui attend une relecture ne peut pas aller dans un autre avant la réponse, ou avant d'être retiré.
+
 ## Chants liés
 
 Une traduction ou une adaptation (paroles simplifiées, pour enfants) est un chant à part entière - son propre titre, sa langue, son propriétaire, ses [versions](/fr/versions/) et ses fichiers - lié au chant dont il vient : son original. La page d'un chant dit ce qu'il est (« Traduction de Amazing Grace »), et **Chants liés**, dans **Infos**, liste son original, ses traductions et adaptations que vous pouvez voir. Vous pouvez traduire un chant du catalogue et garder votre traduction pour vous, ou la proposer au catalogue elle aussi.

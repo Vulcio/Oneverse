@@ -165,6 +165,16 @@ If a song isn't yours to change (a global song, or a team song when you're not o
 
 **Move to the bin** takes the song out of everyone's sight - the library, sets, songbooks - for 30 days. Sets keep its place, empty, until it's back. The **Bin**, under **Library** in the sidebar, lists what you deleted and your own and your teams' songs someone else deleted, with when each goes for good. **Put back** brings a song back where it was, with its files, versions, notes and history; **Delete for good** deletes it now, once you've confirmed. After 30 days it's deleted for good on its own.
 
+## Merging duplicates
+
+The same song twice in the library, under two spellings or added by two people? **Merge with a duplicate**, in the **⋯** menu of a song you manage (yours, or one of a team or an organisation you're an admin of) and in its right-click menu, makes one song of them. **They look alike** lists the songs you manage with nearly the same title, or the same CCLI number; search for any other.
+
+Then choose **which one you keep**. Each shows whose it is, its key and what's on it: sets, how many times it was sung, songbooks, files, versions and notes. Everything on the other one moves to it, with its tags, stars, shares and the requests it answered. The song you keep stays as it is, and gets only the details it lacks from the other: a CCLI number, an album, a tempo. If the charts differ, the other one becomes a [version](/versions/) of the song you keep, and your own sets that played it play that version; if the song you keep has no chart, it takes the other's. If the two songs don't have the same owner, the files of the one that goes stay visible only to its owner (you, or its team).
+
+The other song is then deleted for good, not put in the bin: a merge can't be undone.
+
+Nobody loses a song this way. Your own song can go into your team's, but not a team's song into yours or another team's, and a catalogue song only into another catalogue song: Songverse says so, and lets you keep the other one. A song waiting for review can't go into another until it's answered or taken back.
+
 ## Related songs
 
 A translation or an adaptation (simpler words, kids' words) is a song of its own - its own title, language, owner, [versions](/versions/) and files - linked to the song it comes from: its original. Songs linked this way are related songs. A song's page says what it is ("Translation of Amazing Grace"), and **Related songs** on **Song info** lists its original, translations and adaptations that you can see. You can translate a catalogue song and keep your translation to yourself, or put it in the catalogue too.

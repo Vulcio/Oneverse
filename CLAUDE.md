@@ -280,7 +280,9 @@ the capo are columns; never copy them into the document.
   song's IDs (`mapChartIds`/`remapArrangement` in `@oneverse/core`), and how
   its owner had it becomes their arrangement (`arrangementFromChart`). A new
   model with a foreign key to `SongVersion` that should follow the song
-  needs handling there too.
+  needs handling there too. Merging two songs one manages (issue #1034) is
+  `SongMergeService`: it fills what the song kept lacks, refuses a merge
+  that would take the song from people who have it, then folds.
 
 ## Background jobs
 
