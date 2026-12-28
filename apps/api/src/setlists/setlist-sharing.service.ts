@@ -56,7 +56,7 @@ export class SetlistSharingService {
   /** Shares it by name (issue #921), or changes what they may do; a person is told when it's shared, and when they can edit it now. */
   async share(user: AuthenticatedUser, setlistId: string, to: ShareTarget, canEdit: boolean) {
     const set = await this.sets.findShareable(user, setlistId);
-    if ((to.kind === "user" && to.id === set.ownerUserId) || (to.kind === "team" && to.id === set.ownerTeamId)) throw new BadRequestException("It's already theirs");
+    if ((to.kind === "user" && to.id === set.ownerUserId) || (to.kind === "team" && to.id === set.ownerTeamId) || (to.kind === "organization" && to.id === set.ownerOrganizationId)) throw new BadRequestException("It's already theirs");
     await this.people.assertMayShareWith(user, to, canEdit);
     const where =
       to.kind === "user" ? { setlistId_userId: { setlistId, userId: to.id } } : to.kind === "team" ? { setlistId_teamId: { setlistId, teamId: to.id } } : { setlistId_organizationId: { setlistId, organizationId: to.id } };
@@ -137,7 +137,7 @@ export class SetlistSharingService {
   async join(user: AuthenticatedUser, token: string): Promise<{ setlistId: string }> {
     const link = await this.prisma.client.setlistShareLink.findUnique({
       where: { token },
-      select: { setlist: { select: { id: true, name: true, ownerUserId: true, ownerTeamId: true } } },
+      select: { setlist: { select: { id: true, name: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } } },
     });
     if (!link) throw new NotFoundException("This link doesn't work any more. Ask for a new one.");
     const { setlist } = link;
@@ -155,10 +155,13 @@ export class SetlistSharingService {
   }
 
   /** Its owner - a team set's admins - told who joined it (issue #149). */
-  private async tellJoined(setlist: { id: string; name: string | null; ownerUserId: string | null; ownerTeamId: string | null }, guestId: string) {
+  private async tellJoined(setlist: { id: string; name: string | null; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId: string | null }, guestId: string) {
     const owners = setlist.ownerTeamId
       ? (await this.prisma.client.teamMembership.findMany({ where: { teamId: setlist.ownerTeamId, role: "ADMIN" }, select: { userId: true } })).map((row) => row.userId)
-      : setlist.ownerUserId
+      : setlist.ownerOrganizationId
+        ? // An organisation's set (issue #1037): the admins of the teams that change it.
+          (await this.prisma.client.teamMembership.findMany({ where: { team: { editedSetlists: { some: { setlistId: setlist.id } } }, role: "ADMIN" }, select: { userId: true } })).map((row) => row.userId)
+        : setlist.ownerUserId
         ? [setlist.ownerUserId]
         : [];
     const guest = await this.prisma.client.user.findUnique({ where: { id: guestId }, select: { displayName: true } });

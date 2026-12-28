@@ -55,7 +55,7 @@ export class QuickSelectionService {
     const part = await this.sets.findEditablePart(user, setlistId);
     const { songs } = await this.get(user);
     const addable = new Set(
-      (await this.prisma.client.songVersion.findMany({ where: { AND: [{ id: { in: songs.map((song) => song.id) } }, await (part.byShare ? this.sets.pickableWhere(user, part) : this.sets.addableWhere(set))] }, select: { id: true } })).map((song) => song.id),
+      (await this.prisma.client.songVersion.findMany({ where: { AND: [{ id: { in: songs.map((song) => song.id) } }, await (this.sets.sharesInto(part) ? this.sets.pickableWhere(user, part) : this.sets.addableWhere(set))] }, select: { id: true } })).map((song) => song.id),
     );
     const inSet = new Set(
       (await this.prisma.client.setlistItem.findMany({ where: { setlistId, songVersionId: { in: songs.map((song) => song.id) } }, select: { songVersionId: true } })).map((item) => item.songVersionId),

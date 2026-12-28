@@ -232,6 +232,7 @@ export class McpTools {
             name: set.name,
             date: set.eventDate,
             team: set.teamName,
+            organization: set.organizationName ?? undefined,
             owner: set.ownerName,
             songs: set.itemCount,
             canEdit: set.canEdit,

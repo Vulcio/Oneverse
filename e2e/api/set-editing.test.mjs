@@ -57,7 +57,12 @@ try {
   const setlistId = await setOf(music.id);
   check("one set for the date, every group's", !!setlistId && (await setOf(hosts.id)) === setlistId && (await setOf(media.id)) === setlistId, JSON.stringify([setlistId, await setOf(hosts.id), await setOf(media.id)]));
   const set = (who) => call(who, "GET", `/setlists/${setlistId}`);
-  check("…owned by the first group that edits it (not the hosts, listed first)", (await set(planner)).body.teamId === music.id, JSON.stringify((await set(planner)).body.teamId));
+  // The organisation's since issue #1037, changed by the first group that edits it.
+  check(
+    "…the organisation's, changed by the first group that edits it (not the hosts, listed first)",
+    (await set(planner)).body.teamId === null && !!(await set(planner)).body.organizationId && (await set(planner)).body.editorTeams?.map((team) => team.id).join() === music.id,
+    JSON.stringify([(await set(planner)).body.organizationId, (await set(planner)).body.editorTeams]),
+  );
 
   // --- who edits it
   await call(planner, "POST", `/teams/${music.id}/events/${partOf(music.id)}/dates/${date}/lineup`, { userId: drummer.id, part: "LEAD" });

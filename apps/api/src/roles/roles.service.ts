@@ -23,13 +23,15 @@ const OWN_ROLE_SELECT = {
   canRoute: true,
   canManageScreens: true,
   canManageRegistrations: true,
+  canManageOrganizationSets: true,
   canStoreFiles: true,
   stemSeparationMonthlyLimit: true,
   storageLimitMb: true,
 } as const;
 
 /** A team has no bucket of its own: room there and audio uploads are an organisation's roles' only. */
-function assertOwnFields(owner: Scope, input: { storageLimitMb?: number | null; canUploadAudio?: boolean; canKeepLosslessAudio?: boolean; canStoreFiles?: boolean }) {
+function assertOwnFields(owner: Scope, input: { storageLimitMb?: number | null; canUploadAudio?: boolean; canKeepLosslessAudio?: boolean; canStoreFiles?: boolean; canManageOrganizationSets?: boolean }) {
+  if ("teamId" in owner && input.canManageOrganizationSets) throw new BadRequestException(["A team's own role can't manage an organisation's sets: that's the organisation's to give"]);
   if ("teamId" in owner && (input.storageLimitMb != null || input.canUploadAudio || input.canKeepLosslessAudio || input.canStoreFiles)) {
     throw new BadRequestException(["A team's own role can't give storage or audio uploads: those are an organisation's, for its own bucket"]);
   }
@@ -49,6 +51,7 @@ const ROLE_SELECT = {
   canRoute: true,
   canManageScreens: true,
   canManageRegistrations: true,
+  canManageOrganizationSets: true,
   canUseOwnStorage: true,
   teamAssignable: true,
   stemSeparationMonthlyLimit: true,
@@ -175,7 +178,7 @@ export class RolesService {
     const key = ownerKeyOf(scope);
     const where = "teamId" in scope ? { scopeTeamId: scope.teamId } : { scopeOrganizationId: scope.organizationId };
     const [given, own, assignments, members, teams] = await Promise.all([
-      this.prisma.client.role.findMany({ where: { teamAssignable: true, ownerKey: "" }, select: { id: true, name: true, description: true, canOperateScreens: true, canCue: true, canRoute: true, canManageScreens: true, canManageRegistrations: true }, orderBy: { name: "asc" } }),
+      this.prisma.client.role.findMany({ where: { teamAssignable: true, ownerKey: "" }, select: { id: true, name: true, description: true, canOperateScreens: true, canCue: true, canRoute: true, canManageScreens: true, canManageRegistrations: true, canManageOrganizationSets: true }, orderBy: { name: "asc" } }),
       this.prisma.client.role.findMany({ where: { ownerKey: key }, select: OWN_ROLE_SELECT, orderBy: { name: "asc" } }),
       this.prisma.client.roleAssignment.findMany({ where: { ...where, scopeKey: key }, select: { userId: true, teamId: true, roleId: true } }),
       this.memberIds(scope),

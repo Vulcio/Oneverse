@@ -61,6 +61,7 @@
 "api/fold": 2,
 "api/group-admins": 3,
 "api/organization-songbooks": 3,
+"api/organization-sets": 3,
 "api/songbook-readers": 3,
 "api/song-requests": 3,
 "api/song-request-library": 5,

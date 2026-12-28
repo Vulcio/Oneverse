@@ -56,7 +56,7 @@ export class AttachmentsService {
     const [forSets, asked] = await Promise.all([
       this.prisma.client.attachment.findMany({
         where: { songVersionId: { in: songVersionIds }, visibility: "SET", multitrackSetlistId: { not: null } },
-        select: { multitrackSetlist: { select: { id: true, ownerUserId: true, ownerTeamId: true } } },
+        select: { multitrackSetlist: { select: { id: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } } },
         distinct: ["multitrackSetlistId"],
       }),
       this.prisma.client.attachment.findMany({ where: { songVersionId: { in: songVersionIds }, askedTeamId: { not: null } }, select: { askedTeamId: true }, distinct: ["askedTeamId"] }),
@@ -287,10 +287,13 @@ export class AttachmentsService {
   private async assertSetOfSong(viewer: Viewer, setlistId: string, songVersionId: string) {
     const set = await this.prisma.client.setlist.findFirst({
       where: { id: setlistId, items: { some: { songVersionId } } },
-      select: { ownerUserId: true, ownerTeamId: true },
+      select: { ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, editorTeams: { select: { teamId: true } } },
     });
+    // An organisation's set (issue #1037): one of the teams that change it.
+    const teams = set ? [...(set.ownerTeamId ? [set.ownerTeamId] : []), ...set.editorTeams.map((row) => row.teamId)] : [];
     const mine =
-      !!set && (viewer.isGlobalAdmin || set.ownerUserId === viewer.id || (!!set.ownerTeamId && (await this.access.teamRole(viewer.id, set.ownerTeamId)) !== null));
+      !!set &&
+      (viewer.isGlobalAdmin || set.ownerUserId === viewer.id || (await Promise.all(teams.map((teamId) => this.access.teamRole(viewer.id, teamId)))).some((role) => role !== null));
     if (!mine) throw new BadRequestException("multitrackSetlistId must be a set of yours with this song in it");
   }
 
@@ -454,7 +457,7 @@ export class AttachmentsService {
     // For everyone in its set (issue #728): a file recorded for a set, given to it by one of the set's people.
     if (visibility === "SET") {
       if (!file.multitrackSetlistId) throw new BadRequestException("Only a recording for a set can be for everyone in it: record it for the set first");
-      const set = await this.prisma.client.setlist.findUnique({ where: { id: file.multitrackSetlistId }, select: { id: true, ownerUserId: true, ownerTeamId: true } });
+      const set = await this.prisma.client.setlist.findUnique({ where: { id: file.multitrackSetlistId }, select: { id: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
       const right = set ? await this.sets.access(viewer, set) : null;
       if (!right?.canView || right.isGuest) throw new ForbiddenException("Only the people of a set can give it a recording");
       return { visibility, visibleToTeamId: null, askedTeamId: null };

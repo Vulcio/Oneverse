@@ -7,9 +7,10 @@ export { formatSetDate, formatSetDay } from "@oneverse/ui/lib/dates";
 // A set's and its items' titles: shared with the screen (issue #305).
 export { setItemTitle, setlistTitle } from "@oneverse/screen/lib/set-items";
 
-/** The team's name, "Personal", or for a set shared with you, who shared it. */
-export function setOwnerLabel(set: Pick<SetlistSummary, "teamName" | "ownerName" | "isGuest">, t: TFunction): string {
+/** The team's or organisation's name, "Personal", or for a set shared with you, who shared it. */
+export function setOwnerLabel(set: Pick<SetlistSummary, "teamName" | "organizationName" | "ownerName" | "isGuest">, t: TFunction): string {
   if (set.teamName) return set.teamName;
+  if (set.organizationName) return set.organizationName;
   if (set.isGuest && set.ownerName) return t("sets.sharedWithYouBy", { name: set.ownerName });
   return t("sets.personal");
 }

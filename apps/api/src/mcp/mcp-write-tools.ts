@@ -162,14 +162,25 @@ export class McpWriteTools {
     tool(
       "create_set",
       "Create a set",
-      "Makes a new set: the person's own, or a team's they're an admin of (whoami). Add songs with add_to_set.",
+      "Makes a new set: the person's own, a team's they're an admin of, or an organisation's (a church service everyone in it reads) whose sets they manage (whoami). Add songs with add_to_set.",
       z.strictObject({
         name: z.string().trim().max(120).optional().describe("Left out, the set goes by its date"),
         date: dateText("date").optional().describe("Its date, YYYY-MM-DD: today or later"),
         teamId: id("A team to own it (the person must be one of its admins); left out, it's the person's own").optional(),
+        organizationId: id("An organisation to own it instead (its admins, or a role that manages its sets)").optional(),
+        editorTeamIds: z.array(id("A team")).max(50).optional().describe("An organisation's set: the teams of it that change it"),
       }),
       async (args) => {
-        const set = await this.sets.create(user, CreateSetlistSchema.parse({ ...(args.name && { name: args.name }), ...(args.date && { eventDate: args.date }), ...(args.teamId && { teamId: args.teamId }) }));
+        const set = await this.sets.create(
+          user,
+          CreateSetlistSchema.parse({
+            ...(args.name && { name: args.name }),
+            ...(args.date && { eventDate: args.date }),
+            ...(args.teamId && { teamId: args.teamId }),
+            ...(args.organizationId && { organizationId: args.organizationId }),
+            ...(args.editorTeamIds && { editorTeamIds: args.editorTeamIds }),
+          }),
+        );
         return setAnswer(await this.sets.findOne(user, set.id));
       },
       WRITES,

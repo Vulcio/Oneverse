@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@oneverse/db";
 import { SHOWN_CREDIT_ROLES, reordersOnly, setEditors, setRight, type SetDateTeam } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -6,6 +6,7 @@ import { AccessPolicyService, type Viewer } from "../access/access-policy.servic
 import { offerWaits } from "../team-events/signups.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { requestMemo } from "../common/request-memo.js";
+import { organizationSetManagerOf } from "../roles/capabilities.js";
 
 export const SONG_SELECT = {
   id: true,
@@ -29,7 +30,7 @@ export const SONG_SELECT = {
 } satisfies Prisma.SongVersionSelect;
 
 export type SongRow = Prisma.SongVersionGetPayload<{ select: typeof SONG_SELECT }>;
-export type SetRow = { id: string; ownerUserId: string | null; ownerTeamId: string | null };
+export type SetRow = { id: string; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId: string | null };
 
 export interface SetAccess {
   canView: boolean;
@@ -108,7 +109,14 @@ export class SetlistAccessService {
     if (left.length === 0) return out;
     const dates = await this.datesOfAll(left.map((set) => set.id));
     const segments = await this.prisma.client.setSegment.findMany({ where: { setlistId: { in: left.map((set) => set.id) }, teamId: { not: null } }, select: { id: true, setlistId: true, teamId: true } });
-    const teamIds = [...new Set([...left.flatMap((set) => (set.ownerTeamId ? [set.ownerTeamId] : [])), ...segments.map((segment) => segment.teamId!), ...[...dates.values()].flat().map((date) => date.teamId)])];
+    // An organisation's sets (issue #1037): the teams that change them, the organisations' members, and who manages them.
+    const ofOrganizations = left.filter((set) => set.ownerOrganizationId);
+    const organizationIds = [...new Set(ofOrganizations.map((set) => set.ownerOrganizationId!))];
+    const editors = await this.editorTeamsOfAll(ofOrganizations.map((set) => set.id));
+    const [organizationRoles, managed] = organizationIds.length ? await Promise.all([this.policy.organizationRoles(user.id), organizationSetManagerOf(this.prisma.client, user.id, organizationIds)]) : [new Map<string, string>(), new Set<string>()];
+    const teamIds = [
+      ...new Set([...left.flatMap((set) => (set.ownerTeamId ? [set.ownerTeamId] : [])), ...segments.map((segment) => segment.teamId!), ...[...dates.values()].flat().map((date) => date.teamId), ...[...editors.values()].flat()]),
+    ];
     const [memberships, granted, guestOf, sharedTo] = await Promise.all([
       this.prisma.client.teamMembership.findMany({ where: { userId: user.id, teamId: { in: teamIds } }, select: { teamId: true, role: true } }),
       this.prisma.client.setEditRequest.findMany({ where: { userId: user.id, status: "GRANTED", setlistId: { in: left.map((set) => set.id) } }, select: { setlistId: true } }),
@@ -123,15 +131,21 @@ export class SetlistAccessService {
     const guests = new Set([...guestOf, ...sharedTo].map((row) => row.setlistId));
     const editShares = new Set(sharedTo.filter((share) => share.canEdit).map((share) => share.setlistId));
     for (const set of left) {
-      if (set.ownerTeamId && teamRoles[set.ownerTeamId] === "ADMIN") {
+      const organizationId = set.ownerOrganizationId;
+      if ((set.ownerTeamId && teamRoles[set.ownerTeamId] === "ADMIN") || (organizationId && (organizationRoles.get(organizationId) === "ADMIN" || managed.has(organizationId)))) {
         out.set(set.id, { canView: true, canEdit: true, canManage: true, isGuest: false });
         continue;
       }
       const ofSet = dates.get(set.id) ?? [];
       // A set made by hand for a team: its members view it.
       const given = segments.filter((segment) => segment.setlistId === set.id);
+      // An organisation's set: everyone in it reads it, and the admins of the teams that change it edit it.
+      const editing = editors.get(set.id) ?? [];
+      const ofOrganization = !!organizationId && (organizationRoles.has(organizationId) || editing.some((teamId) => teamRoles[teamId]));
       const ofDate = ofSet.length > 0 ? setRight({ userId: user.id, teamRoles, granted: grants.has(set.id) }, ofSet) : null;
-      const right = ofDate ?? ((ofSet.length === 0 && set.ownerTeamId && teamRoles[set.ownerTeamId]) || given.some((segment) => teamRoles[segment.teamId!]) ? "view" : null);
+      const right = editing.some((teamId) => teamRoles[teamId] === "ADMIN")
+        ? "edit"
+        : (ofDate ?? ((ofSet.length === 0 && set.ownerTeamId && teamRoles[set.ownerTeamId]) || ofOrganization || given.some((segment) => teamRoles[segment.teamId!]) ? "view" : null));
       // A segment's team edits it whether or not it edits the date's set.
       const editsFor = (teamId: string) => teamRoles[teamId] === "ADMIN" || setRight({ userId: user.id, teamRoles }, ofSet.filter((date) => date.teamId === teamId).map((date) => ({ ...date, dateEditsSet: true }))) === "edit";
       if (right !== "edit" && editShares.has(set.id)) out.set(set.id, { canView: true, canEdit: true, canManage: false, isGuest: !right, byShare: true });
@@ -140,6 +154,22 @@ export class SetlistAccessService {
       else out.set(set.id, NO_ACCESS);
     }
     return out;
+  }
+
+  /** The teams that change an organisation's set (issue #1037). */
+  async editorTeamsOf(setlistId: string): Promise<string[]> {
+    return (await this.editorTeamsOfAll([setlistId])).get(setlistId) ?? [];
+  }
+
+  private async editorTeamsOfAll(setlistIds: readonly string[]): Promise<Map<string, string[]>> {
+    if (setlistIds.length === 0) return new Map();
+    return requestMemo(`setEditorTeams:${[...setlistIds].sort().join(",")}`, async () => {
+      const out = new Map<string, string[]>();
+      for (const row of await this.prisma.client.setEditorTeam.findMany({ where: { setlistId: { in: [...setlistIds] } }, select: { setlistId: true, teamId: true }, orderBy: { createdAt: "asc" } })) {
+        out.set(row.setlistId, [...(out.get(row.setlistId) ?? []), row.teamId]);
+      }
+      return out;
+    });
   }
 
   /** The dates a set was made for (issue #578): each team's, with its choice to edit and its line-up. */
@@ -189,7 +219,7 @@ export class SetlistAccessService {
     const set = await requestMemo(`set:${setlistId}`, () =>
       this.prisma.client.setlist.findUnique({
         where: { id: setlistId },
-        select: { id: true, ownerUserId: true, ownerTeamId: true },
+        select: { id: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
       }),
     );
     if (!set) throw new NotFoundException("Set not found");
@@ -247,7 +277,7 @@ export class SetlistAccessService {
     if (deck.ownerScope !== "USER" || !deck.ownerUserId) return false;
     const items = await this.prisma.client.setlistItem.findMany({
       where: { deckId: deck.id, sharedByUserId: deck.ownerUserId },
-      select: { segmentId: true, setlist: { select: { id: true, ownerUserId: true, ownerTeamId: true } } },
+      select: { segmentId: true, setlist: { select: { id: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } } },
     });
     if (items.length === 0) return false;
     const access = await this.accessAll(user, items.map((item) => item.setlist));
@@ -273,6 +303,29 @@ export class SetlistAccessService {
     if (!(await this.policy.runsTeam(user, teamId))) throw new ForbiddenException("Team admin role required");
   }
 
+  /** The organisations whose sets they make, give away and delete (issue #1037): those they're an admin of, or manage the sets of by a role. */
+  async organizationsWhoseSetsTheyManage(user: Viewer): Promise<string[]> {
+    const roles = await this.policy.organizationRoles(user.id);
+    const managed = await organizationSetManagerOf(this.prisma.client, user.id, [...roles.keys()]);
+    return [...roles].flatMap(([organizationId, role]) => (role === "ADMIN" || managed.has(organizationId) ? [organizationId] : []));
+  }
+
+  /** 403 unless they make, give away and delete the organisation's sets (issue #1037); 404 when there's no such organisation. */
+  async assertManagesOrganizationSets(user: AuthenticatedUser, organizationId: string): Promise<void> {
+    if (!(await this.prisma.client.organization.count({ where: { id: organizationId } }))) throw new NotFoundException("Organisation not found");
+    if (user.isGlobalAdmin || (await this.organizationsWhoseSetsTheyManage(user)).includes(organizationId)) return;
+    throw new ForbiddenException("Only the organisation's admins, or a role that manages its sets, make its sets or give sets to it");
+  }
+
+  /** The teams that may change an organisation's set (issue #1037): its own, refused by name otherwise. */
+  async organizationTeams(organizationId: string, teamIds: readonly string[]): Promise<string[]> {
+    const ids = [...new Set(teamIds)];
+    const found = new Set((await this.prisma.client.team.findMany({ where: { id: { in: ids }, organizationId }, select: { id: true } })).map((team) => team.id));
+    const outside = ids.filter((id) => !found.has(id));
+    if (outside.length) throw new BadRequestException([`editorTeamIds must be teams of the set's organisation: ${outside.join(", ")} isn't`]);
+    return ids;
+  }
+
   /** The organisation a team is part of, if any (issue #241). */
   private async organizationOf(teamId: string): Promise<string | null> {
     return requestMemo(`teamOrganization:${teamId}`, async () => (await this.prisma.client.team.findUnique({ where: { id: teamId }, select: { organizationId: true } }))?.organizationId ?? null);
@@ -290,6 +343,7 @@ export class SetlistAccessService {
    */
   async addableWhere(set: SetRow): Promise<Prisma.SongVersionWhereInput> {
     const approvedGlobal: Prisma.SongVersionWhereInput = { ownerScope: "GLOBAL", publicationState: "APPROVED" };
+    if (set.ownerOrganizationId) return { deletedAt: null, OR: [approvedGlobal, ...this.organizationSongsWhere(set.ownerOrganizationId)] };
     if (set.ownerTeamId) {
       const organizationId = await this.organizationOf(set.ownerTeamId);
       return {
@@ -318,6 +372,29 @@ export class SetlistAccessService {
   }
 
   /**
+   * What everyone in an organisation reads, for its sets (issue #1037): its
+   * songs and songbooks open to all of it, and the songs and songbooks shared
+   * with it.
+   */
+  private organizationSongsWhere(organizationId: string): Prisma.SongVersionWhereInput[] {
+    return [
+      this.policy.organizationSongReadableByAll(organizationId),
+      { ownerScope: { not: "GLOBAL" }, accessGrants: { some: { grantedToOrganizationId: organizationId } } },
+      { ownerScope: { not: "GLOBAL" }, songbookEntries: { some: { songbook: { OR: [{ ownerScope: "ORGANIZATION", ownerOrganizationId: organizationId, readers: "ORGANIZATION" }, { shares: { some: { organizationId } } }] } } } },
+    ];
+  }
+
+  /**
+   * Whether what's added to the set is read in it as shared by who adds it,
+   * when its owner couldn't put it there: a set shared with them to edit
+   * (issue #921), or an organisation's (issue #1037), whose teams add what
+   * they see.
+   */
+  sharesInto(part: EditablePart): boolean {
+    return !!part.byShare || !!part.set.ownerOrganizationId;
+  }
+
+  /**
    * Songs `user` may pick for the set: what's addable, and in a team's set
    * their own personal songs too, shared with the team or moved to it as
    * they're added (issue #331, AddSetlistItem's teamAccess) - not in the set
@@ -328,6 +405,8 @@ export class SetlistAccessService {
     // Shared with them to edit (issue #921): what they see themselves, never its owner's library.
     if (part.byShare) return this.policy.songsVisibleWhere(user, await this.policy.teamIds(user.id));
     const addable = await this.addableWhere(set);
+    // An organisation's (issue #1037): what it reads, and what they see themselves, shared into it by them.
+    if (set.ownerOrganizationId) return { OR: [addable, this.policy.songsVisibleWhere(user, await this.policy.teamIds(user.id))] };
     if (part.segments) return { OR: [addable, await this.segmentSongsWhere(user, part)] };
     return set.ownerTeamId && (await this.policy.usesSongverse(set.ownerTeamId)) ? { OR: [addable, { ownerScope: "USER", ownerUserId: user.id }] } : addable;
   }
@@ -336,12 +415,17 @@ export class SetlistAccessService {
   async segmentSongsWhere(user: AuthenticatedUser, part: EditablePart): Promise<Prisma.SongVersionWhereInput> {
     const rows = await this.prisma.client.setSegment.findMany({ where: { id: { in: [...(part.segments ?? [])] } }, select: { teamId: true } });
     const teamIds = [...new Set(rows.flatMap((row) => row.teamId ?? []))];
-    const ofTeams = await Promise.all(teamIds.map((ownerTeamId) => this.addableWhere({ id: part.set.id, ownerUserId: null, ownerTeamId })));
+    const ofTeams = await Promise.all(teamIds.map((ownerTeamId) => this.addableWhere({ id: part.set.id, ownerUserId: null, ownerTeamId, ownerOrganizationId: null })));
     return { AND: [{ OR: ofTeams }, await this.policy.songsVisibleWhere(user, await this.policy.teamIds(user.id))] };
   }
 
   /** In-memory twin of `addableWhere()`, for songs already loaded. */
   async addableIn(set: SetRow): Promise<(song: SongRow) => boolean> {
+    if (set.ownerOrganizationId) {
+      const organizationId = set.ownerOrganizationId;
+      const reads = await requestMemo(`organizationSetSongs:${organizationId}`, async () => new Set((await this.prisma.client.songVersion.findMany({ where: { deletedAt: null, OR: this.organizationSongsWhere(organizationId) }, select: { id: true } })).map((song) => song.id)));
+      return (song) => !song.deletedAt && (song.ownerScope === "GLOBAL" ? song.publicationState === "APPROVED" : reads.has(song.id));
+    }
     const ownerTeams = set.ownerTeamId ? new Set([set.ownerTeamId]) : await this.teamIdsOf(set.ownerUserId!);
     // Songs shared with a personal set's owner (issue #77) are theirs to put in it.
     const shared = set.ownerTeamId ? new Map() : await this.policy.sharedWith(set.ownerUserId!);

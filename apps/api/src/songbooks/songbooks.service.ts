@@ -571,7 +571,7 @@ export class SongbooksService {
    * with SONG_NOT_SHARED so the app can ask.
    */
   private async forTeam(user: AuthenticatedUser, teamId: string, songVersionId: string, teamAccess: "share" | "move" | undefined): Promise<void> {
-    const teamSees = await this.sets.addableWhere({ id: "", ownerUserId: null, ownerTeamId: teamId });
+    const teamSees = await this.sets.addableWhere({ id: "", ownerUserId: null, ownerTeamId: teamId, ownerOrganizationId: null });
     if ((await this.prisma.client.songVersion.count({ where: { AND: [{ id: songVersionId }, teamSees] } })) > 0) {
       if (teamAccess) throw new BadRequestException("teamAccess is only for one of your personal songs in a team's songbook");
       return;

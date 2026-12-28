@@ -1326,7 +1326,7 @@ function SetsPanel({ title, pathname, setlists, setDrop }: { title: string; path
               active={pathname === `/sets/${set.id}` || pathname.startsWith(`/sets/${set.id}/`)}
               title={setlistTitle(set, t, i18n.language)}
               // Its songs alone (not texts, passages or decks; issue #659).
-              detail={[set.teamName ?? (set.isGuest ? set.ownerName : null) ?? t("nav.personal"), t("nav.songCount", { count: set.songCount ?? set.itemCount })].join(" · ")}
+              detail={[set.teamName ?? set.organizationName ?? (set.isGuest ? set.ownerName : null) ?? t("nav.personal"), t("nav.songCount", { count: set.songCount ?? set.itemCount })].join(" · ")}
               leading={set.eventDate ? <CalendarDays className="size-4 shrink-0 text-muted-foreground" /> : <ClipboardList className="size-4 shrink-0 text-muted-foreground" />}
               drop={setDrop.target(set.id)}
             >

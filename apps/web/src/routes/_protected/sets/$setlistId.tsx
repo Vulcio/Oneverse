@@ -186,11 +186,11 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
       {set.isGuest ? (
         <p className="text-sm text-muted-foreground">
           {set.canEdit
-            ? set.teamName
-              ? t("sets.guestEditsTeam", { team: set.teamName })
+            ? (set.teamName ?? set.organizationName)
+              ? t("sets.guestEditsTeam", { team: set.teamName ?? set.organizationName ?? "" })
               : t("sets.guestEdits", { name: set.ownerName ?? "" })
-            : set.teamName
-              ? t("sets.guestReadOnlyTeam", { team: set.teamName })
+            : (set.teamName ?? set.organizationName)
+              ? t("sets.guestReadOnlyTeam", { team: set.teamName ?? set.organizationName ?? "" })
               : t("sets.guestReadOnly", { name: set.ownerName ?? "" })}
         </p>
       ) : !set.canEdit ? (
@@ -312,7 +312,10 @@ function LeaveSetButton({ setlistId }: { setlistId: string }) {
   );
 }
 
-/** Moves the set to a team the user admins, or makes it their personal set - after a confirm step. */
+/**
+ * Moves the set to a team the user admins, to an organisation whose sets they
+ * manage (issue #1037), or makes it their personal set - after a confirm step.
+ */
 function OwnerField({
   set,
   teams,
@@ -333,13 +336,16 @@ function OwnerField({
     set.teamId && !adminTeams.some((team) => team.id === set.teamId)
       ? [...adminTeams, { id: set.teamId, name: set.teamName ?? set.teamId }]
       : adminTeams;
-  const targetTeam = options.find((team) => team.id === target);
+  const organizations = set.organizationId && !set.organizations?.some((one) => one.id === set.organizationId) ? [...(set.organizations ?? []), { id: set.organizationId, name: set.organizationName ?? set.organizationId, teams: [] }] : (set.organizations ?? []);
+  const current = set.organizationId ? `organization:${set.organizationId}` : set.teamId ? `team:${set.teamId}` : "";
+  const targetTeam = target?.startsWith("team:") ? options.find((team) => `team:${team.id}` === target) : undefined;
+  const targetOrganization = target?.startsWith("organization:") ? organizations.find((one) => `organization:${one.id}` === target) : undefined;
 
   async function move() {
     setPending(true);
     setError(null);
     try {
-      await onMoved(await apiClient.updateSetlist(set.id, { teamId: target || null }));
+      await onMoved(await apiClient.updateSetlist(set.id, targetOrganization ? { organizationId: targetOrganization.id } : { teamId: targetTeam?.id ?? null }));
       setTarget(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -351,11 +357,16 @@ function OwnerField({
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor="set-owner">{t("sets.ownerLabel")}</Label>
-      <NativeSelect id="set-owner" value={set.teamId ?? ""} onChange={(event) => setTarget(event.target.value)} className="w-full">
+      <NativeSelect id="set-owner" value={current} onChange={(event) => setTarget(event.target.value)} className="w-full">
         <option value="">{t("sets.ownerPersonal")}</option>
         {options.map((team) => (
-          <option key={team.id} value={team.id}>
+          <option key={team.id} value={`team:${team.id}`}>
             {team.name}
+          </option>
+        ))}
+        {organizations.map((organization) => (
+          <option key={organization.id} value={`organization:${organization.id}`}>
+            {t("sets.ownerOrganizationOption", { name: organization.name })}
           </option>
         ))}
       </NativeSelect>
@@ -364,10 +375,14 @@ function OwnerField({
           <DialogHeader>
             <DialogTitle>{t("sets.ownerChangeTitle")}</DialogTitle>
             <DialogDescription>
-              {targetTeam ? t("sets.ownerToTeam", { team: targetTeam.name }) : t("sets.ownerToPersonal")}
+              {targetOrganization
+                ? t("sets.ownerToOrganization", { organization: targetOrganization.name })
+                : targetTeam
+                  ? t("sets.ownerToTeam", { team: targetTeam.name })
+                  : t("sets.ownerToPersonal")}
             </DialogDescription>
           </DialogHeader>
-          {targetTeam && !set.teamId ? <p className="text-sm text-muted-foreground">{t("sets.ownerToTeamShared")}</p> : null}
+          {targetTeam && !set.teamId && !set.organizationId ? <p className="text-sm text-muted-foreground">{t("sets.ownerToTeamShared")}</p> : null}
           {error ? <FieldError>{error}</FieldError> : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setTarget(null)} disabled={pending}>
@@ -380,6 +395,54 @@ function OwnerField({
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** An organisation's set (issue #1037): the teams of it that change it, for who manages its sets. */
+function EditorTeamsField({ set, onSaved }: { set: SetlistDetail; onSaved: (set: SetlistDetail) => Promise<void> }) {
+  const { t } = useTranslation();
+  const organization = set.organizations?.find((one) => one.id === set.organizationId);
+  const saved = (set.editorTeams ?? []).map((team) => team.id);
+  const [chosen, setChosen] = useState<string[]>(saved);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const savedKey = saved.join(",");
+  useEffect(() => setChosen(savedKey ? savedKey.split(",") : []), [savedKey]);
+  if (!organization) return null;
+  const dirty = [...chosen].sort().join(",") !== [...saved].sort().join(",");
+
+  async function save() {
+    setPending(true);
+    setMessage(null);
+    try {
+      await onSaved(await apiClient.updateSetlist(set.id, { editorTeamIds: chosen }));
+      setMessage({ kind: "ok", text: t("sets.editorTeamsSaved") });
+    } catch (err) {
+      setMessage({ kind: "error", text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <fieldset className="flex flex-col gap-1.5" data-testid="set-editor-teams">
+      <legend className="text-sm font-medium">{t("sets.editorTeamsLabel")}</legend>
+      <p className="text-xs text-muted-foreground">{t("sets.editorTeamsHint", { organization: organization.name })}</p>
+      <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+        {organization.teams.map((team) => (
+          <label key={team.id} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-primary" checked={chosen.includes(team.id)} onChange={(event) => setChosen((now) => (event.target.checked ? [...now, team.id] : now.filter((id) => id !== team.id)))} />
+            {team.name}
+          </label>
+        ))}
+      </div>
+      {message ? <p className={message.kind === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{message.text}</p> : null}
+      <div>
+        <Button type="button" variant="outline" size="sm" onClick={() => void save()} disabled={pending || !dirty}>
+          {t("sets.editorTeamsSave")}
+        </Button>
+      </div>
+    </fieldset>
   );
 }
 
@@ -467,6 +530,7 @@ function DetailsCard({
           </div>
           {/* The date's host or music leader edits the set, but doesn't give it away or delete it (issue #520). */}
           {set.canManage !== false ? <OwnerField set={set} teams={teams} onMoved={onSaved} /> : null}
+          {set.canManage !== false && set.organizationId ? <EditorTeamsField set={set} onSaved={onSaved} /> : null}
           {message ? (
             <p className={message.kind === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{message.text}</p>
           ) : null}

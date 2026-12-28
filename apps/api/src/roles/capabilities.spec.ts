@@ -12,6 +12,7 @@ const role = (overrides: Partial<Parameters<typeof combineRoles>[0][number]> = {
   canRoute: false,
   canManageScreens: false,
   canManageRegistrations: false,
+  canManageOrganizationSets: false,
   canUseOwnStorage: false,
   canStoreFiles: false,
   stemSeparationMonthlyLimit: null,

@@ -8,7 +8,7 @@ import type { z } from "zod";
  */
 export interface ScopedRolesView {
   /** The server's roles teams may give. */
-  roles: { id: string; name: string; description: string; canOperateScreens: boolean; canCue: boolean; canRoute: boolean; canManageScreens: boolean; canManageRegistrations: boolean }[];
+  roles: { id: string; name: string; description: string; canOperateScreens: boolean; canCue: boolean; canRoute: boolean; canManageScreens: boolean; canManageRegistrations: boolean; canManageOrganizationSets: boolean }[];
   /** The team's or organisation's own (issue #206). */
   own: OwnRole[];
   members: { userId: string; roleIds: string[] }[];
@@ -30,6 +30,8 @@ export interface OwnRole {
   canManageScreens: boolean;
   /** Manages the registrations of its events (issue #593). */
   canManageRegistrations: boolean;
+  /** Makes, gives away and deletes their organisations' sets, and names the teams that change them (issue #1037). */
+  canManageOrganizationSets: boolean;
   /** An organisation's: keeps files in its own bucket. */
   canStoreFiles: boolean;
   stemSeparationMonthlyLimit: number | null;

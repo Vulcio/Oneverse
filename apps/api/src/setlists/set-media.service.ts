@@ -20,8 +20,12 @@ type Tx = Prisma.TransactionClient;
 const json = (value: DeckDocument | SetMedia) => value as unknown as Prisma.InputJsonValue;
 
 /** Whose a set's own photos, videos and audio are: whoever the set is. */
-export const setMediaOwner = (set: Pick<SetRow, "ownerUserId" | "ownerTeamId">) =>
-  set.ownerTeamId ? ({ ownerScope: "TEAM", ownerTeamId: set.ownerTeamId, ownerUserId: null } as const) : ({ ownerScope: "USER", ownerTeamId: null, ownerUserId: set.ownerUserId } as const);
+export const setMediaOwner = (set: Pick<SetRow, "ownerUserId" | "ownerTeamId"> & { ownerOrganizationId?: string | null }) =>
+  set.ownerOrganizationId
+    ? ({ ownerScope: "ORGANIZATION", ownerOrganizationId: set.ownerOrganizationId, ownerTeamId: null, ownerUserId: null } as const)
+    : set.ownerTeamId
+      ? ({ ownerScope: "TEAM", ownerTeamId: set.ownerTeamId, ownerUserId: null, ownerOrganizationId: null } as const)
+      : ({ ownerScope: "USER", ownerTeamId: null, ownerUserId: set.ownerUserId, ownerOrganizationId: null } as const);
 
 /**
  * A set's own photos, videos and audio (issues #906, #909): an item's deck that isn't a

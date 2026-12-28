@@ -24,6 +24,8 @@ export interface Capabilities {
   canManageScreens: boolean;
   /** Manages the registrations of their teams' and organisations' events (issue #593), without being their admin. */
   canManageRegistrations: boolean;
+  /** Makes, gives away and deletes their organisations' sets, and names the teams that change them (issue #1037), without being their admin. */
+  canManageOrganizationSets: boolean;
   /** Connects an organisation's own bucket for its teams' files, as its admin (issue #206). */
   canUseOwnStorage: boolean;
   /** An organisation's own roles: keeps files in its own bucket (issue #206). */
@@ -49,6 +51,7 @@ type RoleRow = {
   canRoute: boolean;
   canManageScreens: boolean;
   canManageRegistrations: boolean;
+  canManageOrganizationSets: boolean;
   canUseOwnStorage: boolean;
   canStoreFiles: boolean;
   stemSeparationMonthlyLimit: number | null;
@@ -67,6 +70,7 @@ const ROLE_FIELDS = {
   canRoute: true,
   canManageScreens: true,
   canManageRegistrations: true,
+  canManageOrganizationSets: true,
   canUseOwnStorage: true,
   canStoreFiles: true,
   stemSeparationMonthlyLimit: true,
@@ -92,6 +96,7 @@ export function combineRoles(roles: RoleRow[]): Capabilities {
     canRoute: roles.some((role) => role.canRoute),
     canManageScreens: roles.some((role) => role.canManageScreens),
     canManageRegistrations: roles.some((role) => role.canManageRegistrations),
+    canManageOrganizationSets: roles.some((role) => role.canManageOrganizationSets),
     canUseOwnStorage: roles.some((role) => role.canUseOwnStorage),
     canStoreFiles: roles.some((role) => role.canStoreFiles),
     stemSeparationMonthlyLimits: separating.map((role) => role.stemSeparationMonthlyLimit),
@@ -236,4 +241,24 @@ export async function ownTeamStorageLimitMb(prisma: PrismaClient, organizationId
   const key = ownerKeyOf({ organizationId });
   const roles = await prisma.role.findMany({ where: { ownerKey: key, assignments: { some: { teamId, scopeKey: key } } }, select: { storageLimitMb: true } });
   return largest(roles.map((role) => role.storageLimitMb));
+}
+
+/**
+ * Of `organizationIds`, those whose sets a user manages by a role (issue
+ * #1037): every one, from a role given everywhere; else those a
+ * team-assignable or organisation's own role was given them (or a team of
+ * theirs) on. Its admins manage them without one.
+ */
+export async function organizationSetManagerOf(prisma: PrismaClient, userId: string, organizationIds: readonly string[]): Promise<Set<string>> {
+  if (organizationIds.length === 0) return new Set();
+  if ((await capabilitiesOf(prisma, userId)).canManageOrganizationSets) return new Set(organizationIds);
+  const given = await prisma.roleAssignment.findMany({
+    where: {
+      scopeOrganizationId: { in: [...organizationIds] },
+      OR: [{ userId }, { team: { memberships: { some: { userId } } } }],
+      role: { OR: [{ teamAssignable: true }, { ownerKey: { not: "" } }], canManageOrganizationSets: true },
+    },
+    select: { scopeOrganizationId: true },
+  });
+  return new Set(given.flatMap((one) => (one.scopeOrganizationId ? [one.scopeOrganizationId] : [])));
 }

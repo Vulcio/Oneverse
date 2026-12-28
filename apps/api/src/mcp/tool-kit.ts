@@ -85,6 +85,9 @@ export function setAnswer(set: SetDetail): Record<string, unknown> {
     name: set.name,
     date: set.eventDate,
     team: set.teamName,
+    // An organisation's set (issue #1037), with the teams that change it.
+    organization: set.organizationName ?? undefined,
+    editorTeams: "editorTeams" in set ? set.editorTeams : undefined,
     canEdit: set.canEdit,
     // Its segments' headings, in order (Welcome, Worship…); each item says which it's in.
     segments: set.segments.length > 0 ? set.segments : undefined,

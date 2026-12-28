@@ -4,7 +4,7 @@ import type { Prisma } from "@oneverse/db";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { capabilitiesIn } from "../roles/capabilities.js";
-import { SetlistAccessService } from "./setlist-access.service.js";
+import { SetlistAccessService, type SetRow } from "./setlist-access.service.js";
 
 /**
  * What the operator's console keeps at hand for a set (issue #358): named
@@ -22,13 +22,16 @@ export class OperatorPresetsService {
 
   async get(user: AuthenticatedUser, setlistId: string): Promise<OperatorPresets> {
     const { set, access } = await this.access.findViewable(user, setlistId);
+    const keeper = await this.keeper(set);
     // Its owner's own list, for all their sets: not changed by who a set is shared with (issue #921).
-    const canEdit = (access.canEdit && !access.byShare) || (await this.runsScreens(user, set.ownerTeamId));
-    return this.read(set, canEdit);
+    const canEdit = (access.canEdit && !access.byShare) || (await this.runsScreens(user, keeper.ownerTeamId));
+    return this.read(keeper, canEdit);
   }
 
   async save(user: AuthenticatedUser, setlistId: string, data: OperatorPresetsRequest): Promise<OperatorPresets> {
-    const { set, access } = await this.access.findViewable(user, setlistId);
+    const found = await this.access.findViewable(user, setlistId);
+    const { access } = found;
+    const set = await this.keeper(found.set);
     if ((!access.canEdit || access.byShare) && !(await this.runsScreens(user, set.ownerTeamId))) throw new ForbiddenException("Only someone who can edit the set, or runs its screens, changes what the operator keeps at hand");
     const now = await this.read(set, true);
     // Each left out keeps what's saved; null goes back to the built-in list.
@@ -48,6 +51,12 @@ export class OperatorPresetsService {
     if (set.ownerTeamId) await this.prisma.client.team.update({ where: { id: set.ownerTeamId }, data: { operatorPresets: value } });
     else if (set.ownerUserId) await this.prisma.client.user.update({ where: { id: set.ownerUserId }, data: { operatorPresets: value } });
     return this.read(set, true);
+  }
+
+  /** Whose list a set uses: its owner's; an organisation's set's (issue #1037), the first team's that changes it. */
+  private async keeper(set: SetRow): Promise<{ ownerUserId: string | null; ownerTeamId: string | null }> {
+    if (!set.ownerOrganizationId) return set;
+    return { ownerUserId: null, ownerTeamId: (await this.access.editorTeamsOf(set.id))[0] ?? null };
   }
 
   private async read(set: { ownerUserId: string | null; ownerTeamId: string | null }, canEdit: boolean): Promise<OperatorPresets> {

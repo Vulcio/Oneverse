@@ -202,11 +202,15 @@ export class MediaService {
    * as how it's usually shown. What's there already stays as it is, and comes
    * out of the bin. How many it added or brought back.
    */
-  async keepFromSet(user: AuthenticatedUser, set: { ownerUserId: string | null; ownerTeamId: string | null }, deckId: string, slides?: readonly string[] | null): Promise<number> {
+  async keepFromSet(user: AuthenticatedUser, set: { ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId: string | null }, deckId: string, slides?: readonly string[] | null): Promise<number> {
     const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { name: true, document: true, setMedia: true, files: true } });
     const media = readSetMedia(deck?.setMedia);
     if (!deck || !media) throw new BadRequestException("Only photos, a video or audio of the set's own are kept in Media");
-    const owner: MediaOwnerRow = set.ownerTeamId ? { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: set.ownerTeamId, ownerOrganizationId: null } : { ownerScope: "USER", ownerUserId: set.ownerUserId, ownerTeamId: null, ownerOrganizationId: null };
+    const owner: MediaOwnerRow = set.ownerOrganizationId
+      ? { ownerScope: "ORGANIZATION", ownerUserId: null, ownerTeamId: null, ownerOrganizationId: set.ownerOrganizationId }
+      : set.ownerTeamId
+        ? { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: set.ownerTeamId, ownerOrganizationId: null }
+        : { ownerScope: "USER", ownerUserId: set.ownerUserId, ownerTeamId: null, ownerOrganizationId: null };
     if (media.kind === "video" && media.youtube) return this.keep(owner, { youtubeId: media.youtube }, { kind: "youtube", name: deck.name, use: partOf(media), uploadedByUserId: user.id, previewedAt: new Date() });
     const files = new Map(deck.files.map((file) => [file.id, file]));
     let kept = 0;
@@ -389,7 +393,7 @@ export class MediaService {
   async setsWith(user: AuthenticatedUser, item: Prisma.SetlistItemWhereInput): Promise<Pick<MediaUses, "sets" | "others">> {
     const sets = await this.prisma.client.setlist.findMany({
       where: { items: { some: item } },
-      select: { id: true, name: true, eventDate: true, ownerUserId: true, ownerTeamId: true, ownerTeam: { select: { organizationId: true } } },
+      select: { id: true, name: true, eventDate: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, ownerTeam: { select: { organizationId: true } } },
     });
     const access = await this.sets.accessAll(user, sets);
     const today = new Date().toISOString().slice(0, 10);

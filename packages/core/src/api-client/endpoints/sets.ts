@@ -1,6 +1,6 @@
 import type { ChartPreferences } from "../../schemas/arrangement-document-v2.js";
 import type { z } from "zod";
-import type { AddQuickSelectionSchema, AddSetlistItemSchema, AddSetSegmentSchema, AnswerSongRequestRequest, OperatorPresetsRequest, SetMediaUpload, UpdateSetSegmentSchema, UpdateSetlistItemRequest } from "../../requests/sets.js";
+import type { AddQuickSelectionSchema, AddSetlistItemSchema, AddSetSegmentSchema, AnswerSongRequestRequest, OperatorPresetsRequest, SetMediaUpload, UpdateSetSegmentSchema, UpdateSetlistItemRequest, UpdateSetlistRequest } from "../../requests/sets.js";
 import type { SetlistOfflineCopy } from "../types/offline.js";
 import type { OperatorPresets, QuickSelection, QuickSelectionAdded, SetAvailability, SetEditRequest, SetEditRequestStatus, SetForSong, SetInvitePreview, SetlistDetail, SetlistSharing, SetlistSongView, SetlistSummary } from "../types/sets.js";
 import type { ShareTarget } from "../types/song-sharing.js";
@@ -29,8 +29,8 @@ export function setsEndpoints({ request }: EndpointContext) {
       request<SetEditRequest>(`/setlists/${setlistId}/edit-requests/${requestId}`, { method: "PUT", body: JSON.stringify({ grant }) }),
     /** Who can play on the date the set was made for (issue #520); 404 for a set not made for a calendar date. */
     getSetAvailability: (setlistId: string) => request<SetAvailability>(`/setlists/${setlistId}/availability`),
-    /** `teamId` moves the set to that team, or (null) makes it the current user's personal set. */
-    updateSetlist: (setlistId: string, data: { name?: string | null; eventDate?: string | null; teamId?: string | null }) =>
+    /** `teamId` moves the set to that team, or (null) makes it the current user's personal set; `organizationId` gives it to an organisation, `editorTeamIds` names the teams that change it (issue #1037). */
+    updateSetlist: (setlistId: string, data: UpdateSetlistRequest) =>
       request<SetlistDetail>(`/setlists/${setlistId}`, { method: "PATCH", body: JSON.stringify(data) }),
     deleteSetlist: (setlistId: string) => request<void>(`/setlists/${setlistId}`, { method: "DELETE" }),
     addSetlistItem: (setlistId: string, data: z.input<typeof AddSetlistItemSchema>) =>

@@ -119,6 +119,8 @@ export interface AdminRole {
   canManageScreens: boolean;
   /** Manages the registrations of their teams' and organisations' events, without being their admin (issue #593). */
   canManageRegistrations: boolean;
+  /** Makes, gives away and deletes their organisations' sets, and names the teams that change them (issue #1037). */
+  canManageOrganizationSets: boolean;
   /** Connects an organisation's own bucket for its teams' files, as its admin (issue #206). */
   canUseOwnStorage: boolean;
   /** A team's or an organisation's admins give it to their own members, on their team or organisation only (issue #270). */

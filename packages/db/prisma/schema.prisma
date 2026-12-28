@@ -781,6 +781,8 @@ model Team {
   // Organisations' songbooks it edits (issue #620).
   editedSongbooks        SongbookEditorTeam[]    @relation("SongbookEditorTeams")
   ownedSetlists          Setlist[]               @relation("SetlistOwnerTeam")
+  // Organisations' sets it changes (issue #1037).
+  editedSetlists         SetEditorTeam[]         @relation("SetEditorTeams")
   setSegments            SetSegment[]
   ownershipRequests      SongOwnershipRequest[]
   visibleAttachments     Attachment[]            @relation("AttachmentVisibleToTeam")
@@ -940,6 +942,8 @@ model Organization {
   // News its admins sent its members (issue #536).
   announcements         Announcement[]
   teams                 Team[]
+  // Its own sets (issue #1037): church services.
+  sets                  Setlist[]                @relation("SetlistOwnerOrganization")
   events                OrganizationEvent[]
   eventTypes            TeamEventType[]
   // Its series (issue #612), offered to all its groups, and the ones asked for.
@@ -1711,12 +1715,19 @@ model Setlist {
   description String?
   eventDate   DateTime? @db.Date
 
-  // Owned by exactly one user or one team; deleted along with its owner.
-  ownerUserId String?
-  ownerTeamId String?
+  // Owned by exactly one user, one team or one organisation (issue #1037);
+  // deleted along with its owner.
+  ownerUserId         String?
+  ownerTeamId         String?
+  // An organisation's set (issue #1037): a church service everyone in it reads, changed by the teams it
+  // names (editorTeams), made, given away and deleted by its admins and a role's canManageOrganizationSets.
+  ownerOrganizationId String?
 
   ownerUser         User?                  @relation("SetlistOwnerUser", fields: [ownerUserId], references: [id], onDelete: Cascade)
   ownerTeam         Team?                  @relation("SetlistOwnerTeam", fields: [ownerTeamId], references: [id], onDelete: Cascade)
+  ownerOrganization Organization?          @relation("SetlistOwnerOrganization", fields: [ownerOrganizationId], references: [id], onDelete: Cascade)
+  // An organisation's set: the teams that change it (issue #1037).
+  editorTeams       SetEditorTeam[]
   // Every song asked for on it (issue #621), answered or not: what its organisation's limit counts.
   songRequestCount  Int                    @default(0)
   items             SetlistItem[]
@@ -1749,7 +1760,22 @@ model Setlist {
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
+  @@index([ownerOrganizationId])
   @@index([playImportId])
+}
+
+/// A team that changes an organisation's set (issue #1037): its admins edit it, its members read it, and it's in
+/// their list of sets.
+model SetEditorTeam {
+  setlistId String
+  teamId    String
+  createdAt DateTime @default(now())
+
+  setlist Setlist @relation(fields: [setlistId], references: [id], onDelete: Cascade)
+  team    Team    @relation("SetEditorTeams", fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([setlistId, teamId])
+  @@index([teamId])
 }
 
 /// A set's public link (issues #818, #933): one each. Whoever has it sees the
@@ -4148,6 +4174,9 @@ model Role {
   // Connects an organisation's own bucket for its teams' files (issue #206),
   // as one of its admins, when Admin > Organisations allows it.
   canUseOwnStorage           Boolean  @default(false)
+  // Makes, gives away and deletes an organisation's sets (issue #1037), and names
+  // the teams that change them, beside its admins: given everywhere, or on it.
+  canManageOrganizationSets  Boolean  @default(false)
   // A team's or an organisation's admins may give it to their own members,
   // only on their team or organisation (issue #270).
   teamAssignable             Boolean  @default(false)

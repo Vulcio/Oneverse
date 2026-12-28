@@ -161,7 +161,8 @@ Its admins make roles of their own under **Roles** on its page, with **New role*
 - **Keep files in its own storage**, with an optional **Storage (MB)**: how much each holder may keep in its bucket, else the default under **Own storage**;
 - **Upload audio files** and **Keep lossless originals**, for its teams' songs kept in its own storage;
 - **Split recordings into stems**, on its own Songverse Sonic server (see [Your own stem separation server](/sonic/)), with its own **Separations per person in 30 days** or, empty, the server's;
-- running, moving on, routing and managing its teams' screens.
+- running, moving on, routing and managing its teams' screens;
+- **Manage organisation sets**: making its sets, giving sets to it or back to a team, deleting them and choosing the teams that change them, as its admins do (see [An organisation's set](/sets/#an-organisations-set)).
 
 Tick who has each under the role. A role that keeps files can also be given to **whole teams**: their members have it, and its storage tier is the team's share. Its names are its own; this server's admins don't see them in Admin > Roles, and they count nowhere else. A team's admins make roles of their own too, for its own Sonic server and its screens (see [Teams](/teams/#roles-on-the-team)).
 

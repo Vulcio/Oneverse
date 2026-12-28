@@ -25,7 +25,7 @@ const NOTE_INCLUDE = {
   author: AUTHOR,
   team: { select: { name: true } },
   songbook: { select: { name: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } },
-  setlist: { select: { id: true, name: true, eventDate: true, ownerUserId: true, ownerTeamId: true } },
+  setlist: { select: { id: true, name: true, eventDate: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } },
   replies: { orderBy: { createdAt: "asc" }, include: { author: AUTHOR } },
 } satisfies Prisma.NoteInclude;
 

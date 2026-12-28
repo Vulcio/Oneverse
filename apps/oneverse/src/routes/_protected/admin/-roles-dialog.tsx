@@ -10,7 +10,7 @@ import { FieldError } from "@oneverse/ui/components/field";
 /** A role's short account of what it allows, for a list or a badge's title. */
 export function useRoleSummary() {
   const { t } = useTranslation();
-  return (role: Pick<AdminRole, "canReview" | "canSeparateStems" | "canKeepLosslessAudio" | "canUploadAudio" | "canOperateScreens" | "stemSeparationMonthlyLimit" | "storageLimitMb"> & { canCue?: boolean; canRoute?: boolean; canManageScreens?: boolean; canManageRegistrations?: boolean; canUseOwnStorage?: boolean; teamAssignable?: boolean }) =>
+  return (role: Pick<AdminRole, "canReview" | "canSeparateStems" | "canKeepLosslessAudio" | "canUploadAudio" | "canOperateScreens" | "stemSeparationMonthlyLimit" | "storageLimitMb"> & { canCue?: boolean; canRoute?: boolean; canManageScreens?: boolean; canManageRegistrations?: boolean; canManageOrganizationSets?: boolean; canUseOwnStorage?: boolean; teamAssignable?: boolean }) =>
     [
       role.canReview ? t("admin.roleAllowsReview") : null,
       role.canSeparateStems
@@ -25,6 +25,7 @@ export function useRoleSummary() {
       role.canRoute ? t("admin.roleAllowsRoute") : null,
       role.canManageScreens ? t("admin.roleAllowsManageScreens") : null,
       role.canManageRegistrations ? t("admin.roleAllowsManageRegistrations") : null,
+      role.canManageOrganizationSets ? t("admin.roleAllowsManageOrganizationSets") : null,
       role.canUseOwnStorage ? t("admin.roleAllowsOwnStorage") : null,
       role.teamAssignable ? t("admin.roleAllowsTeamAssignable") : null,
       role.storageLimitMb === null ? null : t("admin.roleStorage", { size: formatBytes(role.storageLimitMb * 1024 * 1024) }),

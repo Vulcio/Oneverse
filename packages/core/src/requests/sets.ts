@@ -13,6 +13,10 @@ export const CreateSetlistSchema = z.strictObject({
   name: optional(z.string().trim().max(120)).describe("Omit to have the set shown by its date"),
   eventDate: optional(eventDate).describe("Date only (2026-10-04); today or later"),
   teamId: optional(z.string()).describe("Team to own the set (you must be one of its admins). Omit for a personal set."),
+  organizationId: optional(z.string()).describe(
+    "Organisation to own the set (issue #1037), a church service everyone in it reads: you must be one of its admins or have a role that manages its sets. Not with teamId.",
+  ),
+  editorTeamIds: optional(z.array(z.string()).max(50)).describe("An organisation's set: the teams of it that change it (their admins edit it, their members read it)"),
 });
 export type CreateSetlistRequest = z.input<typeof CreateSetlistSchema>;
 
@@ -25,6 +29,10 @@ export const UpdateSetlistSchema = z.strictObject({
     .nullable()
     .optional()
     .describe("Move the set to this team (you must be one of its admins), or null to make it your personal set"),
+  organizationId: optional(z.string()).describe(
+    "Give the set to this organisation (issue #1037): you must manage its sets. Its team, if it had one, goes on changing it. Give it back to a team with teamId.",
+  ),
+  editorTeamIds: optional(z.array(z.string()).max(50)).describe("An organisation's set: the teams of it that change it, all of them (you must manage its sets)"),
 });
 export type UpdateSetlistRequest = z.input<typeof UpdateSetlistSchema>;
 

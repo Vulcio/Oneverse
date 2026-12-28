@@ -152,6 +152,24 @@ check("…it leaves the past set, and its imported play goes", sql(`select count
 const setsUndone = await asLead.call("undo_play_import", { importId: madeSets.data?.importId });
 check("undo_play_import takes its past sets back too; the team's own set stays", !setsUndone.isError && setsUndone.data?.setsRemoved === 2 && !setOn(day(-154)) && sql(`select count(*) from "Setlist" where id='${kept.id}'`) === "1", setsUndone.text);
 
+// --- Past sets the organisation's (issue #1037): a church's services, the team changing them
+const orgRow = [{ date: day(-140), title: `Plays Hymn ${stamp}` }];
+const noOrg = await asLead.call("record_plays", { teamId: team.id, plays: orgRow, asSets: true, organizationSets: true });
+check("organizationSets: refused for a team in no organisation", noOrg.isError, noOrg.text.slice(0, 200));
+await call(admin, "PUT", "/admin/organizations/settings", { mode: "MULTI", anyoneCreates: true, reviewRequests: false });
+const church = await api(lead, "POST", "/organizations", { name: `Plays church ${stamp}` });
+await call(lead, "PUT", `/teams/${team.id}/organization`, { organizationId: church.id });
+const orgSets = await asLead.call("record_plays", { teamId: team.id, plays: orgRow, asSets: true, organizationSets: true });
+const churchSet = sql(`select id from "Setlist" where "ownerOrganizationId"='${church.id}' and "eventDate"='${day(-140)}' and "playImportId" is not null`);
+check(
+  "…else the past set is the organisation's, the team changing it",
+  !orgSets.isError && orgSets.data?.setsMade === 1 && !!churchSet && sql(`select string_agg("teamId", ',') from "SetEditorTeam" where "setlistId"='${churchSet}'`) === team.id,
+  orgSets.text.slice(0, 300),
+);
+check("…its play still the team's", sql(`select "teamId" from "SongPlay" where "setlistId"='${churchSet}'`) === team.id);
+const orgUndone = await asLead.call("undo_play_import", { importId: orgSets.data?.importId });
+check("…and taken back with its batch", !orgUndone.isError && orgUndone.data?.setsRemoved === 1 && !sql(`select id from "Setlist" where id='${churchSet}'`), orgUndone.text);
+
 // --- Listing and taking back
 const listed = await asLead.call("list_play_imports", { teamId: team.id });
 check("list_play_imports shows the batch: by whom, through which app, how many, which days", listed.data?.imports?.[0]?.id === written.data?.importId && listed.data.imports[0].plays === 4 && listed.data.imports[0].viaApp === "Plays Agent" && listed.data.imports[0].from === day(-70), listed.text.slice(0, 400));

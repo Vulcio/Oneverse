@@ -11,7 +11,7 @@ Choose **Sets** > **New set**:
 
 - **Date** (optional) - unless you give it a name, the set is called by its date.
 - **Name** (optional) - "Sunday service", "Youth night".
-- **Owner** - **Just me**, or a team you're an admin of. A team set is seen by the team's members and changed by its admins. A set made for a date of a calendar is also changed by the team's leaders that date (see [Who edits a date's set](/sets/#who-edits-a-dates-set)).
+- **Owner** - **Just me**, or a team you're an admin of. A team set is seen by the team's members and changed by its admins. A church service can belong to the organisation instead (see [An organisation's set](/sets/#an-organisations-set)). A set made for a date of a calendar is also changed by the team's leaders that date (see [Who edits a date's set](/sets/#who-edits-a-dates-set)).
 
 ### Who edits a date's set
 
@@ -306,3 +306,16 @@ The link works until you press **Turn off**; opened again after that, **Public l
 ## Moving a set to a team, or back
 
 Change the **Owner** under **Details**. When a personal set moves to a team, your personal songs in it stay: they're shared read-only with the team and labelled as yours. A team admin can **Ask for this song**, and you can **Give to team** - the song then becomes the team's.
+
+## An organisation's set
+
+A church service - the Sunday service, a public event at church - can belong to the organisation rather than to one team. The other sets stay the teams' and people's.
+
+- Everyone in the organisation can open it, from its link or its date; nobody outside it, unless it's shared with them.
+- It names the **Teams that change it**: their admins change it, and it's in their members' sets. The leaders of a date it was made for change it too, as for any date's set (see [Who edits a date's set](/sets/#who-edits-a-dates-set)).
+- The organisation's admins, and anyone with the **Manage organisation sets** right (see [Its own roles](/organizations/#its-own-roles)), give a set to it: under **Details**, pick **Owner** - the organisation, "(everyone in it)" - and confirm. Its team goes on changing it. They choose its teams with the boxes under **Teams that change it**, then **Save teams**; they also give it back to a team or delete it. Those who only change it don't.
+- A date of an [organisation's event](/organizations/#events) has one set for all its groups: it's the organisation's, changed by the first group that edits it and uses Songverse.
+
+It takes the catalogue's songs, the organisation's songs and the songbooks everyone in it reads. A song of your team's or your own that you add is read in it by everyone who opens the set, labelled as shared by you, for as long as you can see it. It plays its teams' versions of a song.
+
+An AI app can make one with **create_set**, and record a church's past services as its sets (see [AI apps](/ai-apps/)).

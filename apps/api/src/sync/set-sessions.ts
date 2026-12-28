@@ -159,7 +159,7 @@ export class SetSessions {
       connection.watchingSet = null;
       return;
     }
-    const set = typeof setId === "string" ? await this.prisma.client.setlist.findUnique({ where: { id: setId }, select: { id: true, ownerUserId: true, ownerTeamId: true } }) : null;
+    const set = typeof setId === "string" ? await this.prisma.client.setlist.findUnique({ where: { id: setId }, select: { id: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } }) : null;
     const access = set ? await this.access.access(connection.user!, set) : null;
     if (!set || !access?.canView) return this.hub.send(connection, { type: "error", code: "not-found", message: "Set not found" });
     connection.watchingSet = set.id;
@@ -204,7 +204,7 @@ export class SetSessions {
     if (connection.setId) await this.leaveSet(connection);
     // The person's too: another account can't claim someone's device by its id.
     connection.device = typeof deviceId === "string" && SYNC_DEVICE_ID.test(deviceId) ? `d:${connection.user!.id}:${deviceId}` : undefined;
-    const set = typeof setId === "string" ? await this.prisma.client.setlist.findUnique({ where: { id: setId }, select: { id: true, ownerUserId: true, ownerTeamId: true } }) : null;
+    const set = typeof setId === "string" ? await this.prisma.client.setlist.findUnique({ where: { id: setId }, select: { id: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } }) : null;
     const access = set ? await this.access.access(connection.user!, set) : null;
     if (!set || !access?.canView) return this.hub.send(connection, { type: "error", code: "not-found", message: "Set not found" });
     connection.setId = set.id;
@@ -241,7 +241,7 @@ export class SetSessions {
     connection.accessCheckedAt = Date.now();
     const [user, set] = await Promise.all([
       this.prisma.client.user.findUnique({ where: { id: connection.user!.id }, select: { bannedAt: true, deletedAt: true } }),
-      this.prisma.client.setlist.findUnique({ where: { id: setId }, select: { id: true, ownerUserId: true, ownerTeamId: true } }),
+      this.prisma.client.setlist.findUnique({ where: { id: setId }, select: { id: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } }),
     ]);
     const access = user && !user.bannedAt && !user.deletedAt && set ? await this.access.access(connection.user!, set) : null;
     if (access?.canView) {

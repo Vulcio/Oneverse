@@ -8,6 +8,7 @@ import { currentAgent } from "../agents/agent-context.js";
 import { SongRequestLibraryService } from "../setlists/song-request-library.service.js";
 import { SongbooksService } from "../songbooks/songbooks.service.js";
 import { songverseAccess } from "../access/songverse-access.js";
+import { organizationSetManagerOf } from "../roles/capabilities.js";
 
 /** The most plays one import takes. */
 export const PLAYS_PER_IMPORT = 200;
@@ -105,6 +106,13 @@ export class PlaysService {
     return team;
   }
 
+  /** The team's organisation, when the user makes its sets (issue #1037): one of its admins, a role's canManageOrganizationSets, a global admin. */
+  private async assertManagesSetsOf(user: AuthenticatedUser, organizationId: string | null): Promise<string> {
+    if (!organizationId) throw new BadRequestException(["organizationSets: this team isn't part of an organisation"]);
+    if (user.isGlobalAdmin || (await this.access.organizationRoles(user.id)).get(organizationId) === "ADMIN" || (await organizationSetManagerOf(this.prisma.client, user.id, [organizationId])).has(organizationId)) return organizationId;
+    throw new ForbiddenException("Only the organisation's admins, or a role that manages its sets, make its sets");
+  }
+
   /**
    * Imports past plays for a team: each row's song found among those the
    * person can see (by id, else CCLI number, else the exact title, and the
@@ -114,10 +122,18 @@ export class PlaysService {
    * each row would be. Unmatched rows are kept by their title unless
    * `skipUnmatched`, so a song added later still knows it was sung.
    */
-  async importPlays(user: AuthenticatedUser, teamId: string, rows: PlayRow[], options: { dryRun?: boolean; skipUnmatched?: boolean; requestMissing?: boolean; startFromCatalog?: boolean; asSets?: boolean; note?: string } = {}) {
+  async importPlays(
+    user: AuthenticatedUser,
+    teamId: string,
+    rows: PlayRow[],
+    options: { dryRun?: boolean; skipUnmatched?: boolean; requestMissing?: boolean; startFromCatalog?: boolean; asSets?: boolean; organizationSets?: boolean; note?: string } = {},
+  ) {
     const team = await this.assertRuns(user, teamId);
     // A past set is the team's (issue #1033): only a team that uses Songverse owns sets.
     if (options.asSets) await this.access.assertSongverseTeam(teamId);
+    // Or its organisation's (issue #1037), the team changing it: for who manages the organisation's sets.
+    if (options.organizationSets && !options.asSets) throw new BadRequestException(["organizationSets is only with asSets"]);
+    const setsOrganization = options.organizationSets ? await this.assertManagesSetsOf(user, team.organizationId) : null;
     if (rows.length === 0) throw new BadRequestException(["plays must have at least one row"]);
     if (rows.length > PLAYS_PER_IMPORT) throw new BadRequestException([`plays must have at most ${PLAYS_PER_IMPORT} rows: send the rest in another import`]);
     const today = isoDate(new Date(startOfTodayUtc()));
@@ -293,7 +309,7 @@ export class PlaysService {
         const requestId = await this.requests.fromPlays(tx, user.id, teamId, { title: one.title, artist: one.artist, note });
         if (requestId) for (const row of one.rows) requestOf.set(row, requestId);
       }
-      const setOf = options.asSets ? await this.pastSets(tx, user, teamId, created.id, toWrite, requestOf) : new Map<number, string>();
+      const setOf = options.asSets ? await this.pastSets(tx, user, { teamId, organizationId: setsOrganization }, created.id, toWrite, requestOf) : new Map<number, string>();
       await tx.songPlay.createMany({
         data: toWrite.map((result) => ({ ...result.data!, teamId, source: "IMPORT" as const, importId: created.id, songRequestId: requestOf.get(result) ?? null, setlistId: setOf.get(result.data!.date.getTime()) ?? null })),
       });
@@ -312,14 +328,18 @@ export class PlaysService {
   private async pastSets(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUser,
-    teamId: string,
+    { teamId, organizationId }: { teamId: string; organizationId: string | null },
     importId: string,
     rows: { row: number; data?: { songVersionId: string | null; title: string; date: Date; position: number | null }; asked?: { artist: string | null } }[],
     requestOf: Map<unknown, string>,
   ): Promise<Map<number, string>> {
     const byDate = new Map<number, typeof rows>();
     for (const row of rows) byDate.set(row.data!.date.getTime(), [...(byDate.get(row.data!.date.getTime()) ?? []), row]);
-    const taken = await tx.setlist.findMany({ where: { ownerTeamId: teamId, eventDate: { in: [...byDate.keys()].map((time) => new Date(time)) } }, select: { eventDate: true } });
+    // A date the team has a set on already, or its organisation, when the sets are the organisation's.
+    const taken = await tx.setlist.findMany({
+      where: { OR: [{ ownerTeamId: teamId }, ...(organizationId ? [{ ownerOrganizationId: organizationId }] : [])], eventDate: { in: [...byDate.keys()].map((time) => new Date(time)) } },
+      select: { eventDate: true },
+    });
     const takenDays = new Set(taken.map((set) => set.eventDate!.getTime()));
     const setOf = new Map<number, string>();
     for (const [time, dayRows] of byDate) {
@@ -333,7 +353,12 @@ export class PlaysService {
         return [{ kind: "REQUEST" as const, request: { title: row.data!.title, ...(row.asked?.artist && { artist: row.asked.artist }) }, requestedByUserId: user.id, songRequestId }];
       });
       const set = await tx.setlist.create({
-        data: { ownerTeamId: teamId, eventDate: new Date(time), playImportId: importId, songRequestCount: items.filter((item) => item.kind === "REQUEST").length },
+        data: {
+          ...(organizationId ? { ownerOrganizationId: organizationId, editorTeams: { create: [{ teamId }] } } : { ownerTeamId: teamId }),
+          eventDate: new Date(time),
+          playImportId: importId,
+          songRequestCount: items.filter((item) => item.kind === "REQUEST").length,
+        },
         select: { id: true },
       });
       if (items.length) await tx.setlistItem.createMany({ data: items.map((item, position) => ({ ...item, setlistId: set.id, position })) });

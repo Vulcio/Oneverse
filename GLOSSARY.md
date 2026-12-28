@@ -143,7 +143,7 @@ Who something is open to besides those who own it, by name: a person, a team or 
 _Avoid_: guest (someone who joined a set by its share link), invite
 
 **Set**:
-An ordered list of items prepared for one occasion, owned by a person or a team. In French, "déroulé" (issue #672; "liste de chants" before).
+An ordered list of items prepared for one occasion, owned by a person, a team or an organisation (a church service, issue #1037, changed by the teams it names). In French, "déroulé" (issue #672; "liste de chants" before).
 _Avoid_: setlist, playlist, service order
 
 **Set media** (a set's own photos, video or audio):

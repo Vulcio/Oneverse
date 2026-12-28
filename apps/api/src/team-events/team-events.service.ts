@@ -861,11 +861,14 @@ export class TeamEventsService {
     // An event without sets (issue #523): its dates have none. A group that only plans has them too (issue #531): sets aren't only songs.
     if (!event.withSet) return null;
     return this.prisma.client.$transaction(async (tx) => {
-      // An organisation's date: one set for all its groups (issue #578), owned by the first that edits it.
+      // An organisation's date: one set for all its groups (issue #578), the organisation's (issue #1037), changed by the first that edits it.
       const shared = event.organizationEventId ? await this.sharedSet(tx, event.organizationEventId, event.id, date) : null;
+      const owner = shared?.organizationId
+        ? { ownerOrganizationId: shared.organizationId, ...(shared.editorTeamId && { editorTeams: { create: [{ teamId: shared.editorTeamId }] } }) }
+        : { ownerTeamId: event.teamId };
       const setlistId =
         shared?.setlistId ??
-        (await tx.setlist.create({ data: { ownerTeamId: shared?.ownerTeamId ?? event.teamId, name: row?.title || event.title, eventDate: day(date), segments: { create: await this.usualSegments(tx, event.typeId) } } })).id;
+        (await tx.setlist.create({ data: { ...owner, name: row?.title || event.title, eventDate: day(date), segments: { create: await this.usualSegments(tx, event.typeId) } } })).id;
       await tx.teamEventDate.upsert({
         where: { eventId_date: { eventId: event.id, date: day(date) } },
         create: { eventId: event.id, date: day(date), setlistId, setCreatedAt: new Date() },
@@ -885,9 +888,10 @@ export class TeamEventsService {
   }
 
   /**
-   * The set another group of the organisation's event has for the date, or
-   * which group owns a new one: the first that edits it and uses Songverse,
-   * else the first that uses Songverse (issue #578; ADR 0004, sets stay a team's).
+   * The set another group of the organisation's event has for the date, or,
+   * for a new one, the organisation that owns it (issue #1037, ADR 0020) and
+   * the group that changes it: the first that edits it and uses Songverse,
+   * else the first that uses Songverse (issue #578).
    */
   private async sharedSet(tx: Prisma.TransactionClient, organizationEventId: string, eventId: string, date: string) {
     const groups = await tx.teamEvent.findMany({
@@ -896,10 +900,11 @@ export class TeamEventsService {
       select: { id: true, teamId: true, editsSet: true, team: { select: { usesSongverse: true } }, dates: { where: { date: day(date) }, select: { setlistId: true, editsSet: true } } },
     });
     const linked = groups.find((group) => group.id !== eventId && group.dates[0]?.setlistId);
-    if (linked) return { setlistId: linked.dates[0]!.setlistId!, ownerTeamId: null };
-    const owner =
+    if (linked) return { setlistId: linked.dates[0]!.setlistId!, organizationId: null, editorTeamId: null };
+    const editor =
       groups.find((group) => group.team.usesSongverse && (group.dates[0]?.editsSet ?? group.editsSet)) ?? groups.find((group) => group.team.usesSongverse);
-    return { setlistId: null, ownerTeamId: owner?.teamId ?? null };
+    const { organizationId } = await tx.organizationEvent.findUniqueOrThrow({ where: { id: organizationEventId }, select: { organizationId: true } });
+    return { setlistId: null, organizationId, editorTeamId: editor?.teamId ?? null };
   }
 
   /** The sets of an event's dates from today to its team's `setsAheadWeeks` ahead. Returns how many were made. */

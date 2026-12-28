@@ -937,7 +937,7 @@ export class ScreensService {
   }
 
   private async canPresent(user: AuthenticatedUser, setlistId: string): Promise<boolean> {
-    const set = await this.prisma.client.setlist.findUnique({ where: { id: setlistId }, select: { id: true, ownerUserId: true, ownerTeamId: true } });
+    const set = await this.prisma.client.setlist.findUnique({ where: { id: setlistId }, select: { id: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     return !!set && (await this.access.access(user, set)).canEdit;
   }
 

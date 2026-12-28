@@ -11,7 +11,7 @@ Choisissez **Déroulés** > **Nouveau déroulé** :
 
 - **Date (facultatif)** - sans nom, le déroulé porte le nom de sa date.
 - **Nom (facultatif)** - « Culte du dimanche », « Soirée jeunes ».
-- **Propriétaire** - **Moi seulement**, ou une équipe dont vous êtes administrateur. Un déroulé d'équipe est vu par ses membres et modifié par ses administrateurs. Un déroulé fait pour une date d'un calendrier est aussi modifié par les responsables de l'équipe ce jour-là (voir [Qui modifie le déroulé d'une date](/fr/sets/#qui-modifie-le-déroulé-dune-date)).
+- **Propriétaire** - **Moi seulement**, ou une équipe dont vous êtes administrateur. Un déroulé d'équipe est vu par ses membres et modifié par ses administrateurs. Un culte peut appartenir à l'organisation à la place (voir [Le déroulé d'une organisation](/fr/sets/#le-déroulé-dune-organisation)). Un déroulé fait pour une date d'un calendrier est aussi modifié par les responsables de l'équipe ce jour-là (voir [Qui modifie le déroulé d'une date](/fr/sets/#qui-modifie-le-déroulé-dune-date)).
 
 ### Qui modifie le déroulé d'une date
 
@@ -306,3 +306,16 @@ Le lien marche jusqu'à ce que vous appuyiez sur **Désactiver** ; rouvert ensui
 ## Passer un déroulé à une équipe, ou l'inverse
 
 Changez le **Propriétaire** dans **Détails**. Quand un déroulé personnel passe à une équipe, vos chants personnels y restent : ils sont partagés en lecture seule avec l'équipe et indiqués comme les vôtres. Un administrateur de l'équipe peut **Demander ce chant**, et vous pouvez le **Céder à l'équipe** - le chant devient alors celui de l'équipe.
+
+## Le déroulé d'une organisation
+
+Un culte - le culte du dimanche, un événement public à l'église - peut appartenir à l'organisation plutôt qu'à une équipe. Les autres déroulés restent ceux des équipes et des personnes.
+
+- Tous les membres de l'organisation peuvent l'ouvrir, par son lien ou sa date ; personne en dehors, sauf s'il leur est partagé.
+- Il nomme les **Équipes qui le modifient** : leurs administrateurs le modifient, et il apparaît dans les déroulés de leurs membres. Les responsables d'une date pour laquelle il a été fait le modifient aussi, comme pour tout déroulé d'une date (voir [Qui modifie le déroulé d'une date](/fr/sets/#qui-modifie-le-déroulé-dune-date)).
+- Les administrateurs de l'organisation, et quiconque a le droit **Gérer les déroulés de l'organisation** (voir [Ses rôles propres](/fr/organizations/#ses-rôles-propres)), lui donnent un déroulé : dans **Détails**, choisissez comme **Propriétaire** l'organisation, « (tous ses membres) », et confirmez. Son équipe continue de le modifier. Ils choisissent ses équipes avec les cases sous **Équipes qui le modifient**, puis **Enregistrer les équipes** ; ils le rendent aussi à une équipe ou le suppriment. Ceux qui ne font que le modifier ne le peuvent pas.
+- Une date d'un [événement de l'organisation](/fr/organizations/#événements) a un seul déroulé pour tous ses groupes : celui de l'organisation, modifié par le premier groupe qui le modifie et utilise Songverse.
+
+Il accueille les chants du catalogue, ceux de l'organisation et les recueils que tous ses membres lisent. Un chant de votre équipe ou à vous que vous y ajoutez est lu par tous ceux qui ouvrent le déroulé, indiqué comme partagé par vous, tant que vous pouvez le voir. Il joue les versions d'un chant de ses équipes.
+
+Une application d'IA peut en créer un avec **create_set**, et enregistrer les cultes passés d'une église comme ses déroulés (voir [Applications d'IA](/fr/ai-apps/)).

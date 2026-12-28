@@ -637,7 +637,7 @@ export class QuizRunsService {
 
   /** Whether they may run a set's screens: its editors, or a role's canOperateScreens on its team (as Live has it). */
   private async runsScreensOf(user: AuthenticatedUser, setId: string): Promise<boolean> {
-    const set = await this.prisma.client.setlist.findUnique({ where: { id: setId }, select: { id: true, ownerUserId: true, ownerTeamId: true } });
+    const set = await this.prisma.client.setlist.findUnique({ where: { id: setId }, select: { id: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     if (!set) return false;
     if ((await new SetlistAccessService(this.prisma, this.access).access(user, set)).canEdit) return true;
     return (await capabilitiesIn(this.prisma.client, user.id, set.ownerTeamId)).canOperateScreens;

@@ -116,8 +116,12 @@ in, or several (issue #241, Planiverse; Admin > Organisations,
 Songverse working the same without them. A team may be part of one
 (`Team.organizationId`); a team's members are always its organisation's
 members - add people to a team's organisation with `joinTeamOrganization()`
-wherever they join a team. Sets, arrangements, tags and files stay owned by
-people and teams; an organisation owns only songbooks and the songs given to
+wherever they join a team. Arrangements, tags and files stay owned by
+people and teams; an organisation owns only its services' sets
+(`Setlist.ownerOrganizationId`, issue #1037, ADR 0020: read by all its members,
+changed by the teams it names in `SetEditorTeam`, managed by its admins and
+`canManageOrganizationSets`; an organisation's event's set is one, and a set
+read for its rights selects `ownerOrganizationId` with its other owners), songbooks and the songs given to
 them (issue #620, ADR 0014: `OwnershipScope.ORGANIZATION`, read by all its
 members - or, for a songbook its admins keep to some teams (`Songbook.readers`, issue #665, ADR 0016),
 by those teams, with its songs in no songbook everyone reads - changed by its admins and its songbooks' editing teams' admins,

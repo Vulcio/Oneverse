@@ -1,7 +1,8 @@
 # Organisations group teams; they never own songs or sets
 
 Superseded in part by [0014](0014-organisations-own-their-songbooks.md) (2026-12-01): an organisation now owns
-songbooks and the songs given to them. Sets and arrangements stay people's and teams'.
+songbooks and the songs given to them. Superseded in part by [0020](0020-organisations-own-their-services-sets.md)
+(2026-12-28): an organisation owns the sets of its services. Arrangements stay people's and teams'.
 
 An organisation (#241) is made of teams, and its "groups" are ordinary teams (a team may be part of one organisation
 and sit under another team), not a model of their own, so everything a team does works inside an organisation

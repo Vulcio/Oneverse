@@ -39,6 +39,9 @@ export interface SetlistSummary {
   /** Null for a personal set. */
   teamId: string | null;
   teamName: string | null;
+  /** An organisation's set (issue #1037), a church service everyone in it reads: its organisation. Left out by an older API. */
+  organizationId?: string | null;
+  organizationName?: string | null;
   /** Whose personal set it is; null for a team set. */
   ownerName: string | null;
   itemCount: number;
@@ -184,6 +187,10 @@ export interface SetlistDetail extends SetlistSummary {
   myEditRequest?: { id: string; status: SetEditRequestStatus } | null;
   /** For its editors (issue #621): songs it may ask for - its organisation's limit, null none - and how many it asked; null for others. */
   songRequests?: { limit: number | null; count: number } | null;
+  /** An organisation's set (issue #1037): the teams of it that change it. */
+  editorTeams?: { id: string; name: string }[];
+  /** For who manages it: the organisations whose sets they manage, with their teams - where it can go, and who may change it (issue #1037). */
+  organizations?: { id: string; name: string; teams: { id: string; name: string }[] }[];
 }
 
 export type SetEditRequestStatus = "PENDING" | "GRANTED" | "DECLINED";

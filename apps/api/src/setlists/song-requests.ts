@@ -6,7 +6,7 @@ import { NotificationsService } from "../notifications/notifications.service.js"
 import { PrismaService } from "../prisma/prisma.service.js";
 import { SetlistAccessService } from "./setlist-access.service.js";
 
-type SetNamed = { id: string; ownerTeamId: string | null };
+type SetNamed = { id: string; ownerTeamId: string | null; ownerOrganizationId?: string | null };
 
 /**
  * Songs asked for in a set (issue #621): someone planning it - a host in the
@@ -38,6 +38,8 @@ export class SongRequests {
 
   /** The set's organisation's limit: its team's organisation, or its dates' teams'. */
   async limitOf(set: SetNamed): Promise<number | null> {
+    // An organisation's set (issue #1037): its own.
+    if (set.ownerOrganizationId) return (await this.prisma.client.organization.findUnique({ where: { id: set.ownerOrganizationId }, select: { songRequestsPerSet: true } }))?.songRequestsPerSet ?? null;
     const teamIds = set.ownerTeamId ? [set.ownerTeamId] : (await this.sets.datesOf(set.id)).map((date) => date.teamId);
     if (teamIds.length === 0) return null;
     const team = await this.prisma.client.team.findFirst({ where: { id: { in: teamIds }, organizationId: { not: null } }, select: { organization: { select: { songRequestsPerSet: true } } } });

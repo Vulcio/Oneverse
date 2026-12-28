@@ -161,7 +161,8 @@ Ses administrateurs créent des rôles à elle sous **Rôles** sur sa page, avec
 - **Garder des fichiers dans son propre stockage**, avec un **Stockage (Mo)** facultatif : ce que chaque titulaire peut garder dans son bucket, sinon la valeur par défaut sous **Stockage propre** ;
 - **Importer des fichiers audio** et **Garder les originaux sans perte**, pour les chants de ses équipes gardés dans son propre stockage ;
 - **Séparer des enregistrements en pistes**, sur son propre serveur Songverse Sonic (voir [Votre propre serveur de séparation](/fr/sonic/)), avec ses propres **Séparations par personne sur 30 jours** ou, vide, celle du serveur ;
-- gérer, avancer, orienter et administrer les écrans de ses équipes.
+- gérer, avancer, orienter et administrer les écrans de ses équipes ;
+- **Gérer les déroulés de l'organisation** : créer ses déroulés, lui en donner ou les rendre à une équipe, les supprimer et choisir les équipes qui les modifient, comme ses administrateurs (voir [Le déroulé d'une organisation](/fr/sets/#le-déroulé-dune-organisation)).
 
 Cochez qui a chacun sous le rôle. Un rôle qui garde des fichiers peut aussi être donné à des **équipes entières** : leurs membres l'ont, et son palier de stockage est la part de l'équipe. Ses noms sont les siens ; les administrateurs de ce serveur ne les voient pas dans Administration > Rôles, et ils ne valent nulle part ailleurs. Les administrateurs d'une équipe créent aussi des rôles à elle, pour son propre serveur Sonic et ses écrans (voir [Équipes](/fr/teams/#rôles-dans-léquipe)).
 

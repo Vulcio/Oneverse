@@ -120,11 +120,15 @@ export class SetlistsService {
       select: { teamId: true, role: true },
     });
     const memberTeamIds = memberships.map((m) => m.teamId);
+    const organizationsRun = await this.sets.organizationsWhoseSetsTheyManage(user);
     const rows = await this.prisma.client.setlist.findMany({
       where: {
         OR: [
           { ownerUserId: user.id },
           { ownerTeamId: { in: memberTeamIds } },
+          // An organisation's set (issue #1037): in the lists of the teams that change it, and of who manages its sets.
+          { editorTeams: { some: { teamId: { in: memberTeamIds } } } },
+          { ownerOrganizationId: { in: organizationsRun } },
           // An organisation's date: one set for all its groups (issue #578).
           { eventDates: { some: { event: { teamId: { in: memberTeamIds } } } } },
           // One of its segments is given to a team of theirs (issue #887).
@@ -136,6 +140,7 @@ export class SetlistsService {
       },
       include: {
         ownerTeam: { select: { name: true } },
+        ownerOrganization: { select: { name: true } },
         eventDates: { select: { id: true, eventId: true, date: true, event: { select: { teamId: true, timeZone: true } } } },
         ownerUser: { select: { displayName: true } },
         guests: { where: { userId: user.id }, select: { id: true } },
@@ -164,7 +169,7 @@ export class SetlistsService {
 
     return sortForDisplay(rows).map((set) => {
       const date = dateOf(set);
-      const isGuest = set.ownerUserId !== user.id && !(set.ownerTeamId && memberTeams.has(set.ownerTeamId)) && !set.eventDates.some((d) => memberTeams.has(d.event.teamId)) && access.get(set.id)?.isGuest !== false;
+      const isGuest = set.ownerUserId !== user.id && !(set.ownerTeamId && memberTeams.has(set.ownerTeamId)) && !set.ownerOrganizationId && !set.eventDates.some((d) => memberTeams.has(d.event.teamId)) && access.get(set.id)?.isGuest !== false;
       return {
         ...summarize(set),
         itemCount: set._count.items,
@@ -200,7 +205,7 @@ export class SetlistsService {
     const today = formatDate(new Date(startOfTodayUtc()));
     const sets = (await this.list(user)).filter((set) => set.canEdit && !set.past && (set.eventDate === null || set.eventDate >= today));
     const owners = new Map(
-      (await this.prisma.client.setlist.findMany({ where: { id: { in: sets.map((set) => set.id) } }, select: { id: true, ownerUserId: true, ownerTeamId: true } })).map((set) => [set.id, set]),
+      (await this.prisma.client.setlist.findMany({ where: { id: { in: sets.map((set) => set.id) } }, select: { id: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } })).map((set) => [set.id, set]),
     );
     const rights = await this.sets.accessAll(user, [...owners.values()]);
     const holding = new Set(
@@ -232,7 +237,7 @@ export class SetlistsService {
       ? await this.prisma.client.setlistItem.findMany({
           where: {
             songVersion: { workId: { in: workIds } },
-            setlist: { ownerTeamId: teamId, eventDate: { gte: new Date(today - team.repeatWeeks * 7 * DAY_MS), lt: new Date(today) }, ...(exceptSetId && { id: { not: exceptSetId } }) },
+            setlist: { OR: [{ ownerTeamId: teamId }, { editorTeams: { some: { teamId } } }], eventDate: { gte: new Date(today - team.repeatWeeks * 7 * DAY_MS), lt: new Date(today) }, ...(exceptSetId && { id: { not: exceptSetId } }) },
           },
           select: { setlistId: true, setlist: { select: { eventDate: true } }, songVersion: { select: { workId: true } } },
         })
@@ -255,18 +260,24 @@ export class SetlistsService {
     if (eventDate && eventDate.getTime() < startOfTodayUtc() - DAY_MS) {
       throw new BadRequestException("A new set's date can't be in the past");
     }
+    if (dto.teamId && dto.organizationId) throw new BadRequestException(["A set belongs to a team or to an organisation, not both"]);
+    if (dto.editorTeamIds && !dto.organizationId) throw new BadRequestException(["editorTeamIds is only for an organisation's set"]);
     if (dto.teamId) await this.sets.assertTeamAdmin(user, dto.teamId);
+    if (dto.organizationId) await this.sets.assertManagesOrganizationSets(user, dto.organizationId);
+    const editorTeamIds = dto.organizationId ? await this.sets.organizationTeams(dto.organizationId, dto.editorTeamIds ?? []) : [];
     const set = await this.prisma.client.setlist.create({
       data: {
         name: dto.name || null,
         eventDate,
-        ownerUserId: dto.teamId ? null : user.id,
+        ownerUserId: dto.teamId || dto.organizationId ? null : user.id,
         ownerTeamId: dto.teamId ?? null,
+        ownerOrganizationId: dto.organizationId ?? null,
+        ...(editorTeamIds.length && { editorTeams: { create: editorTeamIds.map((teamId) => ({ teamId })) } }),
       },
-      include: { ownerTeam: { select: { name: true } },
+      include: { ownerTeam: { select: { name: true } }, ownerOrganization: { select: { name: true } },
         eventDates: { select: { id: true }, take: 1 }, ownerUser: { select: { displayName: true } } },
     });
-    return { ...summarize(set), itemCount: 0, canEdit: true, isGuest: false };
+    return { ...summarize(set), itemCount: 0, canEdit: true, canManage: true, isGuest: false };
   }
 
   async findOne(user: AuthenticatedUser, setlistId: string) {
@@ -275,6 +286,7 @@ export class SetlistsService {
       where: { id: setlistId },
       include: {
         ownerTeam: { select: { name: true } },
+        ownerOrganization: { select: { name: true } },
         eventDates: { select: { id: true }, take: 1 },
         ownerUser: { select: { displayName: true } },
         items: { orderBy: { position: "asc" }, include: ITEM_INCLUDE },
@@ -319,7 +331,10 @@ export class SetlistsService {
     const pendingBySong = new Map(pending.map((request) => [request.songVersionId, request.id]));
 
     // A team set: how often each song was played in the team's other sets lately (issue #335).
-    const playsOf = set.ownerTeamId ? await this.recentPlays(set.ownerTeamId, [...new Set(songItems.map((item) => item.songVersion.workId))], set.id) : null;
+    // An organisation's (issue #1037): in the first team's that changes it.
+    const editorTeams = set.ownerOrganizationId ? await this.prisma.client.setEditorTeam.findMany({ where: { setlistId: set.id }, orderBy: { createdAt: "asc" }, select: { team: { select: { id: true, name: true } } } }) : [];
+    const playsTeam = set.ownerTeamId ?? editorTeams[0]?.team.id;
+    const playsOf = playsTeam ? await this.recentPlays(playsTeam, [...new Set(songItems.map((item) => item.songVersion.workId))], set.id) : null;
 
     // Where each song is in the viewer's numbered songbooks: "JEM 855 · JEM3" (issue #55).
     const referencesBySong = await this.songbookReferences(user, songIdsOf(set.items));
@@ -343,6 +358,10 @@ export class SetlistsService {
       canLeave: access.isGuest && (await this.sets.ownInvitations(user.id, set.id)),
       canAskToEdit,
       myEditRequest,
+      // An organisation's set (issue #1037): the teams that change it.
+      ...(set.ownerOrganizationId && { editorTeams: editorTeams.map((row) => row.team) }),
+      // Who may give it to an organisation, or choose its teams: the organisations whose sets they manage, with their teams.
+      ...(access.canManage && { organizations: await this.organizationChoices(user, set.ownerOrganizationId) }),
       // Songs it may still ask for (issue #621): its organisation's limit (null none) and how many were asked.
       songRequests: edits ? { limit: await this.songRequests.limitOf(set), count: set.songRequestCount } : null,
       // Its segments (issue #887), the empty ones too.
@@ -406,9 +425,24 @@ export class SetlistsService {
       const current = (await this.prisma.client.setlist.findUnique({ where: { id: setlistId }, select: { eventDate: true } }))?.eventDate?.toISOString().slice(0, 10) ?? null;
       if ((dto.eventDate || null) !== current) throw new BadRequestException(["eventDate follows the event's date: move the date on the calendar instead"]);
     }
-    if (dto.teamId !== undefined && dto.teamId !== set.ownerTeamId) {
+    if (dto.teamId !== undefined && dto.organizationId !== undefined) throw new BadRequestException(["A set belongs to a team or to an organisation, not both"]);
+    if (dto.organizationId !== undefined && dto.organizationId !== set.ownerOrganizationId) {
       await this.sets.findManageable(user, setlistId);
-      await this.moveTo(user, set, dto.teamId);
+      await this.sets.assertManagesOrganizationSets(user, dto.organizationId);
+      // Its team goes on changing it, unless it's told which do.
+      const editors = await this.sets.organizationTeams(dto.organizationId, dto.editorTeamIds ?? (set.ownerTeamId ? [set.ownerTeamId] : []));
+      await this.moveTo(user, set, { organizationId: dto.organizationId, editorTeamIds: editors });
+    } else if (dto.teamId !== undefined && (dto.teamId !== set.ownerTeamId || set.ownerOrganizationId)) {
+      await this.sets.findManageable(user, setlistId);
+      await this.moveTo(user, set, { teamId: dto.teamId });
+    } else if (dto.editorTeamIds !== undefined) {
+      if (!set.ownerOrganizationId) throw new BadRequestException(["editorTeamIds is only for an organisation's set"]);
+      await this.sets.assertManagesOrganizationSets(user, set.ownerOrganizationId);
+      const editors = await this.sets.organizationTeams(set.ownerOrganizationId, dto.editorTeamIds);
+      await this.prisma.client.$transaction([
+        this.prisma.client.setEditorTeam.deleteMany({ where: { setlistId, teamId: { notIn: editors } } }),
+        this.prisma.client.setEditorTeam.createMany({ data: editors.map((teamId) => ({ setlistId, teamId })), skipDuplicates: true }),
+      ]);
     }
     await this.prisma.client.setlist.update({
       where: { id: setlistId },
@@ -422,15 +456,21 @@ export class SetlistsService {
   }
 
   /**
-   * Hands a set to a team (`teamId`), or to the acting user as a personal
-   * set (`null`). Songs the new owner couldn't add themselves stay in it,
+   * Hands a set to a team (`teamId`), to the acting user as a personal set
+   * (`teamId: null`), or to an organisation, with the teams that change it
+   * (issue #1037). Songs the new owner couldn't add themselves stay in it,
    * marked as shared by whoever could see them - the previous owner, when
    * a personal set moves to a team - so its audience can still read them.
    * Marks no longer needed (the song is now addable anyway) are cleared.
    */
-  private async moveTo(user: AuthenticatedUser, set: SetRow, teamId: string | null): Promise<void> {
+  private async moveTo(user: AuthenticatedUser, set: SetRow, to: { teamId: string | null } | { organizationId: string; editorTeamIds: string[] }): Promise<void> {
+    const teamId = "teamId" in to ? to.teamId : null;
+    const organizationId = "organizationId" in to ? to.organizationId : null;
     if (teamId) await this.sets.assertTeamAdmin(user, teamId);
-    const next: SetRow = { id: set.id, ownerUserId: teamId ? null : user.id, ownerTeamId: teamId };
+    const next: SetRow = { id: set.id, ownerUserId: teamId || organizationId ? null : user.id, ownerTeamId: teamId, ownerOrganizationId: organizationId };
+    const editorTeamIds = "editorTeamIds" in to ? to.editorTeamIds : [];
+    // Its own arrangements (issue #752): a team's, the first that changes an organisation's set.
+    const arrangedBy = teamId ?? editorTeamIds[0] ?? null;
     const items = await this.prisma.client.setlistItem.findMany({
       where: { setlistId: set.id },
       select: { id: true, sharedByUserId: true, songVersion: { select: SONG_SELECT } },
@@ -440,11 +480,13 @@ export class SetlistsService {
     const sharer = set.ownerUserId ?? user.id;
 
     await this.prisma.client.$transaction(async (tx) => {
-      await tx.setlist.update({ where: { id: set.id }, data: { ownerUserId: next.ownerUserId, ownerTeamId: next.ownerTeamId } });
+      await tx.setlist.update({ where: { id: set.id }, data: { ownerUserId: next.ownerUserId, ownerTeamId: next.ownerTeamId, ownerOrganizationId: next.ownerOrganizationId } });
+      await tx.setEditorTeam.deleteMany({ where: { setlistId: set.id } });
+      if (editorTeamIds.length) await tx.setEditorTeam.createMany({ data: editorTeamIds.map((editor) => ({ setlistId: set.id, teamId: editor })) });
       // Its songs' own arrangements for it belong to whoever owns the set.
       await tx.arrangement.updateMany({
         where: { setlistItem: { setlistId: set.id } },
-        data: { ownerScope: teamId ? "TEAM" : "USER", ownerUserId: next.ownerUserId, ownerTeamId: next.ownerTeamId },
+        data: arrangedBy ? { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: arrangedBy } : { ownerScope: "USER", ownerUserId: next.ownerUserId ?? user.id, ownerTeamId: null },
       });
       for (const item of songItems) {
         const sharedByUserId = addable(item.songVersion) ? null : (item.sharedByUserId ?? (actorSees(item.songVersion) ? sharer : null));
@@ -460,10 +502,10 @@ export class SetlistsService {
       await tx.setlistGuest.deleteMany({
         where: {
           setlistId: set.id,
-          ...(teamId ? { user: { teamMemberships: { some: { teamId } } } } : { userId: user.id }),
+          ...(teamId ? { user: { teamMemberships: { some: { teamId } } } } : organizationId ? { user: { organizationMemberships: { some: { organizationId } } } } : { userId: user.id }),
         },
       });
-      await tx.setlistShare.deleteMany({ where: { setlistId: set.id, ...(teamId ? { teamId } : { userId: user.id }) } });
+      await tx.setlistShare.deleteMany({ where: { setlistId: set.id, ...(teamId ? { teamId } : organizationId ? { organizationId } : { userId: user.id }) } });
     });
   }
 
@@ -505,7 +547,7 @@ export class SetlistsService {
     const { set } = part;
     // A segment's team's own song (issue #887): read in the set as shared by who adds it.
     let sharedByUserId: string | null = null;
-    if (dto.songVersionId && part.byShare) sharedByUserId = await this.addedThroughShare(user, part, dto.songVersionId);
+    if (dto.songVersionId && this.sets.sharesInto(part)) sharedByUserId = await this.addedThroughShare(user, part, dto.songVersionId);
     else if (dto.songVersionId && !(await this.isAddable(set, dto.songVersionId))) {
       if (part.segments) {
         if (!(await this.prisma.client.songVersion.count({ where: { AND: [{ id: dto.songVersionId }, await this.sets.segmentSongsWhere(user, part)] } }))) throw this.notAddable(set);
@@ -581,7 +623,8 @@ export class SetlistsService {
       }
       const songVersionId = dto.songVersionId!;
       // A team set plays the team's usual arrangement of the song, if it has one.
-      const arrangementId = set.ownerTeamId ? await this.arrangements.teamDefaultId(set.ownerTeamId, songVersionId) : null;
+      const arranger = await this.arrangingTeam(set);
+      const arrangementId = arranger ? await this.arrangements.teamDefaultId(arranger, songVersionId) : null;
       await tx.setlistItem.create({
         data: { ...place, songVersionId, transposeSteps: dto.transposeSteps ?? 0, arrangementId, sharedByUserId, unplanned: !!dto.unplanned },
       });
@@ -678,16 +721,14 @@ export class SetlistsService {
       if (!next || next.workId !== current.workId) {
         throw new BadRequestException("Can only switch to another version of the same song");
       }
-      if (part.byShare) switchedBy = await this.addedThroughShare(user, part, dto.songVersionId);
+      if (this.sets.sharesInto(part)) switchedBy = await this.addedThroughShare(user, part, dto.songVersionId);
       else await this.assertAddable(set, dto.songVersionId);
     }
     // Another version plays the team's usual arrangement of it (an arrangement belongs to one version).
     const switching = dto.songVersionId !== undefined && dto.songVersionId !== itemSongId;
     const songVersionId = switching ? dto.songVersionId! : itemSongId;
     let arrangementId: string | null | undefined = switching
-      ? set.ownerTeamId
-        ? await this.arrangements.teamDefaultId(set.ownerTeamId, songVersionId)
-        : null
+      ? await this.arrangingTeam(set).then((arranger) => (arranger ? this.arrangements.teamDefaultId(arranger, songVersionId) : null))
       : undefined;
     if (dto.arrangementId !== undefined) {
       if (dto.arrangementId) await this.arrangements.assertPlayableInSet(set, songVersionId, dto.arrangementId, itemId);
@@ -873,8 +914,13 @@ export class SetlistsService {
   }
 
   private async segmentTeamsOf(user: AuthenticatedUser, set: SetRow) {
-    const ofSet = [...(set.ownerTeamId ? [set.ownerTeamId] : await this.policy.teamIds(user.id)), ...(await this.sets.datesOf(set.id)).map((date) => date.teamId)];
-    const teams = await this.prisma.client.team.findMany({ where: { OR: [{ id: { in: ofSet } }, { organization: { teams: { some: { id: { in: ofSet } } } } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+    const ofSet = [...(set.ownerTeamId ? [set.ownerTeamId] : set.ownerOrganizationId ? [] : await this.policy.teamIds(user.id)), ...(await this.sets.datesOf(set.id)).map((date) => date.teamId)];
+    const teams = await this.prisma.client.team.findMany({
+      // An organisation's set (issue #1037): its teams.
+      where: { OR: [{ id: { in: ofSet } }, { organization: { teams: { some: { id: { in: ofSet } } } } }, ...(set.ownerOrganizationId ? [{ organizationId: set.ownerOrganizationId }] : [])] },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    });
     const hidden = await this.policy.hiddenAmong(user, teams.map((team) => team.id));
     return teams.filter((team) => !hidden.has(team.id));
   }
@@ -914,6 +960,7 @@ export class SetlistsService {
       where: { id: setlistId },
       include: {
         ownerTeam: { select: { name: true } },
+        ownerOrganization: { select: { name: true } },
         eventDates: { select: { id: true }, take: 1 },
         ownerUser: { select: { displayName: true } },
         items: { orderBy: { position: "asc" }, include: ITEM_INCLUDE },
@@ -1124,7 +1171,7 @@ export class SetlistsService {
       });
     }
     // Their own, in a team's set: who could change the text changes the slides (issue #898).
-    const shared = !deck && !!set.ownerTeamId;
+    const shared = !deck && !!(set.ownerTeamId || set.ownerOrganizationId);
     deck ??= await this.decks.create(user, { name, document });
     await this.prisma.client.setlistItem.update({ where: { id: itemId }, data: { kind: "DECK", deckId: deck.id, text: Prisma.DbNull, sharedByUserId: shared ? user.id : null } });
     await announceSetChanged(setlistId);
@@ -1144,6 +1191,8 @@ export class SetlistsService {
     if (!(await hasFeature(this.prisma.client, user, "slides"))) throw new ForbiddenException({ code: "FEATURE_OFF", message: "This isn't open to you yet" });
     const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, setMedia: true } });
     if (!deck || deck.setMedia || !((await this.policy.canSeeDeck(user, deck)) || (await this.eventFiles.isForSet(user, set.id, deckId)))) throw new NotFoundException("Presentation not found");
+    // One's own in an organisation's set (issue #1037): shared with who changes it.
+    if (set.ownerOrganizationId && deck.ownerScope === "USER" && deck.ownerUserId === user.id && !teamAccess) return true;
     if (!set.ownerTeamId || deck.ownerScope !== "USER" || deck.ownerUserId !== user.id) {
       if (teamAccess) throw new BadRequestException("teamAccess is only for one of your personal songs or presentations in a team's set");
       return false;
@@ -1167,8 +1216,8 @@ export class SetlistsService {
   }
 
   /** A quiz item's quiz (issue #709), as a deck of one Quiz slide in the look of its set's team's brand kit (else its organisation's). */
-  private async itemQuiz(itemId: string, quiz: { id: string; name: string }, set: { ownerTeamId: string | null }): Promise<SetItemQuiz> {
-    const brand = await this.decks.brandOf({ ownerTeamId: set.ownerTeamId, ownerOrganizationId: null });
+  private async itemQuiz(itemId: string, quiz: { id: string; name: string }, set: { ownerTeamId: string | null; ownerOrganizationId?: string | null }): Promise<SetItemQuiz> {
+    const brand = await this.decks.brandOf({ ownerTeamId: set.ownerTeamId, ownerOrganizationId: set.ownerOrganizationId ?? null });
     const quizzes = await this.quizzes.inSet([quiz.id]);
     return { id: quiz.id, name: quiz.name, document: setItemQuizDocument(quiz.id, itemId, deckTemplateLook(brand)), files: [], brand, passages: {}, quizzes };
   }
@@ -1231,11 +1280,30 @@ export class SetlistsService {
     if (!(await this.isAddable(set, songVersionId))) throw this.notAddable(set);
   }
 
+  /** The organisations whose sets they manage (issue #1037), with their teams: where a set can go, and who may change it. */
+  private async organizationChoices(user: AuthenticatedUser, current: string | null): Promise<{ id: string; name: string; teams: { id: string; name: string }[] }[]> {
+    const ids = [...new Set([...(await this.sets.organizationsWhoseSetsTheyManage(user)), ...(current && user.isGlobalAdmin ? [current] : [])])];
+    if (ids.length === 0) return [];
+    const organizations = await this.prisma.client.organization.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true, teams: { select: { id: true, name: true }, orderBy: { name: "asc" } } },
+      orderBy: { name: "asc" },
+    });
+    return organizations;
+  }
+
+  /** Whose usual arrangements a set plays: its team's, or an organisation's set's first team's (issue #1037). */
+  private async arrangingTeam(set: SetRow): Promise<string | null> {
+    return set.ownerTeamId ?? (set.ownerOrganizationId ? ((await this.sets.editorTeamsOf(set.id))[0] ?? null) : null);
+  }
+
   private notAddable(set: SetRow): BadRequestException {
     return new BadRequestException(
-      set.ownerTeamId
-        ? "A team set can only include approved global songs, the team's own songs and songs shared with the team"
-        : "Song not found or not visible to the set's owner",
+      set.ownerOrganizationId
+        ? "Song not found, or not one you can see"
+        : set.ownerTeamId
+          ? "A team set can only include approved global songs, the team's own songs and songs shared with the team"
+          : "Song not found or not visible to the set's owner",
     );
   }
 
@@ -1351,7 +1419,9 @@ export function summarize(set: {
   name: string | null;
   eventDate: Date | null;
   ownerTeamId: string | null;
+  ownerOrganizationId?: string | null;
   ownerTeam?: { name: string } | null;
+  ownerOrganization?: { name: string } | null;
   ownerUser?: { displayName: string } | null;
   eventDates?: { id: string }[];
 }) {
@@ -1361,8 +1431,11 @@ export function summarize(set: {
     eventDate: set.eventDate ? formatDate(set.eventDate) : null,
     teamId: set.ownerTeamId,
     teamName: set.ownerTeam?.name ?? null,
+    // An organisation's set (issue #1037): a church service.
+    organizationId: set.ownerOrganizationId ?? null,
+    organizationName: set.ownerOrganization?.name ?? null,
     // Whose personal set it is, for guests.
-    ownerName: set.ownerTeamId ? null : (set.ownerUser?.displayName ?? null),
+    ownerName: set.ownerTeamId || set.ownerOrganizationId ? null : (set.ownerUser?.displayName ?? null),
     // Made for a date of the team's calendar (issue #235): shown with its date, "Morning service - 12 Oct".
     fromEvent: (set.eventDates ?? []).length > 0,
   };

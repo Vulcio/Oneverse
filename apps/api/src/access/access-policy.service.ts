@@ -275,6 +275,15 @@ export class AccessPolicyService {
     };
   }
 
+  /** An organisation's own song everyone in it reads (issues #665, #1037): in no songbook limited to some teams, or in one open to everyone. */
+  organizationSongReadableByAll(organizationId: string): Prisma.SongVersionWhereInput {
+    return {
+      ownerScope: "ORGANIZATION",
+      ownerOrganizationId: organizationId,
+      OR: [{ songbookEntries: { none: { songbook: LIMITED_SONGBOOK } } }, { songbookEntries: { some: { songbook: { ownerScope: "ORGANIZATION", ownerOrganizationId: organizationId, readers: "ORGANIZATION" } } } }],
+    };
+  }
+
   /** An organisation's songbook a team of it reads (issue #665). */
   organizationSongbookReadableByTeam(teamId: string, organizationId: string): Prisma.SongbookWhereInput {
     return { ownerScope: "ORGANIZATION", ownerOrganizationId: organizationId, OR: [{ readers: "ORGANIZATION" }, { editorTeams: { some: { teamId } } }, { shares: { some: { teamId } } }] };

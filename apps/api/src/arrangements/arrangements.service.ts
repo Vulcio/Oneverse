@@ -17,7 +17,7 @@ import type { Prisma } from "@oneverse/db";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { SetlistAccessService } from "../setlists/setlist-access.service.js";
+import { SetlistAccessService, type SetRow } from "../setlists/setlist-access.service.js";
 import { SongLinksService } from "../song-links/song-links.service.js";
 import type { CreateArrangementDto, UpdateArrangementDto } from "./dto/arrangement.dto.js";
 
@@ -35,7 +35,7 @@ const SELECT = {
   multitrackId: true,
   documentJson: true,
   updatedAt: true,
-  setlistItem: { select: { setlistId: true, setlist: { select: { id: true, ownerUserId: true, ownerTeamId: true } } } },
+  setlistItem: { select: { setlistId: true, setlist: { select: { id: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } } } },
   ownerTeam: { select: { name: true } },
   ownerUser: { select: { displayName: true } },
 } satisfies Prisma.ArrangementSelect;
@@ -149,7 +149,7 @@ export class ArrangementsService {
    */
   async forSetItem(
     user: AuthenticatedUser,
-    set: { ownerTeamId: string | null; ownerUserId: string | null },
+    set: SetRow,
     item: { id: string; songVersionId: string; arrangementId: string | null },
     name: string,
   ): Promise<string> {
@@ -170,7 +170,7 @@ export class ArrangementsService {
           songVersionId: item.songVersionId,
           name,
           setlistItemId: item.id,
-          ...(set.ownerTeamId ? { ownerScope: "TEAM", ownerTeamId: set.ownerTeamId } : { ownerScope: "USER", ownerUserId: set.ownerUserId }),
+          ...(await this.setOwner(user, set)),
           documentJson: document as object,
           // What the version it was copied from plays along to (issue #346).
           linkId: played?.linkId ?? null,
@@ -277,13 +277,13 @@ export class ArrangementsService {
    * team's own; for a personal set, its owner's and their teams'. (Anyone
    * who can open the set then sees the one it plays.)
    */
-  async choicesForSet(
-    set: { ownerTeamId: string | null; ownerUserId: string | null },
-    songVersionIds: string[],
-  ): Promise<Map<string, { id: string; name: string; isTeamDefault: boolean }[]>> {
+  async choicesForSet(set: SetRow, songVersionIds: string[]): Promise<Map<string, { id: string; name: string; isTeamDefault: boolean }[]>> {
     const owners: Prisma.ArrangementWhereInput = set.ownerTeamId
       ? { ownerScope: "TEAM", ownerTeamId: set.ownerTeamId }
-      : {
+      : set.ownerOrganizationId
+        ? // An organisation's set (issue #1037): the arrangements of the teams that change it.
+          { ownerScope: "TEAM", ownerTeamId: { in: await this.sets.editorTeamsOf(set.id) } }
+        : {
           OR: [
             { ownerScope: "USER", ownerUserId: set.ownerUserId },
             { ownerScope: "TEAM", ownerTeamId: { in: set.ownerUserId ? await this.access.teamIds(set.ownerUserId) : [] } },
@@ -301,7 +301,7 @@ export class ArrangementsService {
 
   /** Throws unless the set can play this arrangement of this song (see choicesForSet), or it's this set song's own. */
   async assertPlayableInSet(
-    set: { ownerTeamId: string | null; ownerUserId: string | null },
+    set: SetRow,
     songVersionId: string,
     arrangementId: string,
     setlistItemId: string,
@@ -311,9 +311,20 @@ export class ArrangementsService {
     const choices = (await this.choicesForSet(set, [songVersionId])).get(songVersionId) ?? [];
     if (!choices.some((choice) => choice.id === arrangementId)) {
       throw new BadRequestException(
-        set.ownerTeamId ? "A team set can only play the team's own arrangements of the song" : "Not an arrangement of this song the set's owner can use",
+        set.ownerTeamId || set.ownerOrganizationId ? "A team set can only play the team's own arrangements of the song" : "Not an arrangement of this song the set's owner can use",
       );
     }
+  }
+
+  /**
+   * Whose a set's own arrangement is: the set's team's, or its owner's; an
+   * organisation's set's (issue #1037), the first team that changes it, else
+   * whoever makes it. Who sees and changes it is the set's to say.
+   */
+  private async setOwner(user: AuthenticatedUser, set: SetRow): Promise<Pick<Prisma.ArrangementUncheckedCreateInput, "ownerScope" | "ownerTeamId" | "ownerUserId">> {
+    const teamId = set.ownerTeamId ?? (set.ownerOrganizationId ? (await this.sets.editorTeamsOf(set.id))[0] : undefined);
+    if (teamId) return { ownerScope: "TEAM", ownerTeamId: teamId };
+    return { ownerScope: "USER", ownerUserId: set.ownerUserId ?? user.id };
   }
 
   /** An arrangement as a set shows it: its document, read against the song. */
