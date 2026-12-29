@@ -56,6 +56,12 @@ export function useLibraryColumns(currentUserId: string): ColumnDef<SongVersionS
             <span className="min-w-0 flex-1 font-medium">
               {row.original.title}
               {row.original.versionName ? <span className="font-normal text-muted-foreground"> — {row.original.versionName}</span> : null}
+              {/* Other owners' copies of the same songbook catalog number it stands for (issue #1039). */}
+              {row.original.otherCopies ? (
+                <span className="block text-xs font-normal text-muted-foreground" data-testid="song-other-copies">
+                  {t("library.otherCopies", { count: row.original.otherCopies })}
+                </span>
+              ) : null}
             </span>
             {/* Into the Quick selection (issue #334). */}
             <QuickSelectToggle songVersionId={row.original.id} className="-my-1 shrink-0" />

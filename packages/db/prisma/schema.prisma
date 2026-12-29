@@ -4017,6 +4017,9 @@ enum SongRevisionKind {
   // The song as it was before its history was kept: recorded on its first
   // save after this shipped, so that save can be undone too.
   BASELINE
+  // A correction to the catalogue entry it was started from (issue #1039),
+  // by the server admin who made it.
+  CATALOG
 }
 
 /// A song version as it was after one save: the chart, its details and

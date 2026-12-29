@@ -167,6 +167,8 @@ Si un chant n'est pas à vous (un chant global, ou un chant d'équipe dont vous 
 
 ## Fusionner des doublons
 
+L'exemplaire d'une autre organisation ou équipe du même numéro de recueil n'est pas un doublon : votre bibliothèque montre déjà le numéro une seule fois, avec **1 autre exemplaire** à côté (voir [Le même chant dans plusieurs recueils](/fr/songbooks/#le-même-chant-dans-plusieurs-recueils)).
+
 Le même chant deux fois dans la bibliothèque, écrit de deux façons ou ajouté par deux personnes ? **Fusionner avec un doublon**, dans le menu **⋯** d'un chant que vous gérez (à vous, ou à une équipe ou une organisation dont vous êtes administrateur) et dans son menu du clic droit, n'en fait qu'un seul. **Ils se ressemblent** liste les chants que vous gérez dont le titre est presque le même, ou qui ont le même numéro CCLI ; cherchez-en un autre au besoin.
 
 Choisissez ensuite **lequel vous gardez**. Chacun montre à qui il est, sa tonalité et ce qui est dessus : déroulés, nombre de fois où il a été chanté, recueils, fichiers, versions et notes. Tout ce qui est sur l'autre passe sur lui, avec ses étiquettes, ses étoiles, ses partages et les demandes auxquelles il répondait. Le chant gardé reste tel quel, et ne prend de l'autre que les détails qui lui manquent : un numéro CCLI, un album, un tempo. Si les grilles sont différentes, l'autre devient une [version](/fr/versions/) du chant gardé, et vos propres déroulés qui le jouaient jouent cette version ; si le chant gardé n'a pas de grille, il prend celle de l'autre. Si les deux chants ne sont pas à la même personne ou à la même équipe, les fichiers de celui qui disparaît ne restent visibles que pour son propriétaire (vous, ou son équipe).

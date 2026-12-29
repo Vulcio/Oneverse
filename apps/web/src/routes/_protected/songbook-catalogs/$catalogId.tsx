@@ -129,7 +129,13 @@ function SongbookCatalogDetail() {
   }
 
   async function onImported(result: SongbookCatalogImportResult) {
-    setImportMessage(t("songbookCatalog.imported", { created: result.created, updated: result.updated, deleted: result.deleted }));
+    setImportMessage(
+      [
+        t("songbookCatalog.imported", { created: result.created, updated: result.updated, deleted: result.deleted }),
+        // An older API leaves it out.
+        ...(result.songsUpdated ? [t("songbookCatalog.songsUpdated", { count: result.songsUpdated })] : []),
+      ].join(" "),
+    );
     await router.invalidate();
   }
 

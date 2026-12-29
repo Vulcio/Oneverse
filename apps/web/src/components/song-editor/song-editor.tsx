@@ -64,6 +64,7 @@ import {
 import { AutoDetectCard, BasicInfoCard, LibraryMatchPanel, MoreDetailsCard, SongbooksCard, SongInfoReview } from "./song-info";
 import { PublishCard } from "./publish-card";
 import { MySuggestionsCard, SuggestionsToReviewCard } from "./my-suggestions-card";
+import { CatalogCopiesCard } from "./catalog-copies-card";
 import { LinkedSongsCard, relationKind } from "./linked-songs-card";
 import { ProgressionsCard } from "./progressions-card";
 import { Textarea } from "@oneverse/ui/components/textarea";
@@ -726,6 +727,8 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
           </fieldset>
         ) : null}
         {edit ? <SongbooksCard memberships={edit.songbookMemberships} title={edit.version.title} /> : null}
+        {/* The same catalogue number's other copies, other owners' (issue #1039). */}
+        {edit ? <CatalogCopiesCard songVersionId={edit.version.id} /> : null}
         {edit ? <LinkedSongsCard version={edit.version} canEdit={canEdit} /> : null}
         {edit ? <ProgressionsCard songVersionId={edit.version.id} /> : null}
         {edit && canManage && edit.version.ownerScope !== "GLOBAL" ? <PublishCard songVersionId={edit.version.id} /> : null}

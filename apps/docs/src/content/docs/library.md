@@ -167,6 +167,8 @@ If a song isn't yours to change (a global song, or a team song when you're not o
 
 ## Merging duplicates
 
+Another organisation's or team's copy of the same songbook number isn't a duplicate: your library already shows the number once, with **1 other copy** beside it (see [The same song in several songbooks](/songbooks/#the-same-song-in-several-songbooks)).
+
 The same song twice in the library, under two spellings or added by two people? **Merge with a duplicate**, in the **⋯** menu of a song you manage (yours, or one of a team or an organisation you're an admin of) and in its right-click menu, makes one song of them. **They look alike** lists the songs you manage with nearly the same title, or the same CCLI number; search for any other.
 
 Then choose **which one you keep**. Each shows whose it is, its key and what's on it: sets, how many times it was sung, songbooks, files, versions and notes. Everything on the other one moves to it, with its tags, stars, shares and the requests it answered. The song you keep stays as it is, and gets only the details it lacks from the other: a CCLI number, an album, a tempo. If the charts differ, the other one becomes a [version](/versions/) of the song you keep, and your own sets that played it play that version; if the song you keep has no chart, it takes the other's. If the two songs don't have the same owner, the files of the one that goes stay visible only to its owner (you, or its team).

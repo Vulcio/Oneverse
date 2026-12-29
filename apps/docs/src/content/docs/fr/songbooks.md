@@ -93,7 +93,15 @@ Les admins modifient aussi une entrée depuis là, avec **Modifier**. Les liens 
 
 Les mots-clés qu'une entrée gagne, par **Modifier**, un fichier ou une application d'IA, s'ajoutent aussi aux chants déjà démarrés à partir d'elle, dans les recueils de chacun ; un mot-clé que l'entrée perd reste sur ces chants. Une application d'IA connectée avec le droit de faire des changements peut étiqueter tout un catalogue à partir des paroles de ses chants (voir [Applications d'IA](/fr/ai-apps/)).
 
+Une correction d'une entrée - son titre, ses crédits, son copyright, sa tonalité, son tempo et ses autres infos, par **Modifier** ou un fichier - atteint aussi les chants déjà démarrés à partir d'elle, dans les recueils de chacun. Une info que le propriétaire d'un chant a changée garde sa valeur ; les crédits ne changent que sur un chant qui crédite encore exactement ce que l'entrée créditait. L'**Historique** de chaque chant montre le changement comme « Corrigé d'après le catalogue de recueils », par vous, pour que son propriétaire puisse l'annuler. Après un fichier, l'import dit combien de chants ont pris les corrections.
+
 </div>
+
+### Le même chant dans plusieurs recueils
+
+Le numéro d'un catalogue est un seul chant. Quand deux organisations, ou deux équipes, le démarrent chacune depuis son recueil, chacune a son propre exemplaire, avec sa grille, ses fichiers et son historique, et seul son propriétaire le modifie.
+
+Si vous pouvez ouvrir plusieurs exemplaires, votre [bibliothèque](/fr/library/) et la recherche montrent le numéro une seule fois : votre exemplaire d'abord, puis celui de votre équipe, puis celui de votre organisation, et un exemplaire avec paroles avant un sans. **1 autre exemplaire** à côté dit qu'il y en a d'autres. Sur la page du chant, **Le même chant ailleurs** liste les autres exemplaires que vous pouvez ouvrir, à qui chacun est, s'il a des paroles et combien de fichiers : **Ouvrir** mène à cet exemplaire, et **Ses fichiers** liste les fichiers que vous pouvez y télécharger. Le nombre de fois qu'un chant a été chanté reste propre à chaque équipe et organisation.
 
 ## Infos des chants
 

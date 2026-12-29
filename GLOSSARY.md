@@ -129,6 +129,13 @@ Every song a person can open: their own, their teams', shared with them, and the
 The server's shared songs, open to everyone, that a reviewer checked before they joined it.
 _Avoid_: global songs, public library
 
+**Songbook catalogue**:
+The facts about a published songbook's songs - numbers, titles, credits, keys - without their words,
+kept by the server's admins ("Songbook catalog" in the app). A songbook started from it gets its
+numbers. One of its numbers is one song: each owner who starts it in their songbook has a **copy** of
+their own (its own chart, files and history), and a person who can open several sees one (issue #1039).
+_Avoid_: catalogue (alone: the server's shared songs)
+
 **Stems**:
 A recording's parts on their own (vocals, drums, bass…), split by Songverse Sonic or uploaded.
 _Avoid_: tracks, multitracks (for split stems)

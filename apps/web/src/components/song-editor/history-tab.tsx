@@ -189,6 +189,9 @@ function summary(entry: SongRevisionEntry, t: TFunction, when: (date: string) =>
       return t("history.baseline");
     case "RESTORED":
       return entry.restoredFrom ? t("history.restoredFrom", { date: when(entry.restoredFrom.updatedAt) }) : t("history.restored");
+    // A correction to the catalogue entry it was started from (issue #1039).
+    case "CATALOG":
+      return t("history.fromCatalog", { what: entry.changes.map((change) => t(`history.changes.${change}`)).join(t("history.and")) });
     default:
       return entry.changes.length > 0
         ? t("history.changed", { what: entry.changes.map((change) => t(`history.changes.${change}`)).join(t("history.and")) })

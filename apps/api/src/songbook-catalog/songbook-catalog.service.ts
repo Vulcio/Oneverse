@@ -21,6 +21,8 @@ import type { CatalogEntryInputDto } from "./dto/catalog-entry-input.dto.js";
 import type { CreateCatalogDto } from "./dto/create-catalog.dto.js";
 import type { UpdateCatalogDto } from "./dto/update-catalog.dto.js";
 import { addEntryTagsToSongs } from "./catalog-tags.js";
+import { applyEntryChangesToSongs } from "./catalog-songs.js";
+import { SongHistoryService } from "../song-versions/song-history.service.js";
 
 type EntryRow = Prisma.SongbookCatalogEntryGetPayload<object>;
 
@@ -54,6 +56,8 @@ export interface ImportCatalogResult {
   unknownColumns: string[];
   /** The first CHANGE_LIST_LIMIT changes, for the preview. */
   changes: CatalogChange[];
+  /** Songs already started from the entries that took a corrected fact (issue #1039); 0 in a dry run. */
+  songsUpdated: number;
 }
 
 const CHANGE_LIST_LIMIT = 500;
@@ -67,7 +71,10 @@ const BULK_TRANSACTION = { timeout: 120_000, maxWait: 10_000 };
  */
 @Injectable()
 export class SongbookCatalogService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly history: SongHistoryService,
+  ) {}
 
   findAll() {
     return this.prisma.client.songbookCatalog.findMany({ orderBy: { name: "asc" } });
@@ -147,24 +154,34 @@ export class SongbookCatalogService {
   }
 
   /** Changes just the fields given (as edited in the table). */
-  async updateEntry(catalogId: string, entryId: string, dto: CatalogEntryInputDto): Promise<CatalogEntryResponse> {
-    return (await this.changeEntry(catalogId, entryId, validated(dto))).entry;
+  async updateEntry(catalogId: string, entryId: string, dto: CatalogEntryInputDto, userId: string | null): Promise<CatalogEntryResponse & { songsUpdated: number }> {
+    const { entry, songsUpdated } = await this.changeEntry(catalogId, entryId, validated(dto), userId);
+    return { ...entry, songsUpdated };
   }
 
   /**
    * Changes an entry's fields, and adds the tags it gains to the songs
-   * already started from it (addEntryTagsToSongs); also for AI apps
-   * (update_catalog_entries), with how many songs gained a tag.
+   * already started from it (addEntryTagsToSongs) and its corrected facts
+   * to those that still had the old ones (applyEntryChangesToSongs, issue
+   * #1039, in their history by `userId`); also for AI apps
+   * (update_catalog_entries), with how many songs gained a tag or changed.
    */
-  async changeEntry(catalogId: string, entryId: string, data: CatalogEntryPatch): Promise<{ entry: CatalogEntryResponse; songsTagged: number }> {
+  async changeEntry(
+    catalogId: string,
+    entryId: string,
+    data: CatalogEntryPatch,
+    userId: string | null,
+  ): Promise<{ entry: CatalogEntryResponse; songsTagged: number; songsUpdated: number }> {
     const current = await this.findEntry(catalogId, entryId);
     try {
-      const { entry, songsTagged } = await this.prisma.client.$transaction(async (tx) => {
+      const { entry, songsTagged, songsUpdated } = await this.prisma.client.$transaction(async (tx) => {
         const entry = await tx.songbookCatalogEntry.update({ where: { id: entryId }, data });
         const songsTagged = data.tags ? await addEntryTagsToSongs(tx, catalogId, [{ entryCode: entry.entryCode, before: current.tags, after: entry.tags }]) : 0;
-        return { entry, songsTagged };
-      });
-      return { entry: (await this.toResponses(catalogId, [entry]))[0]!, songsTagged };
+        // Songs are found by the number they had (a renumbered entry is still theirs).
+        const songsUpdated = await applyEntryChangesToSongs(tx, this.history, catalogId, [{ entryCode: current.entryCode, before: current, after: entry }], userId);
+        return { entry, songsTagged, songsUpdated };
+      }, BULK_TRANSACTION);
+      return { entry: (await this.toResponses(catalogId, [entry]))[0]!, songsTagged, songsUpdated };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new ConflictException(`There's already an entry numbered ${data.entryCode}`);
@@ -195,6 +212,7 @@ export class SongbookCatalogService {
   async importEntries(
     catalogId: string,
     input: { content: string; filename?: string; mode?: "merge" | "replace"; dryRun?: boolean },
+    userId: string | null = null,
   ): Promise<ImportCatalogResult> {
     await this.ensureExists(catalogId);
     const file = parseCatalogFile(input.content, input.filename);
@@ -235,6 +253,7 @@ export class SongbookCatalogService {
 
     const fileIsUnusable = file.problems.some((problem) => problem.row === null) && file.rows.length === 0;
     const apply = !input.dryRun && !fileIsUnusable && !(mode === "replace" && problems.length > 0);
+    let songsUpdated = 0;
     if (apply) {
       await this.prisma.client.$transaction(async (tx) => {
         if (creates.length > 0) {
@@ -251,6 +270,17 @@ export class SongbookCatalogService {
           updates
             .filter((update) => update.fields.includes("tags"))
             .map((update) => ({ entryCode: update.entryCode, before: existing.get(update.entryCode)!.tags, after: update.data.tags ?? [] })),
+        );
+        // Corrected facts reach the songs started from those entries (issue #1039).
+        songsUpdated = await applyEntryChangesToSongs(
+          tx,
+          this.history,
+          catalogId,
+          updates.map((update) => {
+            const before = existing.get(update.entryCode)!;
+            return { entryCode: update.entryCode, before, after: { ...before, ...update.data } };
+          }),
+          userId,
         );
         if (deletes.length > 0) {
           await tx.songbookCatalogEntry.deleteMany({ where: { id: { in: deletes.map((entry) => entry.id) } } });
@@ -275,6 +305,7 @@ export class SongbookCatalogService {
       problems,
       unknownColumns: file.unknownColumns,
       changes: changes.slice(0, CHANGE_LIST_LIMIT),
+      songsUpdated,
     };
   }
 

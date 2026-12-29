@@ -131,6 +131,13 @@ export class SongVersionsController {
     return this.songVersionsService.findSongbookMemberships(user, songVersionId);
   }
 
+  /** The same song elsewhere (issue #1039): other owners' songs started from the same catalogue entry. */
+  @Get(":songVersionId/copies")
+  async catalogCopies(@SignedIn() user: AuthenticatedUser, @Param("songVersionId") songVersionId: string): ReturnType<SongVersionsService["catalogCopies"]> {
+    await this.access.assertCanSeeSong(user, songVersionId);
+    return this.songVersionsService.catalogCopies(user, songVersionId);
+  }
+
   @Post()
   @ApiCreatedResponse({ type: SongVersionResponseDto })
   @UseGuards(SongverseGuard)

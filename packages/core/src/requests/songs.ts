@@ -157,6 +157,7 @@ export const ListSongVersionsQuerySchema = z.strictObject({
   page: optional(queryInt().pipe(z.number().min(1))).describe("Defaults to 1"),
   pageSize: optional(queryInt().pipe(z.number().min(1).max(200))).describe("Defaults to 50"),
   references: optional(queryBoolean()).describe("Each song's places in your numbered songbooks too (issue #213): songbookReferences"),
+  allCopies: optional(queryBoolean()).describe("Every copy of a catalogue number (issue #1039): by default, songs started from the same catalogue entry by different owners are listed once, the copy you'd want first, with `otherCopies` saying how many others there are"),
   in: optional(z.enum(["lyrics"])).describe("lyrics: q searches the songs' words instead (issue #221), each song with the line found (lyricsMatch); at least three letters"),
   addableTo: optional(z.string().max(100)).describe("Only songs that can go in this set, which you can change (issue #328: its Add songs); in a team's set, your own personal songs too, shared with the team as they're added (issue #331)"),
 });

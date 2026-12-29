@@ -93,7 +93,15 @@ Admins change an entry from there too, with **Edit**. Links are added in the cat
 
 Tags an entry gains, by **Edit**, a file or an AI app, are also added to the songs already started from it, in everyone's songbooks; a tag the entry loses stays on those songs. An AI app you connected with permission to make changes can tag a whole catalogue from its songs' words (see [AI apps](/ai-apps/)).
 
+A correction to an entry - its title, credits, copyright, key, tempo and other details, by **Edit** or a file - also reaches the songs already started from it, in everyone's songbooks. A detail a song's owner changed keeps their value; credits change only on a song that still credits exactly what the entry did. Each song's **History** shows the change as "Corrected from the songbook catalog", by you, so its owner can undo it. After a file, the import says how many songs took the corrections.
+
 </div>
+
+### The same song in several songbooks
+
+A catalog's number is one song. When two organisations, or two teams, each start it from their own songbook, each has a copy of its own, with its own chart, files and history, and only its owner changes it.
+
+If you can open several copies, your [library](/library/) and search show the number once: your own copy first, then your team's, then your organisation's, and one with words before one without. **1 other copy** beside it says there are more. On the song's page, **The same song elsewhere** lists the other copies you can open, whose each is, whether it has words and how many files: **Open** goes to that copy, and **Its files** lists the files you may download from it. How often a song was sung stays each team's and organisation's own.
 
 ## Song details
 

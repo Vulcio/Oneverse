@@ -109,7 +109,7 @@ export class McpTools {
     tool(
       "search_songs",
       "Search songs",
-      "Searches the songs the person can see: their own, their teams', songbooks shared with them and the catalogue. Matches titles, artists, composers, lyricists and CCLI numbers (ignoring accents and punctuation, and forgiving misspellings), or the words of the songs with inLyrics. Each song says how often the person's teams sang it in the last 6 months, and when last. Returns ids for get_song.",
+      "Searches the songs the person can see: their own, their teams', songbooks shared with them and the catalogue. Matches titles, artists, composers, lyricists and CCLI numbers (ignoring accents and punctuation, and forgiving misspellings), or the words of the songs with inLyrics. Each song says how often the person's teams sang it in the last 6 months, and when last. A song started from a published songbook's catalogue by several owners (organisations, teams) is listed once, the person's own copy first, with otherCopies saying how many others there are: get_song lists them. Returns ids for get_song.",
       z.strictObject({
         query: z.string().trim().max(200).optional().describe("What to look for: a title, an artist or writer, a CCLI number, or words of the song with inLyrics"),
         inLyrics: z.boolean().optional().describe("Search the songs' words instead (at least three letters)"),
@@ -148,6 +148,7 @@ export class McpTools {
             sharedBy: song.sharedBy?.team?.name ?? song.sharedBy?.displayName,
             songbookReferences: song.songbookReferences,
             lyricsMatch: song.lyricsMatch,
+            ...(song.otherCopies && { otherCopies: song.otherCopies }),
             // How often the person's teams sang it lately (any version counts); get_song has more.
             playedByTeams: played(song.workId).map((one) => ({ team: one.team, last6Months: one.last6Months, lastPlayed: one.lastPlayed })),
             url: `${app}/library/${song.id}`,
@@ -159,7 +160,7 @@ export class McpTools {
     tool(
       "get_song",
       "Get a song",
-      "One song the person can see: its details, credits, key, tempo and time signature, its chart (lyrics and chords) as ChordPro, in the order it's sung, and how often each of the person's teams sang it (last 3, 6 and 12 months, ever, and when last).",
+      "One song the person can see: its details, credits, key, tempo and time signature, its chart (lyrics and chords) as ChordPro, in the order it's sung, and how often each of the person's teams sang it (last 3, 6 and 12 months, ever, and when last). otherCopies: other owners' songs started from the same catalogue number, each with its own chart and files - pick the one whose owner a set or songbook belongs to.",
       z.strictObject({ songId: z.string().trim().min(1).max(100).describe("The song's id, from search_songs or get_set") }),
       async ({ songId }) => {
         const song = await this.songs.findOne(user, songId);
@@ -167,6 +168,7 @@ export class McpTools {
         const defaults = readSongDocument(song.documentJson).defaults;
         const { workId } = await this.prisma.client.songVersion.findUniqueOrThrow({ where: { id: songId }, select: { workId: true } });
         const played = await playsOf([workId]);
+        const copies = await this.songs.catalogCopies(user, songId);
         return {
           id: song.id,
           title: song.title,
@@ -188,6 +190,9 @@ export class McpTools {
           chordPro,
           // How often each of the person's teams sang it (any version counts), from its sets and imported plays.
           playedByTeams: played(workId),
+          // The same catalogue number, other owners' (issue #1039).
+          ...(copies.numbers.length > 0 && { catalogNumbers: copies.numbers.map((number) => `${number.abbreviation ?? number.catalogName} ${number.entryCode}`) }),
+          ...(copies.copies.length > 0 && { otherCopies: copies.copies.map((copy) => ({ id: copy.id, owner: copy.owner.name ?? copy.owner.scope, hasWords: copy.hasWords, url: `${app}/library/${copy.id}` })) }),
           url: `${app}/library/${song.id}`,
         };
       },

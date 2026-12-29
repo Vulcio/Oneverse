@@ -15,7 +15,7 @@ import type { Attachment, AttachmentAudience, AttachmentType, AttachmentVisibili
 import type { SongNote, SongNotes } from "../types/notes.js";
 import type { SongPublication, SongRevisionDetail, SongRevisionEntry, Submission, Suggestion, SuggestionDetail } from "../types/song-changes.js";
 import type { SongMoveResult, SongOrganizationShare, SongShare, SongTeamShare } from "../types/song-sharing.js";
-import type { ArtistCount, TagCount, ArtistDetail, ArtworkCandidate, BinnedSong, CreateSongVersionInput, CreditSuggestion, LibraryHome, LinkCandidate, LinkSearchServices, ListSongVersionsQuery, MetadataSearchResult, SmartList, SmartListFilters, SongLink, SongMatch, SongNeighbors, SongOwnershipRequest, SongPage, SongRepeat, MergeableSong, SongToMerge, SongUsage, SongVersionDetail, SongVersionLink, SongVersionSongbookMembership, SongVersionSummary, StreamingLinkType, Tag, UpdateSongVersionInput, WorkDetail } from "../types/songs.js";
+import type { ArtistCount, TagCount, ArtistDetail, ArtworkCandidate, BinnedSong, CreateSongVersionInput, CreditSuggestion, LibraryHome, LinkCandidate, LinkSearchServices, ListSongVersionsQuery, MetadataSearchResult, SmartList, SmartListFilters, SongLink, SongMatch, SongNeighbors, SongOwnershipRequest, SongPage, SongRepeat, SongCatalogCopies, MergeableSong, SongToMerge, SongUsage, SongVersionDetail, SongVersionLink, SongVersionSongbookMembership, SongVersionSummary, StreamingLinkType, Tag, UpdateSongVersionInput, WorkDetail } from "../types/songs.js";
 import type { EndpointContext } from "./context.js";
 
 export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetrying }: EndpointContext) {
@@ -94,6 +94,8 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
     getSongVersion: (songVersionId: string) => request<SongVersionDetail>(`/song-versions/${songVersionId}`),
     getSongVersionSongbooks: (songVersionId: string) =>
       request<SongVersionSongbookMembership[]>(`/song-versions/${songVersionId}/songbooks`),
+    /** The same song elsewhere (issue #1039): other owners' copies of its catalogue numbers. */
+    getSongCatalogCopies: (songVersionId: string) => request<SongCatalogCopies>(`/song-versions/${songVersionId}/copies`),
     listAttachments: (songVersionId: string) => request<Attachment[]>(`/song-versions/${songVersionId}/attachments`),
     /** The waveforms of the song's audio files, as far as the server has them (issue #388): see readWaveform. */
     listWaveforms: (songVersionId: string) => request<WaveformWire[]>(`/song-versions/${songVersionId}/attachments/waveforms`),

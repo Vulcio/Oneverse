@@ -16,6 +16,8 @@ import {
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import { GlobalAdminGuard } from "../common/guards/global-admin.guard.js";
+import { SignedIn } from "../common/decorators/signed-in.decorator.js";
+import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { CatalogEntryInputDto } from "./dto/catalog-entry-input.dto.js";
 import { CatalogEntryResponseDto, CatalogResponseDto, ImportCatalogResultDto } from "./dto/catalog-response.dto.js";
 import { CreateCatalogDto } from "./dto/create-catalog.dto.js";
@@ -91,8 +93,8 @@ export class SongbookCatalogController {
   @Patch(":catalogId/entries/:entryId")
   @UseGuards(GlobalAdminGuard)
   @ApiOkResponse({ type: CatalogEntryResponseDto })
-  updateEntry(@Param("catalogId") catalogId: string, @Param("entryId") entryId: string, @Body() dto: CatalogEntryInputDto) {
-    return this.catalogService.updateEntry(catalogId, entryId, dto);
+  updateEntry(@SignedIn() user: AuthenticatedUser, @Param("catalogId") catalogId: string, @Param("entryId") entryId: string, @Body() dto: CatalogEntryInputDto) {
+    return this.catalogService.updateEntry(catalogId, entryId, dto, user.id);
   }
 
   @Delete(":catalogId/entries/:entryId")
@@ -107,7 +109,7 @@ export class SongbookCatalogController {
   @UseGuards(GlobalAdminGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: ImportCatalogResultDto })
-  importEntries(@Param("catalogId") catalogId: string, @Body() dto: ImportCatalogEntriesDto) {
-    return this.catalogService.importEntries(catalogId, dto);
+  importEntries(@SignedIn() user: AuthenticatedUser, @Param("catalogId") catalogId: string, @Body() dto: ImportCatalogEntriesDto) {
+    return this.catalogService.importEntries(catalogId, dto, user.id);
   }
 }

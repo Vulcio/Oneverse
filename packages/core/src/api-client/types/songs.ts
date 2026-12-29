@@ -125,6 +125,8 @@ export interface SongVersionSummary {
   lyricsMatch?: LyricsMatch;
   /** In the viewer's favorites (issue #81): on the Library's home (issue #434) and a song's own page; left out elsewhere. */
   isFavorite?: boolean;
+  /** In a list, how many other owners' copies of the same catalogue number it stands for (issue #1039); left out when none. */
+  otherCopies?: number;
 }
 
 export interface ListSongVersionsQuery {
@@ -261,6 +263,14 @@ export interface SongPage {
   total: number;
   page: number;
   pageSize: number;
+}
+
+/** The same song elsewhere (issue #1039): GET /song-versions/{id}/copies. */
+export interface SongCatalogCopies {
+  /** Its numbers in published songbooks' catalogues: what makes it the same song. */
+  numbers: { catalogId: string; catalogName: string; abbreviation: string | null; entryCode: string }[];
+  /** Other owners' songs started from the same entries that the viewer can open, those with words first. */
+  copies: { id: string; title: string; owner: { scope: "USER" | "TEAM" | "ORGANIZATION" | "GLOBAL"; name: string | null }; hasWords: boolean; updatedAt: string }[];
 }
 
 export interface SongVersionSongbookMembership {

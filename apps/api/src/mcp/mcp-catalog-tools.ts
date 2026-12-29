@@ -105,6 +105,7 @@ export class McpCatalogTools {
 
         const names = (list: readonly string[]) => [...new Set(list.map((name) => labelOf.get(match(name)!)!))];
         let songsTagged = 0;
+        let songsUpdated = 0;
         const changed = [];
         for (const { number, tags: replace, addTags, reference } of entries) {
           const current = byNumber.get(number)!;
@@ -116,11 +117,12 @@ export class McpCatalogTools {
           }
           const data = { ...(next && { tags: next }), ...(reference !== undefined && { reference: reference || null }) };
           if (Object.keys(data).length === 0) continue;
-          const result = await this.catalogs.changeEntry(catalogId, current.id, data);
+          const result = await this.catalogs.changeEntry(catalogId, current.id, data, user.id);
           songsTagged += result.songsTagged;
+          songsUpdated += result.songsUpdated;
           changed.push({ number, tags: result.entry.tags, ...(result.entry.reference && { reference: result.entry.reference }) });
         }
-        return { changed, songsTagged, url: `${app}/songbook-catalogs/${catalogId}` };
+        return { changed, songsTagged, songsUpdated, url: `${app}/songbook-catalogs/${catalogId}` };
       },
       WRITES,
     );

@@ -3,8 +3,8 @@ import type { SongChange, SongSnapshot } from "../../song-history/index.js";
 /** One step in a song's history (issue #71), newest first in a list. */
 export interface SongRevisionEntry {
   id: string;
-  /** EDITED; CREATED; RESTORED (`restoredFrom` it); BASELINE: the song as it was before its history was kept. */
-  kind: "CREATED" | "EDITED" | "RESTORED" | "BASELINE";
+  /** EDITED; CREATED; RESTORED (`restoredFrom` it); BASELINE: the song as it was before its history was kept; CATALOG: a correction to the catalogue entry it was started from (issue #1039). */
+  kind: "CREATED" | "EDITED" | "RESTORED" | "BASELINE" | "CATALOG";
   createdAt: string;
   /** When its last save landed: saves by the same person a few minutes apart are one entry. */
   updatedAt: string;

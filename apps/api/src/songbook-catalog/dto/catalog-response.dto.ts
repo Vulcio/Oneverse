@@ -77,4 +77,5 @@ export class ImportCatalogResultDto {
   @ApiProperty({ type: [CatalogFileProblemDto] }) problems!: CatalogFileProblemDto[];
   @ApiProperty({ type: [String] }) unknownColumns!: string[];
   @ApiProperty({ type: [CatalogChangeDto], description: "The first 500 changes" }) changes!: CatalogChangeDto[];
+  @ApiProperty({ description: "Songs started from the changed entries that took a corrected fact (issue #1039)" }) songsUpdated!: number;
 }

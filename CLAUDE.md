@@ -287,6 +287,12 @@ the capo are columns; never copy them into the document.
   needs handling there too. Merging two songs one manages (issue #1034) is
   `SongMergeService`: it fills what the song kept lacks, refuses a merge
   that would take the song from people who have it, then folds.
+- A songbook catalogue's number is one song (issue #1039): each owner who
+  starts it has a copy, found by its number in a songbook made from the
+  catalogue (`catalog-copies.ts`), never a column. Lists show one copy per
+  number (`allCopies` for every one); a correction to the entry reaches the
+  copies that still had the old value (`applyEntryChangesToSongs`), in their
+  history as `CATALOG`.
 
 ## Background jobs
 

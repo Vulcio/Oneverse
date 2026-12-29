@@ -107,6 +107,8 @@ export type ListItem = Omit<ListRow, "contributors" | "versionTags" | "imageStor
   songbookReferences?: string[];
   /** Found by its words (issue #221): the line, and the words in it. */
   lyricsMatch?: LyricsMatch;
+  /** The other copies of the same catalogue number it stands for in this list (issue #1039): other owners' songs started from that entry. */
+  otherCopies?: number;
 };
 
 type TagRow = ListRow["versionTags"][number]["tag"];

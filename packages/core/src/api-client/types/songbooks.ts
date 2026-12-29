@@ -223,4 +223,6 @@ export interface SongbookCatalogImportResult {
   unknownColumns: string[];
   /** The first 500 changes. */
   changes: { entryCode: string; kind: "create" | "update" | "delete"; fields: CatalogEntryFieldKey[] }[];
+  /** Songs started from the changed entries that took a corrected fact (issue #1039); left out by an older API. */
+  songsUpdated?: number;
 }

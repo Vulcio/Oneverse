@@ -20,7 +20,6 @@ import {
   type SongInfoCurrent,
   type SongInfoField,
   songToChordPro,
-  splitNames,
   type CatalogEntryData,
   type MetadataMatch,
   type MetadataSource,
@@ -56,6 +55,8 @@ import { ArtistsService, artistKey } from "../artists/artists.service.js";
 import { ArtworkService } from "../artwork/artwork.service.js";
 import { MetadataService } from "../metadata/metadata.service.js";
 import { SongHistoryService } from "./song-history.service.js";
+import { catalogCredits, catalogDefaults, parseTimeSignature } from "../songbook-catalog/catalog-songs.js";
+import { catalogCopiesFor, catalogNumbersOf, otherCopiesOf } from "./catalog-copies.js";
 import { creditListsFrom, mergeCredits, replaceAutoAttachedArtist, replaceCredits } from "./song-credits.js";
 import { DETAIL_SELECT, LIST_SELECT, STREAMING_TYPE_OF, tagsVisibleWhere, toDetailItem, toListItem, type DetailItem, type ListItem, type ListRow, type Rights, type SeesTag, type SharedBy, type SongPage, type SongVersionOwner } from "./song-version-rows.js";
 
@@ -138,9 +139,10 @@ function chartFrom(
   return { sections: parsed.data.sections, flow: dto.flow === undefined ? undefined : parsed.data.flow };
 }
 
-function parseTimeSignature(text: string | null): { numerator: number; denominator: number } | null {
-  const match = text ? /^(\d+)\/(\d+)$/.exec(text) : null;
-  return match ? { numerator: Number(match[1]), denominator: Number(match[2]) } : null;
+/** The same song elsewhere (issue #1039): see SongVersionsService.catalogCopies. */
+export interface SongCatalogCopies {
+  numbers: { catalogId: string; catalogName: string; abbreviation: string | null; entryCode: string }[];
+  copies: { id: string; title: string; owner: { scope: string; name: string | null }; hasWords: boolean; updatedAt: Date }[];
 }
 
 /** A name someone's already credited under, for autocomplete. */
@@ -206,8 +208,8 @@ export class SongVersionsService {
   async findVisibleToUser(user: AuthenticatedUser, query: ListSongVersionsQueryDto = {}): Promise<SongPage> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 50;
-    const where = await this.listWhere(user, query);
-    if (query.in === "lyrics") return this.findByLyrics(user, query, where, page, pageSize);
+    const { where, copies } = await this.listQuery(user, query);
+    if (query.in === "lyrics") return this.findByLyrics(user, query, where, page, pageSize, copies);
     const [total, versions] = await Promise.all([
       this.prisma.client.songVersion.count({ where }),
       this.prisma.client.songVersion.findMany({
@@ -218,7 +220,7 @@ export class SongVersionsService {
         take: pageSize,
       }),
     ]);
-    return { items: await this.pageItems(user, versions, query), total, page, pageSize };
+    return { items: await this.pageItems(user, versions, query, copies), total, page, pageSize };
   }
 
   /**
@@ -228,7 +230,14 @@ export class SongVersionsService {
    * comes with the line found. In the list's order; the first
    * LYRICS_CANDIDATES songs with the words are looked at.
    */
-  private async findByLyrics(user: AuthenticatedUser, query: ListSongVersionsQueryDto, where: Prisma.SongVersionWhereInput, page: number, pageSize: number): Promise<SongPage> {
+  private async findByLyrics(
+    user: AuthenticatedUser,
+    query: ListSongVersionsQueryDto,
+    where: Prisma.SongVersionWhereInput,
+    page: number,
+    pageSize: number,
+    copies: ReadonlyMap<string, string[]>,
+  ): Promise<SongPage> {
     const terms = parseLyricsQuery(query.q ?? "");
     if (!terms) return { items: [], total: 0, page, pageSize };
     // Checked on the folded lines the database keeps (lyricsText, issue #341): only the page's songs' charts are read, for the line as written.
@@ -248,12 +257,12 @@ export class SongVersionsService {
       }
     }
     const versions = ids.filter((id) => matches.has(id)).map((id) => found.get(id)!);
-    const items = await this.pageItems(user, versions, query);
+    const items = await this.pageItems(user, versions, query, copies);
     return { items: items.map((item) => ({ ...item, lyricsMatch: matches.get(item.id)! })), total: matching.length, page, pageSize };
   }
 
   /** A page's songs as listed: their images signed, who shared them, and where they are in the user's songbooks when asked. */
-  private async pageItems(user: AuthenticatedUser, versions: ListRow[], query: ListSongVersionsQueryDto): Promise<ListItem[]> {
+  private async pageItems(user: AuthenticatedUser, versions: ListRow[], query: ListSongVersionsQueryDto, copies: ReadonlyMap<string, string[]> = new Map()): Promise<ListItem[]> {
     const seesTag = await this.seesTag(user);
     const [shared, privateIds] = await Promise.all([this.sharedByOf(user, versions.map((version) => version.id)), this.privateAmong(user, versions)]);
     // Where each is in the user's songbooks, when asked (issue #213: beside the songs a search finds).
@@ -261,6 +270,7 @@ export class SongVersionsService {
     return versions.map((version) => ({
       ...toListItem(version, seesTag, shared.get(version.id) ?? null, privateIds),
       ...(references && { songbookReferences: references.get(version.id) ?? [] }),
+      ...(copies.has(version.id) && { otherCopies: copies.get(version.id)!.length }),
     }));
   }
 
@@ -271,7 +281,7 @@ export class SongVersionsService {
    */
   async neighbors(user: AuthenticatedUser, id: string, query: ListSongVersionsQueryDto = {}) {
     // Found from the song's own place in the order (issue #341), rather than by reading the whole list.
-    const where = await this.listWhere(user, query);
+    const { where } = await this.listQuery(user, query);
     const sort = query.sort ?? "updatedAt";
     const dir = query.dir ?? (sort === "updatedAt" || sort === "createdAt" ? "desc" : "asc");
     const [current, total] = await Promise.all([
@@ -290,6 +300,20 @@ export class SongVersionsService {
       this.prisma.client.songVersion.findFirst({ where: { AND: [where, after] }, select: { id: true, title: true }, orderBy: listOrder(query) }),
     ]);
     return { position: earlier + 1, total, previous, next };
+  }
+
+  /**
+   * A list of the library, with each catalogue number once (issue #1039):
+   * of the songs the list holds that were started from the same catalogue
+   * entry by different owners, the copy the user would want first stands
+   * for the others (`copies`: the others it stands for), unless `allCopies`
+   * - or the list is a set's Add songs, where the set's own copy matters.
+   */
+  private async listQuery(user: AuthenticatedUser, query: ListSongVersionsQueryDto): Promise<{ where: Prisma.SongVersionWhereInput; copies: ReadonlyMap<string, string[]> }> {
+    const where = await this.listWhere(user, query);
+    if (query.allCopies || query.addableTo) return { where, copies: new Map() };
+    const { hidden, shown } = await catalogCopiesFor(this.prisma.client, user.id, where);
+    return { where: hidden.length > 0 ? { AND: [where, { id: { notIn: hidden } }] } : where, copies: shown };
   }
 
   /** What a list of the library holds: the songs the user can see, searched and filtered as `query` says. */
@@ -716,6 +740,53 @@ export class SongVersionsService {
   }
 
   /**
+   * The same song elsewhere (issue #1039): its catalogue numbers, and the
+   * other songs the user can see started from the same entries - other
+   * owners' copies, each with its own chart and files, which only its owner
+   * changes. Plays stay each owner's.
+   */
+  async catalogCopies(user: AuthenticatedUser, songVersionId: string): Promise<SongCatalogCopies> {
+    const visible = await this.access.songsVisibleTo(user);
+    const [numbers, ids] = await Promise.all([catalogNumbersOf(this.prisma.client, songVersionId), otherCopiesOf(this.prisma.client, songVersionId, visible)]);
+    if (numbers.length === 0) return { numbers: [], copies: [] };
+    const [catalogs, songs] = await Promise.all([
+      this.prisma.client.songbookCatalog.findMany({ where: { id: { in: numbers.map((number) => number.catalogId) } }, select: { id: true, name: true, abbreviation: true } }),
+      this.prisma.client.songVersion.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          title: true,
+          ownerScope: true,
+          updatedAt: true,
+          lyricsText: true,
+          ownerUser: { select: { displayName: true } },
+          ownerTeam: { select: { name: true } },
+          ownerOrganization: { select: { name: true } },
+        },
+      }),
+    ]);
+    const catalogOf = new Map(catalogs.map((catalog) => [catalog.id, catalog]));
+    return {
+      numbers: numbers.flatMap((number) => {
+        const catalog = catalogOf.get(number.catalogId);
+        return catalog ? [{ catalogId: catalog.id, catalogName: catalog.name, abbreviation: catalog.abbreviation, entryCode: number.entryCode }] : [];
+      }),
+      copies: songs
+        .map((song) => ({
+          id: song.id,
+          title: song.title,
+          owner: {
+            scope: song.ownerScope,
+            name: song.ownerOrganization?.name ?? song.ownerTeam?.name ?? (song.ownerScope === "GLOBAL" ? null : (song.ownerUser?.displayName ?? null)),
+          },
+          hasWords: !!song.lyricsText?.trim(),
+          updatedAt: song.updatedAt,
+        }))
+        .sort((a, b) => Number(b.hasWords) - Number(a.hasWords) || b.updatedAt.getTime() - a.updatedAt.getTime()),
+    };
+  }
+
+  /**
    * Creates a new Song Version, with its artist(s), when known. Without a `workId`,
    * this also creates a new Work with this version set as its preferred
    * original — a Work has no title of its own (it's just the grouping of
@@ -810,7 +881,6 @@ export class SongVersionsService {
     language: string,
     original: { id: string; workId: string } | null = null,
   ): Promise<ListItem> {
-    const timeSignature = parseTimeSignature(entry.timeSignature);
     return this.createVersion(
       owner,
       {
@@ -827,17 +897,9 @@ export class SongVersionsService {
         notes: entry.notes,
       },
       {
-        defaults: {
-          ...(entry.key && { key: entry.key }),
-          ...(entry.tempo && { tempo: entry.tempo }),
-          ...(timeSignature && { timeSignature }),
-          ...(entry.durationSeconds && { durationSeconds: entry.durationSeconds }),
-        },
-        credits: mergeCredits([
-          ...splitNames(entry.artist).map((name) => [name, "PERFORMER"] as const),
-          ...splitNames(entry.composer).map((name) => [name, "COMPOSER"] as const),
-          ...splitNames(entry.lyricist).map((name) => [name, "LYRICIST"] as const),
-        ]),
+        // The same facts a correction to the entry later brings (issue #1039).
+        defaults: catalogDefaults(entry),
+        credits: catalogCredits(entry),
         tagIds: await this.matchTagIds(owner, entry.tags),
         links: entry.links,
         parent: original ? { ...original, relationshipType: "DIRECT_TRANSLATION" } : undefined,

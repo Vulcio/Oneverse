@@ -150,7 +150,7 @@ export class SongHistoryService {
     }
     const previous = latest ? readSnapshot(latest.snapshot) : (change.before?.snapshot ?? null);
     const changes = previous ? snapshotChanges(previous, after) : [];
-    if (change.kind === "EDITED" && previous && changes.length === 0) return false;
+    if ((change.kind === "EDITED" || change.kind === "CATALOG") && previous && changes.length === 0) return false;
 
     const merges =
       change.kind === "EDITED" &&
