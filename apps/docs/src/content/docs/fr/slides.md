@@ -56,6 +56,14 @@ Quand une modification ne peut pas être enregistrée, sans réseau par exemple,
 
 Si quelqu'un d'autre modifie la présentation en même temps que vous, ses modifications et les vôtres sont réunies. Quand vous avez modifié la même diapositive, Slides demande quoi garder : **Garder les deux** (la sienne, avec une copie de la vôtre juste après), **Garder les miennes** ou **Garder les siennes**. **Annuler** ne défait que ce que vous avez fait.
 
+### Historique
+
+**Historique**, dans **Plus** (**…**) en haut, liste les enregistrements d'une présentation, du plus récent au plus ancien : quand, par qui, et **via** l'application d'IA quand l'une d'elles l'a fait pour cette personne (voir [Applications d'IA](/fr/ai-apps/)). Les modifications d'une même personne en 10 minutes forment une seule étape, et les 100 dernières étapes sont gardées.
+
+Choisissez-en un pour voir les diapositives telles qu'elles étaient, celles qu'il a ajoutées marquées **Nouvelle** et celles qu'il a modifiées marquées **Modifiée**. **Restaurer cet état** ramène la présentation à cet état, nom compris. C'est aussi un enregistrement : ce qui a été remplacé reste dans l'historique, et vous pouvez y revenir. Une image, une vidéo ou un son supprimé de la présentation depuis ne revient pas.
+
+Toute personne qui peut ouvrir la présentation voit son historique ; seules celles qui peuvent la modifier restaurent un enregistrement.
+
 Le rail change quand une présentation est ouverte : chaque élément ouvre son panneau à côté, et un nouvel appui sur celui qui est ouvert le ferme, pour laisser plus de place à la diapositive.
 
 - **Diapositives** : celles de la présentation, dans leurs sections (voir [Sections](/fr/slides/#sections)) ;

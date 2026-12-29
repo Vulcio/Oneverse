@@ -4364,6 +4364,25 @@ const fr: Messages = {
   },
   // Oneverse Slides (issue #646) : des présentations pour les écrans.
   slidesApp: {
+    history: {
+      hint: "Chaque enregistrement de cette présentation, avec qui l'a fait. Les modifications d'une même personne en 10 minutes forment une seule étape.",
+      now: "Maintenant",
+      as: { import: "diapositives importées", restore: "état antérieur restauré" },
+      added: "Nouvelle",
+      changed: "Modifiée",
+      addedCount_one: "{{count}} diapositive ajoutée",
+      addedCount_other: "{{count}} diapositives ajoutées",
+      changedCount_one: "{{count}} diapositive modifiée",
+      changedCount_other: "{{count}} diapositives modifiées",
+      removedCount_one: "{{count}} diapositive retirée",
+      removedCount_other: "{{count}} diapositives retirées",
+      moved: "diapositives réordonnées",
+      design: "aspect de la présentation modifié",
+      nothing: "Rien n'a changé sur les diapositives.",
+      first: "La présentation telle qu'elle a été créée.",
+      oldest: "Le plus ancien enregistrement gardé.",
+      restored: "C'est restauré. Ce qui a été remplacé est dans l'historique.",
+    },
     saves: {
       failed: "Non enregistré",
       failedHint: "Vos dernières modifications ne sont pas encore enregistrées. Elles sont gardées ici, et l'enregistrement est réessayé.",

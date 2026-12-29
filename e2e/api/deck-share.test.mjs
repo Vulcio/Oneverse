@@ -32,7 +32,7 @@ r = await call(admin, "GET", `/decks/${talk.id}`);
 check("who changes the set opens it to change it, not to manage it", r.status === 200 && r.body.canEdit === true && r.body.canManage === false, JSON.stringify([r.status, r.body.canEdit, r.body.canManage]));
 r = await call(admin, "PATCH", `/decks/${talk.id}`, { document: { ...r.body.document, slides: [...r.body.document.slides, { id: "sld_fixed", elements: [] }] } });
 check("…and saves its slides", r.status === 200 && r.body.document.slides.some((slide) => slide.id === "sld_fixed") && r.body.canEdit && r.body.canManage === false, JSON.stringify(r.body).slice(0, 300));
-check("…what it was before kept in its history", (await api(maker, "GET", `/decks/${talk.id}/history`)).length === 1);
+check("…what it was before kept in its history", (await api(maker, "GET", `/decks/${talk.id}/history`)).length === 2);
 const picture = new FormData();
 picture.append("file", new Blob([Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")], { type: "image/png" }), "dot.png");
 check("…and adds a picture", (await fetch(`${API}/decks/${talk.id}/files?kind=picture`, { method: "POST", headers: { Authorization: `Bearer ${admin.bearer}` }, body: picture })).status === 201);

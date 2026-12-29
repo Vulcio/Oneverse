@@ -130,7 +130,7 @@ export class DecksProcessor extends WorkerHost {
         // Its design beside the deck's: the layouts after the deck's own, the theme only where it has none.
         const layouts = [...(now.layouts ?? []), ...made.layouts].slice(0, DECK_LIMITS.layouts);
         const theme = now.theme ?? made.theme;
-        await saveDeckDocument(tx, deckId, added ? appendDeck(now, added) : { ...now, size, slides, ...(fonts.length ? { fonts } : {}), ...(sections.length ? { sections } : {}), ...(layouts.length ? { layouts } : {}), ...(theme ? { theme } : {}) }, userId);
+        await saveDeckDocument(tx, deckId, added ? appendDeck(now, added) : { ...now, size, slides, ...(fonts.length ? { fonts } : {}), ...(sections.length ? { sections } : {}), ...(layouts.length ? { layouts } : {}), ...(theme ? { theme } : {}) }, userId, { as: "import" });
         const count = added ? Math.min(added.slides.length, DECK_LIMITS.slides - now.slides.length) : made.slides.length;
         // A deck's own file is all in the deck now: kept, it would count twice.
         if (oneverse) {

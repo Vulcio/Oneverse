@@ -109,10 +109,10 @@ check("a file a slide shows can't be removed", r.status === 409, JSON.stringify(
 
 // --- history
 const history = await api(member, "GET", `/decks/${teams.id}/history`);
-check("its saves, newest first", history.length === 2 && history[0].revision === 1 && history[1].revision === 0 && history[0].savedBy?.id === lead.id, JSON.stringify(history));
+check("its saves, newest first, as it is now ahead of them", history.length === 2 && history[0].current && history[0].revision === 2 && !history[1].current && history[1].revision === 0 && history[0].savedBy?.id === lead.id, JSON.stringify(history));
 r = await call(lead, "POST", `/decks/${teams.id}/history/${history[1].id}/restore`);
 check("an older save brought back as a new one", r.status === 201 && r.body.document.revision === 3 && r.body.document.slides.length === 0, JSON.stringify(r.body.document));
-r = await call(lead, "POST", `/decks/${teams.id}/history/${(await api(lead, "GET", `/decks/${teams.id}/history`))[0].id}/restore`);
+r = await call(lead, "POST", `/decks/${teams.id}/history/${(await api(lead, "GET", `/decks/${teams.id}/history`))[1].id}/restore`);
 check("…and the one before it again", r.status === 201 && r.body.document.revision === 4 && r.body.document.slides.length === 2, JSON.stringify(r.body.document));
 
 // --- a PDF made into slides
@@ -389,7 +389,7 @@ check("…a slide plays it", r.status === 200 && r.body.document.slides[0].eleme
 // --- managed from the list (issue #867): copied, archived, given to another owner
 r = await call(lead, "POST", `/decks/${sounding.id}/duplicate`, { name: `Sounding again ${stamp}` });
 const copied = r.body;
-check("a copy, with files of its own and no history", r.status === 201 && copied.id !== sounding.id && copied.name === `Sounding again ${stamp}` && copied.document.revision === 0 && copied.document.slides[0].elements[0].file === copied.files[0].id && copied.files[0].id !== chime.id && (await api(lead, "GET", `/decks/${copied.id}/history`)).length === 0, JSON.stringify(r.body).slice(0, 400));
+check("a copy, with files of its own and no history", r.status === 201 && copied.id !== sounding.id && copied.name === `Sounding again ${stamp}` && copied.document.revision === 0 && copied.document.slides[0].elements[0].file === copied.files[0].id && copied.files[0].id !== chime.id && (await api(lead, "GET", `/decks/${copied.id}/history`)).length === 1, JSON.stringify(r.body).slice(0, 400));
 await call(lead, "DELETE", `/decks/${sounding.id}`);
 check("…its files kept when the first one goes", (await fetch((await api(lead, "GET", `/decks/${copied.id}`)).files[0].url)).status === 200);
 check("someone who can't see it can't copy it", (await call(stranger, "POST", `/decks/${copied.id}/duplicate`, { name: "Mine" })).status === 404);

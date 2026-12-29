@@ -1,3 +1,4 @@
+import type { DeckChanges } from "./history.js";
 import { z } from "zod";
 import { generateId, ID_PREFIXES } from "../ids/index.js";
 import { DECK_LIMITS } from "./limits.js";
@@ -1064,9 +1065,11 @@ export interface DeckDetail extends DeckOwner {
   updatedAt: string;
 }
 
-/** A save in a deck's history. */
+/** A save in a deck's history, or the deck as it is now. */
 export interface DeckSave {
+  /** "now" for the deck as it is now. */
   id: string;
+  current: boolean;
   revision: number;
   name: string;
   slides: number;
@@ -1074,6 +1077,19 @@ export interface DeckSave {
   savedBy: { id: string; displayName: string } | null;
   /** The app it was saved through for them (an AI agent, issue #751), or null. */
   viaApp: string | null;
+  /** A file's slides brought in, an earlier save brought back; null: changes. */
+  savedAs: "import" | "restore" | null;
+}
+
+/** One of them opened: its slides as they were, and what it changed from the one before it (null: nothing before it is kept). */
+export interface DeckSaveDetail extends DeckSave {
+  document: DeckDocument;
+  files: DeckFileView[];
+  brand: DeckBrandView | null;
+  passages: DeckPassages;
+  calendars?: DeckCalendars;
+  quizzes?: DeckQuizzes;
+  changes: DeckChanges | null;
 }
 
 /** A deck in a set (issue #646): what every screen shows, its files with their addresses. */

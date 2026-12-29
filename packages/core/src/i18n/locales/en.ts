@@ -4363,6 +4363,25 @@ const en = {
   },
   // Oneverse Slides (issue #646): decks of slides for the screens.
   slidesApp: {
+    history: {
+      hint: "Every save of this presentation, with who made it. One person's changes within 10 minutes are one step.",
+      now: "Now",
+      as: { import: "slides imported", restore: "earlier save restored" },
+      added: "New",
+      changed: "Changed",
+      addedCount_one: "{{count}} slide added",
+      addedCount_other: "{{count}} slides added",
+      changedCount_one: "{{count}} slide changed",
+      changedCount_other: "{{count}} slides changed",
+      removedCount_one: "{{count}} slide removed",
+      removedCount_other: "{{count}} slides removed",
+      moved: "slides reordered",
+      design: "design of the presentation changed",
+      nothing: "Nothing on the slides changed.",
+      first: "The presentation as it was made.",
+      oldest: "The oldest save kept.",
+      restored: "Restored. What it replaced is in the history.",
+    },
     saves: {
       failed: "Not saved",
       failedHint: "Your last changes aren't saved yet. They're kept here and tried again.",

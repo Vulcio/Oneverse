@@ -1,7 +1,7 @@
 import { ApiError, HTML_DECK_LIMITS, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckElementFromMedia, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckJoinTopic, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, type DeckWidgetKind, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders, type MediaItem } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, CodeXml, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Library, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Share2, Square, Stamp, Timer, Trash2, Type, Undo2, Volume2 } from "lucide-react";
+import { ArrowLeft, BookOpen, CodeXml, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, History as HistoryIcon, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Library, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Share2, Square, Stamp, Timer, Trash2, Type, Undo2, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -24,6 +24,7 @@ import { MediaDialog } from "#/components/media-dialog";
 import { PassageDialog, type PassageInserted } from "#/components/passage-dialog";
 import { newWidget, WIDGET_ICONS } from "#/lib/widgets";
 import { YouTubeDialog, type YouTubeChosen } from "#/components/youtube-dialog";
+import { DeckHistoryDialog } from "#/components/deck-history";
 import { DeckPlayer } from "#/components/deck-player";
 import { HtmlToSlides } from "#/components/html-to-slides";
 import { CheckPanel, trialName, withFontTrial, type FontTrial } from "#/components/check-panel";
@@ -126,6 +127,8 @@ function DeckPage() {
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  /** Its saves (issue #1049). */
+  const [historyOpen, setHistoryOpen] = useState(false);
   // What can be undone and redone (issue #648): whole documents, a drag or a field's typing as one step.
   const past = useRef<Undoable[]>([]);
   const future = useRef<Undoable[]>([]);
@@ -693,7 +696,7 @@ function DeckPage() {
   // The editor's keys (issue #648), unless something else is being typed in.
   const keys = useRef<(event: KeyboardEvent) => void>(() => undefined);
   keys.current = (event) => {
-    if (playing || saves.clash) return;
+    if (playing || historyOpen || saves.clash) return;
     const target = event.target as HTMLElement | null;
     const typing = !!target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
     const mod = event.ctrlKey || event.metaKey;
@@ -1078,6 +1081,11 @@ function DeckPage() {
             </Button>
           ) : null}
           {deck.canEdit ? null : (
+            <ToolButton label={t("history.title")} onClick={() => setHistoryOpen(true)} testId="deck-history-open">
+              <HistoryIcon />
+            </ToolButton>
+          )}
+          {deck.canEdit ? null : (
             <Button variant="ghost" size="icon" className="size-8" disabled={downloading} aria-label={t("slidesApp.export.oneverse")} title={t("slidesApp.export.oneverse")} onClick={() => void downloadOneverse()} data-testid="deck-download">
               {downloading ? <Spinner /> : <Download />}
             </Button>
@@ -1093,6 +1101,10 @@ function DeckPage() {
                   <DropdownMenuItem disabled={importing || (!!deck.importing && deck.importing.state !== "failed" && deck.importing.state !== "done")} onClick={() => importInput.current?.click()} data-testid="deck-import">
                     <FileUp />
                     {t("slidesApp.importFile")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setHistoryOpen(true)} data-testid="deck-history-open">
+                    <HistoryIcon />
+                    {t("history.title")}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setSizeOpen(true)} data-testid="deck-size">
                     <Ratio />
@@ -1428,6 +1440,19 @@ function DeckPage() {
               setSelection([]);
             }
           }}
+        />
+      ) : null}
+      {historyOpen ? (
+        <DeckHistoryDialog
+          deckId={deckId}
+          canEdit={editable}
+          saved={async () => (await saver.current?.flush()) ?? true}
+          onRestored={(next) => {
+            setSelection([]);
+            setEditing(null);
+            opened(next);
+          }}
+          onClose={() => setHistoryOpen(false)}
         />
       ) : null}
       {printing ? <DeckPrint document={doc} look={printLook} onDone={() => setPrinting(false)} /> : null}

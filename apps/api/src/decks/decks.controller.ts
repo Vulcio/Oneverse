@@ -110,9 +110,15 @@ export class DecksController {
   }
 
   @Get(":deckId/history")
-  @ApiOperation({ summary: "A deck's saves", description: "Newest first, the last 100." })
+  @ApiOperation({ summary: "A deck's saves", description: "Newest first: the deck as it is now (`current`, its id `now`), then the last 100 before it. One person's changes within 10 minutes are one." })
   history(@Param("deckId") deckId: string, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["history"]> {
     return this.decks.history(user, deckId);
+  }
+
+  @Get(":deckId/history/:revisionId")
+  @ApiOperation({ summary: "One of a deck's saves", description: "Its slides as they were, and what it changed from the one before it. Files removed since are left out." })
+  save(@Param("deckId") deckId: string, @Param("revisionId") revisionId: string, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["save"]> {
+    return this.decks.save(user, deckId, revisionId);
   }
 
   @Post(":deckId/history/:revisionId/restore")

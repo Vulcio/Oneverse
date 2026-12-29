@@ -79,9 +79,11 @@ const save = async (name) => {
   return call(maker, "PATCH", `/decks/${deck.id}`, { document: { ...document, slides: [slide(name)] } });
 };
 await save("first");
+// Long enough ago for the next one to be a step of its own.
+sql(`update "DeckRevision" set "createdAt" = now() - interval '11 minutes' where "deckId" = '${deck.id}'`);
 await save("second");
 const revisions = await api(maker, "GET", `/decks/${deck.id}/history`);
-const [restored] = await Promise.all([call(maker, "POST", `/decks/${deck.id}/history/${revisions[0].id}/restore`), save("third")]);
+const [restored] = await Promise.all([call(maker, "POST", `/decks/${deck.id}/history/${revisions[1].id}/restore`), save("third")]);
 const names = (await api(maker, "GET", `/decks/${deck.id}`)).document.slides.map((one) => one.name).join();
 check("a restore beside a save: done, whichever came last", restored.status < 300 && restored.body.document.slides[0].name === "first" && ["first", "third"].includes(names), `${restored.status} ${names}`);
 

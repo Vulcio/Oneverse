@@ -14,7 +14,7 @@ export function mergeDeckDocuments(sides: MergeSides<DeckDocument>, choice?: Cla
   const clashed = () => {
     whole = true;
   };
-  const read = { base: complete(sides.base), mine: complete(sides.mine), theirs: complete(sides.theirs), sent: sides.sent ? complete(sides.sent) : null };
+  const read = { base: completeDeck(sides.base), mine: completeDeck(sides.mine), theirs: completeDeck(sides.theirs), sent: sides.sent ? completeDeck(sides.sent) : null };
   const value = <T>(get: (document: DeckDocument) => T) => mergeValue<T>(each(read, get), choice, clashed);
   // One of them changed the slides' size: every slide is laid out for the one kept, so only what's really changed counts.
   const size = value((document) => document.size);
@@ -60,7 +60,7 @@ export function mergeDeckDocuments(sides: MergeSides<DeckDocument>, choice?: Cla
 }
 
 /** With the schema's defaults filled in, as the server keeps it: a field left out is the same as its default. */
-function complete(document: DeckDocument): DeckDocument {
+export function completeDeck(document: DeckDocument): DeckDocument {
   const read = DeckDocumentSchema.safeParse(document);
   return read.success ? read.data : document;
 }

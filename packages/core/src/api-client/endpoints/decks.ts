@@ -1,5 +1,5 @@
 import type { CreateDeckRequest, DeckCalendarPreviewRequest, DeckLinkRequest, DeckPassageRequest, DecksQuery, DuplicateDeckRequest, FreePictureKeysRequest, FreePictureProvider, FreePictureSearchQuery, MoveDeckRequest, UpdateDeckRequest } from "../../requests/decks.js";
-import type { DeckCalendarEvent, DeckCalendarLeftOut, DeckCalendarSources, DeckDetail, DeckFileView, DeckFreePictureAdded, DeckLink, DeckSave, DeckSummary, FreePictureProviders, FreePictureResults, FreePictureSettings, PublicDeck } from "../../slides/index.js";
+import type { DeckCalendarEvent, DeckCalendarLeftOut, DeckCalendarSources, DeckDetail, DeckFileView, DeckFreePictureAdded, DeckLink, DeckSave, DeckSaveDetail, DeckSummary, FreePictureProviders, FreePictureResults, FreePictureSettings, PublicDeck } from "../../slides/index.js";
 import type { SetItemPassage } from "../../screens/index.js";
 import type { ShareByName, ShareTarget } from "../types/song-sharing.js";
 import { shareTargetPath, type EndpointContext } from "./context.js";
@@ -43,6 +43,8 @@ export function decksEndpoints({ request }: EndpointContext) {
     /** What a public link shows, without signing in; 404 once it's turned off or past its last day. */
     getPublicDeck: (token: string) => request<PublicDeck>(`/public/decks/${encodeURIComponent(token)}`),
     getDeckHistory: (deckId: string) => request<DeckSave[]>(`/decks/${encodeURIComponent(deckId)}/history`),
+    /** One of them, "now" included: its slides as they were, and what it changed. */
+    getDeckSave: (deckId: string, revisionId: string) => request<DeckSaveDetail>(`/decks/${encodeURIComponent(deckId)}/history/${encodeURIComponent(revisionId)}`),
     restoreDeckSave: (deckId: string, revisionId: string) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}/history/${encodeURIComponent(revisionId)}/restore`, { method: "POST" }),
     uploadDeckFile: (deckId: string, kind: "picture" | "video" | "sound" | "shader" | "font" | "html", file: Blob, filename: string) => upload<DeckFileView>(`/decks/${encodeURIComponent(deckId)}/files?kind=${kind}`, file, filename),
     /** Something of Media (issue #910) with a file of its own in the deck, on the same stored object. */

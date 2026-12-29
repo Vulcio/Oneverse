@@ -56,6 +56,14 @@ When a change can't be saved, for example with no network, the top says **Not sa
 
 If someone else changes the presentation while you do, their changes and yours are put together. When you both changed the same slide, Slides asks what to keep: **Keep both** (theirs, with a copy of yours right after), **Keep mine** or **Keep theirs**. **Undo** takes back only what you did.
 
+### History
+
+**History**, in **More** (**…**) at the top, lists the saves of a presentation, newest first: when, who, and **via** the AI app when one made it for them (see [AI apps](/ai-apps/)). One person's changes within 10 minutes are one step, and the last 100 steps are kept.
+
+Choose one to see the slides as they were, with those it added marked **New** and those it changed marked **Changed**. **Restore this** brings the presentation back to that state, name included. That's a save too: what it replaced stays in the history, so you can go back to it. A picture, video or sound deleted from the presentation since doesn't come back.
+
+Anyone who can open the presentation sees its history; only those who can change it restore a save.
+
 The rail changes while a presentation is open: each item opens its panel beside it, and pressing the one open again closes it, to give the slide more room.
 
 - **Slides**: the presentation's slides, in their sections (see [Sections](/slides/#sections));

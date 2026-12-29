@@ -390,6 +390,7 @@ model User {
   // The links they sent speakers to send files with (issue #526).
   speakerLinksSent          TeamEventUploadLink[]
   deckRevisions             DeckRevision[]
+  savedDecks                Deck[]                @relation("DeckSavedBy")
   ownedQuizzes              Quiz[]                   @relation("QuizOwnerUser")
   quizRevisions             QuizRevision[]
   quizFiles                 QuizFile[]               @relation("QuizFileUploader")
@@ -5161,11 +5162,17 @@ model Deck {
   mediaCollectionHad  String[]       @default([])
   /// Put away (issue #867): only in the list of archived ones; the sets showing it keep it.
   archivedAt          DateTime?
+  /// Who saved its document as it is now, when, through which AI app, and as what (DeckRevision's `savedAs`): said of it in its history once it's replaced (issue #1049).
+  savedAt             DateTime       @default(now())
+  savedByUserId       String?
+  savedViaApp         String?
+  savedAs             String?
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
   brand             Brand?           @relation(fields: [brandId], references: [id], onDelete: SetNull)
   ownerUser         User?            @relation("DeckOwnerUser", fields: [ownerUserId], references: [id])
+  savedBy           User?            @relation("DeckSavedBy", fields: [savedByUserId], references: [id], onDelete: SetNull)
   ownerTeam         Team?            @relation("DeckOwnerTeam", fields: [ownerTeamId], references: [id])
   ownerOrganization Organization?    @relation("DeckOwnerOrganization", fields: [ownerOrganizationId], references: [id])
   mediaCollection   MediaCollection? @relation(fields: [mediaCollectionId], references: [id], onDelete: SetNull)
@@ -5231,9 +5238,13 @@ model DeckRevision {
   revision  Int
   name      String
   document  Json
+  /// Who made this save, and when; `createdAt` is when another took its place.
   userId    String?
-  // Saved through an AI app (issue #751): its name then, as on a song's history.
+  savedAt   DateTime @default(now())
+  /// Through an AI app (issue #751): its name then, as on a song's history.
   viaApp    String?
+  /// "import": slides a file brought in; "restore": an earlier save brought back; null: changes.
+  savedAs   String?
   createdAt DateTime @default(now())
 
   deck Deck  @relation(fields: [deckId], references: [id], onDelete: Cascade)

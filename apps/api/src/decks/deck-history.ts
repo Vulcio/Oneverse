@@ -4,6 +4,11 @@ import { currentAgent } from "../agents/agent-context.js";
 
 /** The newest saves a deck's history keeps (issue #646). */
 export const DECK_HISTORY_KEPT = 100;
+/** One person's changes this close together are one step of it (issue #1049), as on a song's history: the editor saves at every pause. */
+export const DECK_STEP_MS = 10 * 60 * 1000;
+
+/** Who saves a deck, as it's made: what its history says of its first slides. */
+export const savedBy = (userId: string) => ({ savedByUserId: userId, savedViaApp: currentAgent()?.name.slice(0, 100) ?? null });
 
 /** The Worker's job: which deck, which of its files, and who asked. */
 export interface DeckImportJob {
@@ -73,17 +78,26 @@ export async function takeItsPlace(tx: Prisma.TransactionClient, deckId: string)
  * Saves a deck's document (issue #646) if it was edited from the revision
  * saved now - false when someone saved since - keeping the one it replaces
  * in its history (the newest DECK_HISTORY_KEPT), and bumping the revision.
+ * One in the middle of the same person's changes isn't kept: their step goes
+ * from what was there before it to what they left.
  * In the caller's transaction; the row is locked first, so two saves can't
  * both pass the check.
  */
-export async function saveDeckDocument(tx: Prisma.TransactionClient, deckId: string, document: DeckDocument, userId: string | null, options: { name?: string } = {}): Promise<boolean> {
+export async function saveDeckDocument(tx: Prisma.TransactionClient, deckId: string, document: DeckDocument, userId: string | null, options: { name?: string; as?: "import" | "restore" } = {}): Promise<boolean> {
   await lockDeck(tx, deckId);
-  const deck = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { name: true, document: true } });
+  const deck = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { name: true, document: true, savedAt: true, savedByUserId: true, savedViaApp: true, savedAs: true } });
   const current = readDeckDocument(deck.document);
   if (current.revision !== document.revision) return false;
-  await tx.deckRevision.create({ data: { deckId, revision: current.revision, name: deck.name, document: current as unknown as Prisma.InputJsonValue, userId, viaApp: currentAgent()?.name.slice(0, 100) ?? null } });
+  const { savedViaApp: viaApp } = savedBy(userId ?? "");
+  const newest = await tx.deckRevision.findFirst({ where: { deckId }, select: { createdAt: true }, orderBy: { revision: "desc" } });
+  const sameStep = !options.as && !deck.savedAs && deck.savedByUserId === userId && deck.savedViaApp === viaApp && !!newest && Date.now() - newest.createdAt.getTime() < DECK_STEP_MS;
+  if (!sameStep) {
+    await tx.deckRevision.create({
+      data: { deckId, revision: current.revision, name: deck.name, document: current as unknown as Prisma.InputJsonValue, userId: deck.savedByUserId, viaApp: deck.savedViaApp, savedAt: deck.savedAt, savedAs: deck.savedAs },
+    });
+  }
   const next: DeckDocument = { ...document, revision: current.revision + 1 };
-  await tx.deck.update({ where: { id: deckId }, data: { document: next as unknown as Prisma.InputJsonValue, ...(options.name && { name: options.name }) } });
+  await tx.deck.update({ where: { id: deckId }, data: { document: next as unknown as Prisma.InputJsonValue, savedAt: new Date(), savedByUserId: userId, savedViaApp: viaApp, savedAs: options.as ?? null, ...(options.name && { name: options.name }) } });
   const old = await tx.deckRevision.findMany({ where: { deckId }, select: { id: true }, orderBy: { revision: "desc" }, skip: DECK_HISTORY_KEPT });
   if (old.length > 0) await tx.deckRevision.deleteMany({ where: { id: { in: old.map((one) => one.id) } } });
   return true;

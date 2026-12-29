@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { deckCalendarRefs, deckCaptionFileIds, type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, DeckSlideSchema, type DeckSlide, deckDocumentProblem, deckFileIds, deckFilterFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, readPictureFilter, renameDeckFiles, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type DuplicateDeckRequest, type MoveDeckRequest, type UpdateDeckRequest } from "@oneverse/core";
+import { deckCalendarRefs, deckCaptionFileIds, deckChanges, type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, DeckSlideSchema, type DeckSlide, deckDocumentProblem, deckFileIds, deckFilterFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, readPictureFilter, renameDeckFiles, type CreateDeckRequest, type DeckDetail, type DeckSave, type DeckSaveDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type DuplicateDeckRequest, type MoveDeckRequest, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
@@ -26,7 +26,7 @@ import { DeckCalendarsService } from "./deck-calendars.service.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
 import { announceSetChanged } from "../setlists/set-announce.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
-import { importingWhere, isImporting, lockDeck, isUntouched, recordSlidesMade, saveDeckDocument, takeItsPlace, type SlidesMade, type DeckImportJob } from "./deck-history.js";
+import { importingWhere, isImporting, lockDeck, isUntouched, recordSlidesMade, savedBy, saveDeckDocument, takeItsPlace, type SlidesMade, type DeckImportJob } from "./deck-history.js";
 import { fontFileType } from "./font-file.js";
 import { FreePicturesService } from "./free-pictures.service.js";
 import { readHtmlDeck } from "./read-html.js";
@@ -58,6 +58,8 @@ const DECK_SELECT = {
   _count: { select: { shares: true } },
   files: { select: DECK_FILE_SELECT, orderBy: { createdAt: "asc" } },
 } as const satisfies Prisma.DeckSelect;
+/** The deck as it is now, among its saves. */
+const NOW = "now";
 /** An import's job, named after the file it reads. */
 const importJobId = (fileId: string) => `import-${fileId}`;
 type DeckRow = Prisma.DeckGetPayload<{ select: typeof DECK_SELECT }>;
@@ -158,10 +160,15 @@ export class DecksService {
   /** A deck as it's opened, with its Bible passages' verses (issue #648) and its Quiz slides' quizzes (issue #649) as its reader may see them. */
   async get(user: AuthenticatedUser, deckId: string): Promise<DeckDetail> {
     const detail = await this.saved(user, deckId);
-    const quizIds = deckQuizIds(detail.document);
+    return { ...detail, ...(await this.shownWith(user, detail.document, detail.sharedWithYou)) };
+  }
+
+  /** What its slides show from elsewhere: its passages' verses, its calendars' events, its quizzes. */
+  private async shownWith(user: AuthenticatedUser, document: DeckDocument, shared: boolean | undefined) {
+    const quizIds = deckQuizIds(document);
     // Shared with them by name (issue #921), its quizzes are too, as a set shows them: whoever put one there could see it.
-    const quizzes = () => (detail.sharedWithYou ? this.quizzes.inSet(quizIds) : this.quizzes.forDeck(user, quizIds));
-    return { ...detail, passages: await this.bibles.deckPassages(detail.document, "read"), calendars: await this.calendars.read(detail.document), ...(quizIds.length > 0 && { quizzes: await quizzes() }) };
+    const quizzes = () => (shared ? this.quizzes.inSet(quizIds) : this.quizzes.forDeck(user, quizIds));
+    return { passages: await this.bibles.deckPassages(document, "read"), calendars: await this.calendars.read(document), ...(quizIds.length > 0 && { quizzes: await quizzes() }) };
   }
 
   /** A deck as a save answers it: without its passages' verses, which the editor has already. */
@@ -195,7 +202,7 @@ export class DecksService {
       await this.assertSeenCalendars(user, null, document);
     }
     const brandId = data.brandId ? await this.usableBrand(user, data.brandId) : await this.defaultBrand(owner);
-    const deck = await this.prisma.client.deck.create({ data: { name: data.name, document: document as unknown as Prisma.InputJsonValue, ...owner, brandId }, select: DECK_SELECT });
+    const deck = await this.prisma.client.deck.create({ data: { name: data.name, document: document as unknown as Prisma.InputJsonValue, ...owner, brandId, ...savedBy(user.id) }, select: DECK_SELECT });
     return present(deck, { viewerId: user.id, canEdit: true, canManage: true, shared: null });
   }
 
@@ -275,7 +282,7 @@ export class DecksService {
     const files = await this.prisma.client.deckFile.findMany({ where: { deckId, id: { in: deckFileIds(document) } }, select: { id: true, kind: true, storageKey: true, mimeType: true, filename: true, sizeBytes: true, width: true, height: true } });
     await this.assertCanStore(user, { ownerTeamId: owner.ownerTeamId ?? null }, files.reduce((sum, file) => sum + file.sizeBytes, 0));
     const made = await this.prisma.client.$transaction(async (tx) => {
-      const { id } = await tx.deck.create({ data: { name, document: {}, ...owner, brandId: deck.brandId }, select: { id: true } });
+      const { id } = await tx.deck.create({ data: { name, document: {}, ...owner, brandId: deck.brandId, ...savedBy(user.id) }, select: { id: true } });
       const ids = new Map<string, string>();
       for (const { id: fileId, ...file } of files) ids.set(fileId, (await tx.deckFile.create({ data: { ...file, deckId: id, uploadedByUserId: user.id }, select: { id: true } })).id);
       return tx.deck.update({ where: { id }, data: { document: { ...renameDeckFiles(document, (one) => ids.get(one)), revision: 0 } as unknown as Prisma.InputJsonValue }, select: DECK_SELECT });
@@ -331,23 +338,31 @@ export class DecksService {
     if (written.status === "rejected") this.logger.warn(`Deck ${deckId} wasn't downloaded whole: ${written.reason instanceof Error ? written.reason.message : String(written.reason)}`);
   }
 
-  /** Its saves, newest first: when, by whom, how many slides. */
-  async history(user: AuthenticatedUser, deckId: string) {
+  /** Its saves, newest first, the deck as it is now ahead of them: when, by whom, how many slides (counted by the database: a long deck's saves aren't all read). */
+  async history(user: AuthenticatedUser, deckId: string): Promise<DeckSave[]> {
     await this.visible(user, deckId);
-    const revisions = await this.prisma.client.deckRevision.findMany({
-      where: { deckId },
-      select: { id: true, revision: true, name: true, document: true, createdAt: true, viaApp: true, user: { select: { id: true, displayName: true } } },
-      orderBy: { revision: "desc" },
-    });
-    return revisions.map((revision) => ({
-      id: revision.id,
-      revision: revision.revision,
-      name: revision.name,
-      slides: readDeckDocument(revision.document).slides.length,
-      savedAt: revision.createdAt.toISOString(),
-      savedBy: revision.user ? { id: revision.user.id, displayName: revision.user.displayName } : null,
-      viaApp: revision.viaApp,
-    }));
+    const saves = await this.prisma.client.$queryRaw<(Omit<DeckSave, "savedAt" | "savedBy" | "current"> & { savedAt: Date; userId: string | null; displayName: string | null })[]>`
+      SELECT s.id, s.revision, s.name, s.slides, s."savedAt", s."viaApp", s."savedAs", u.id AS "userId", u."displayName" FROM (
+        SELECT ${NOW} AS id, (document->>'revision')::int AS revision, name, jsonb_array_length(document->'slides') AS slides, "savedAt", "savedViaApp" AS "viaApp", "savedAs", "savedByUserId" AS "userId" FROM "Deck" WHERE id = ${deckId}
+        UNION ALL
+        SELECT id, revision, name, jsonb_array_length(document->'slides'), "savedAt", "viaApp", "savedAs", "userId" FROM "DeckRevision" WHERE "deckId" = ${deckId}
+      ) s LEFT JOIN "User" u ON u.id = s."userId" ORDER BY s.revision DESC`;
+    return saves.map(({ userId, displayName, savedAt, ...save }) => ({ ...save, current: save.id === NOW, savedAt: savedAt.toISOString(), savedBy: userId ? { id: userId, displayName: displayName ?? "" } : null }));
+  }
+
+  /** One of them opened: its slides as they were - without the files removed since - and what it changed from the one kept before it. */
+  async save(user: AuthenticatedUser, deckId: string, revisionId: string): Promise<DeckSaveDetail> {
+    const save = (await this.history(user, deckId)).find((one) => one.id === revisionId);
+    if (!save) throw new NotFoundException("This save isn't in the presentation's history");
+    const [deck, kept] = await Promise.all([
+      this.get(user, deckId),
+      this.prisma.client.deckRevision.findMany({ where: { deckId, revision: { lte: save.revision } }, select: { id: true, document: true }, orderBy: { revision: "desc" }, take: 2 }),
+    ]);
+    const own = save.current ? deck.document : readDeckDocument(kept[0]!.document);
+    const before = kept.find((one) => one.id !== revisionId);
+    const document = withoutMissingFiles(own, new Set(deck.files.map((file) => file.id)));
+    const changes = before ? deckChanges(readDeckDocument(before.document), own) : null;
+    return { ...save, document, files: deck.files, brand: deck.brand, changes, ...(await this.shownWith(user, document, deck.sharedWithYou)) };
   }
 
   /** A save from its history brought back, as a new save (the current one kept in the history too). Files since removed are left out. */
@@ -361,7 +376,7 @@ export class DecksService {
       // On top of what's saved now, even a moment ago: that's in the history too.
       await lockDeck(tx, deckId);
       const now = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
-      await saveDeckDocument(tx, deckId, { ...old, revision: readDeckDocument(now.document).revision }, user.id, { name: revision.name });
+      await saveDeckDocument(tx, deckId, { ...old, revision: readDeckDocument(now.document).revision }, user.id, { name: revision.name, as: "restore" });
     });
     return this.get(user, deckId);
   }
@@ -632,7 +647,7 @@ export class DecksService {
         words: outline.titles.join("\n").slice(0, DECK_LIMITS.text),
         source: { kind: "html", name },
       });
-      const saved = await saveDeckDocument(tx, deckId, { ...document, slides: [...document.slides, slide].slice(0, DECK_LIMITS.slides) }, user.id);
+      const saved = await saveDeckDocument(tx, deckId, { ...document, slides: [...document.slides, slide].slice(0, DECK_LIMITS.slides) }, user.id, { as: "import" });
       if (!saved) return null;
       await recordSlidesMade(tx, deckId, { revision: document.revision + 1, ...(outline.outside && { leftOut: { outside: outline.outside } }) });
       return takeItsPlace(tx, deckId);

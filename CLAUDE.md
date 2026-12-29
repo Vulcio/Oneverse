@@ -220,7 +220,7 @@ Both web apps run on the shared server (`packages/app/server/web-server.mjs`).
 Oneverse Slides (`apps/slides`, issue #646, `Dockerfile.slides`, `SLIDES_URL`, OAuth client `slides`) makes
 decks: `Deck` (owned by a person, team or organisation, ADR 0015) holds a DeckDocument v1
 (`docs/deck-document-v1.md`, read with `readDeckDocument()`), saved from its `revision` (a stale one is
-`DECK_CHANGED`) with its history. A set holds a deck by reference (`SetlistItem.deckId`); a screen draws its slides
+`DECK_CHANGED`) with its history: always through `saveDeckDocument()`, which says who saved it and gathers one person's changes into steps (issue #1049). A set holds a deck by reference (`SetlistItem.deckId`); a screen draws its slides
 with `DeckSlideView` (`@oneverse/screen`), the same in the editor. A PDF becomes slides on the Worker (`decks`
 queue). A new kind of set item also goes in the `SetlistItem_kind_fields` CHECK constraint.
 
