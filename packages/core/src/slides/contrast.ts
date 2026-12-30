@@ -109,6 +109,79 @@ function pictureRegion(box: Box, area: Box, fit: "cover" | "contain" | "fill", a
   return { x0: across(x0), y0: down(y0), x1: across(x1), y1: down(y1) };
 }
 
+type Resolve = (color: DeckColor | undefined) => string | null;
+
+/** A text box's or passage's words' colours, and the smallest size they're in. */
+function wordColors(element: Extract<DeckElement, { kind: "text" | "passage" }>, resolve: Resolve): { colors: Set<string>; smallest: number } {
+  const colors = new Set<string>();
+  let smallest = element.size;
+  const own = resolve(element.color);
+  if (element.kind === "passage") {
+    if (own) colors.add(own);
+    return { colors, smallest };
+  }
+  for (const paragraph of element.paragraphs) {
+    for (const run of paragraph.runs) {
+      if (!run.text.trim()) continue;
+      const color = resolve(run.color) ?? own;
+      if (color) colors.add(color);
+      smallest = Math.min(smallest, run.size ?? element.size);
+    }
+  }
+  return { colors, smallest };
+}
+
+/** What the slide's background shows under `area`: its colour, its picture's colours there, or null when it can't be told. */
+function backgroundUnder(background: DeckSlide["background"], area: Box, size: { width: number; height: number }, resolve: Resolve, pictures?: DeckPictureSampler): string[] | null {
+  const color = resolve(background.color) ?? "#000000";
+  if (!background.file) return [color];
+  // A video, or what a filter draws (issue #327), can't be told from the picture's own colours.
+  if (background.kind === "video" || background.filter) return null;
+  const aspect = pictures?.aspect(background.file);
+  const region = aspect ? pictureRegion({ x: 0, y: 0, w: size.width, h: size.height }, area, background.fit, aspect) : null;
+  const sampled = region ? pictures!.colors(background.file, region) : null;
+  // A picture that doesn't reach under the words (contained): the colour around it.
+  if (aspect && !region) return [color];
+  if (!sampled?.length) return null;
+  return background.fit === "contain" ? [...sampled, color] : sampled;
+}
+
+/** An element under the words: its colours there (null: can't be told, [] none), and whether it covers all of them. */
+function layerUnder(below: DeckElement, area: Box, rotate: number | undefined, resolve: Resolve, pictures?: DeckPictureSampler): { colors: string[] | null; whole: boolean } {
+  if (below.kind === "shape" && below.shape !== "line") {
+    const fill = resolve(below.fill);
+    return { colors: fill ? [fill] : [], whole: below.shape !== "path" && coversTurned(below, below.shape === "ellipse" ? "ellipse" : (below.radius ?? 0), { ...area, rotate }) };
+  }
+  if (below.kind === "text" || below.kind === "passage") {
+    const fill = resolve(below.fill);
+    return { colors: fill ? [fill] : [], whole: !below.rotate && covers(below, area) };
+  }
+  if (below.kind === "picture" && below.filter) return { colors: null, whole: !below.round && !below.path && !below.rotate && covers(below, area) };
+  if (below.kind === "picture") {
+    const aspect = pictures?.aspect(below.file);
+    const region = aspect ? pictureRegion(below, area, below.fit, aspect, below.crop) : null;
+    return {
+      colors: region ? pictures!.colors(below.file, region) : aspect ? [] : null,
+      whole: below.fit !== "contain" && !below.round && !below.path && !below.rotate && covers(below, area),
+    };
+  }
+  if (below.kind === "video" || below.kind === "youtube") return { colors: null, whole: covers(below, area) };
+  return { colors: [], whole: false };
+}
+
+/** What shows under the words once `layer` is laid over `under`, seen `alpha` through. */
+function laidOver(under: string[] | null, layer: { colors: string[] | null; whole: boolean }, alpha: number): string[] | null {
+  // Can't be told: unless something whole covers it later.
+  if (layer.colors === null) return null;
+  const mine = layer.colors;
+  if (!mine.length) return under;
+  const seen = under ?? [];
+  const blended = alpha >= 0.99 || !seen.length ? mine : mine.flatMap((top) => seen.map((bottom) => blend(top, bottom, alpha)));
+  // Covering the words: what shows is it (mixed with what was under, when see-through); over part of them, one more colour.
+  if (layer.whole && (alpha >= 0.99 || under !== null)) return blended;
+  return under === null ? null : [...under, ...blended];
+}
+
 /**
  * How well a text box's or passage's words stand out from what's under them
  * on `slide`: null for another kind of element, words with no colour, or
@@ -116,78 +189,19 @@ function pictureRegion(box: Box, area: Box, fit: "cover" | "contain" | "fill", a
  */
 export function deckTextContrast(slide: Pick<DeckSlide, "elements" | "background">, element: DeckElement, size: { width: number; height: number }, brandColors: Record<string, string> = {}, pictures?: DeckPictureSampler): DeckTextContrast | null {
   if (element.kind !== "text" && element.kind !== "passage") return null;
-  const resolve = (color: DeckColor | undefined) => {
+  const resolve: Resolve = (color) => {
     const value = deckColor(color, brandColors)?.toLowerCase();
     return value && HEX.test(value) ? value : null;
   };
-  // Its words' colours, and the smallest size they're in.
-  const colors = new Set<string>();
-  let smallest = element.size;
-  const own = resolve(element.color);
-  if (element.kind === "passage") {
-    if (own) colors.add(own);
-  } else {
-    for (const paragraph of element.paragraphs) {
-      for (const run of paragraph.runs) {
-        if (!run.text.trim()) continue;
-        const color = resolve(run.color) ?? own;
-        if (color) colors.add(color);
-        smallest = Math.min(smallest, run.size ?? element.size);
-      }
-    }
-  }
+  const { colors, smallest } = wordColors(element, resolve);
   if (!colors.size) return null;
 
   const area: Box = { x: element.x, y: element.y, w: Math.max(1, element.w), h: Math.max(1, element.h) };
   // From the bottom up: what shows under some part of the words.
-  let under: string[] | null;
-  const background = resolve(slide.background.color) ?? "#000000";
-  // A video, or what a filter draws (issue #327), can't be told from the picture's own colours.
-  if (slide.background.file && (slide.background.kind === "video" || slide.background.filter)) under = null;
-  else if (slide.background.file) {
-    const aspect = pictures?.aspect(slide.background.file);
-    const region = aspect ? pictureRegion({ x: 0, y: 0, w: size.width, h: size.height }, area, slide.background.fit, aspect) : null;
-    const sampled = region ? pictures!.colors(slide.background.file, region) : null;
-    // A picture that doesn't reach under the words (contained): the colour around it.
-    under = aspect && !region ? [background] : sampled?.length ? (slide.background.fit === "contain" ? [...sampled, background] : sampled) : null;
-  } else under = [background];
-
+  let under = backgroundUnder(slide.background, area, size, resolve, pictures);
   const index = slide.elements.findIndex((one) => one.id === element.id);
   for (const below of slide.elements.slice(0, index < 0 ? slide.elements.length : index)) {
-    if (!overlaps(below, area)) continue;
-    const alpha = below.opacity ?? 1;
-    let mine: string[] | null = [];
-    let whole = false;
-    if (below.kind === "shape" && below.shape !== "line") {
-      const fill = resolve(below.fill);
-      if (fill) mine = [fill];
-      whole = below.shape !== "path" && coversTurned(below, below.shape === "ellipse" ? "ellipse" : (below.radius ?? 0), { ...area, rotate: element.rotate });
-    } else if (below.kind === "text" || below.kind === "passage") {
-      const fill = resolve(below.fill);
-      if (fill) mine = [fill];
-      whole = !below.rotate && covers(below, area);
-    } else if (below.kind === "picture" && below.filter) {
-      mine = null;
-      whole = !below.round && !below.path && !below.rotate && covers(below, area);
-    } else if (below.kind === "picture") {
-      const aspect = pictures?.aspect(below.file);
-      const region = aspect ? pictureRegion(below, area, below.fit, aspect, below.crop) : null;
-      mine = region ? pictures!.colors(below.file, region) : aspect ? [] : null;
-      whole = below.fit !== "contain" && !below.round && !below.path && !below.rotate && covers(below, area);
-    } else if (below.kind === "video" || below.kind === "youtube") {
-      mine = null;
-      whole = covers(below, area);
-    }
-    if (mine === null) {
-      // Can't be told: unless something whole covers it later.
-      under = null;
-      continue;
-    }
-    if (!mine.length) continue;
-    const seen = under ?? [];
-    const blended = alpha >= 0.99 || !seen.length ? mine : mine.flatMap((top) => seen.map((bottom) => blend(top, bottom, alpha)));
-    // Covering the words: what shows is it (mixed with what was under, when see-through); over part of them, one more colour.
-    under = whole && (alpha >= 0.99 || under !== null) ? blended : under === null ? null : [...under, ...blended];
+    if (overlaps(below, area)) under = laidOver(under, layerUnder(below, area, element.rotate, resolve, pictures), below.opacity ?? 1);
   }
   // Its own fill, under all its words.
   const fill = resolve(element.fill);

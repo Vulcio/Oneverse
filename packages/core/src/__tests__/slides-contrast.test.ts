@@ -61,6 +61,24 @@ describe("text contrast on slides (issue #686)", () => {
     expect(ratio(slide([text({ fill: "#000000" })], { file: "vid", kind: "video" }))!.ratio).toBe(21);
   });
 
+  it("covers what can't be told with something whole above it, and keeps the colour around a contained background", () => {
+    const pictures: DeckPictureSampler = { aspect: (id) => (id === "tall" ? 0.25 : 1), colors: () => ["#ffffff"] };
+    const filtered: DeckElement = { id: "el_filtered", kind: "picture", file: "pic", fit: "cover", filter: "blur", x: 0, y: 0, w: 1920, h: 1080 } as DeckElement;
+    // A filtered picture under the words can't be told; a panel over all of them can.
+    expect(ratio(slide([filtered, text()]), "el_text", {}, pictures)).toBeNull();
+    const panel: DeckElement = { id: "el_panel", kind: "shape", shape: "rect", x: 0, y: 0, w: 1920, h: 600, fill: "#333333" };
+    expect(ratio(slide([filtered, panel, text()]), "el_text", {}, pictures)!.under).toEqual(["#333333"]);
+    // A see-through panel over what can't be told: still can't be told.
+    expect(ratio(slide([filtered, { ...panel, opacity: 0.5 }, text()]), "el_text", {}, pictures)).toBeNull();
+    // A tall picture contained in the middle of the slide doesn't reach the words at x 100: the colour around it.
+    expect(ratio(slide([text({ w: 600 })], { file: "tall", kind: "picture", fit: "contain", color: "#222222" }), "el_text", {}, pictures)!.under).toEqual(["#222222"]);
+    // A square one contained reaches them: its pixels and the colour around it.
+    expect(ratio(slide([text({ x: 900, w: 100 })], { file: "square", kind: "picture", fit: "contain", color: "#222222" }), "el_text", {}, pictures)!.under).toEqual(["#ffffff", "#222222"]);
+    // A line, or a shape with no fill, changes nothing.
+    const line: DeckElement = { id: "el_line", kind: "shape", shape: "line", x: 0, y: 0, w: 1920, h: 600, fill: "#ffffff" };
+    expect(ratio(slide([line, { ...panel, fill: undefined }, text()]))!.under).toEqual(["#000000"]);
+  });
+
   it("offers colours that pass: the brand's first, then the words' own made lighter or darker, then white or black", () => {
     const fixes = deckContrastFixes("#777777", ["#ffffff"], 4.5, [
       { id: "ink", color: "#1a1a2e" },
