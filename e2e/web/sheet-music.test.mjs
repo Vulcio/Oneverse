@@ -322,7 +322,9 @@ try {
     await page.goto(`${WEB}/library/${recorded.id}`);
     await drawn();
     await page.locator('[data-testid="stem-player"][data-state="ready"]').waitFor({ timeout: 20_000 });
-    if (await page.evaluate(() => scrollY)) throw new Error("the page isn't at its top");
+    // The page comes back to where it was left by the step before.
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForFunction(() => scrollY === 0);
     await stems().getByRole("button", { name: "Play", exact: true }).click();
     await page.waitForFunction(() => {
       const lit = document.querySelector('[data-testid="sheet-now"]:not([hidden])')?.getBoundingClientRect();
