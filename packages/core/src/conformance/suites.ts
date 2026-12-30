@@ -702,6 +702,9 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "from E♭ into Bm, in D", args: ["Eb", "D", { lastChord: "Eb", firstChord: "Bm" }] },
           { name: "from A into Em, in G", args: ["A", "G", { lastChord: "A", firstChord: "Em" }] },
           { name: "from C into D, a step up", args: ["C", "D", { lastChord: "C", firstChord: "D" }] },
+          { name: "from F into Am, minor", args: ["F", "Am", { lastChord: "F", firstChord: "Am" }] },
+          { name: "from Gm into Bm, minor to minor, fast", args: ["Dm", "Bm", { lastChord: "Gm", fast: true }] },
+          { name: "from C into Bm, minor to minor", args: ["Am", "Bm", { lastChord: "C" }] },
         ],
       },
       chartEdgeChords: {

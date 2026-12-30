@@ -7855,6 +7855,448 @@
               "variations": []
             }
           ]
+        },
+        {
+          "name": "from F into Am, minor",
+          "args": [
+            "F",
+            "Am",
+            {
+              "lastChord": "F",
+              "firstChord": "Am"
+            }
+          ],
+          "expected": [
+            {
+              "kind": "dominant",
+              "recommended": true,
+              "degrees": [
+                "57"
+              ],
+              "chords": [
+                "E7"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "59"
+                  ],
+                  "chords": [
+                    "E9"
+                  ]
+                },
+                {
+                  "degrees": [
+                    "513"
+                  ],
+                  "chords": [
+                    "E13"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "two-five",
+              "recommended": true,
+              "degrees": [
+                "2m7b5",
+                "57"
+              ],
+              "chords": [
+                "Bm7b5",
+                "E7"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "2m7b5",
+                    "57b9"
+                  ],
+                  "chords": [
+                    "Bm7b5",
+                    "E7b9"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "sus-dominant",
+              "recommended": true,
+              "degrees": [
+                "57sus4",
+                "57"
+              ],
+              "chords": [
+                "E7sus4",
+                "E7"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "59sus4",
+                    "57b9"
+                  ],
+                  "chords": [
+                    "E9sus4",
+                    "E7b9"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "altered",
+              "recommended": false,
+              "degrees": [
+                "57b9"
+              ],
+              "chords": [
+                "E7b9"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "57#5"
+                  ],
+                  "chords": [
+                    "E7#5"
+                  ]
+                },
+                {
+                  "degrees": [
+                    "57#9"
+                  ],
+                  "chords": [
+                    "E7#9"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "diminished",
+              "recommended": false,
+              "degrees": [
+                "7dim7"
+              ],
+              "chords": [
+                "G#dim7"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "7dim7",
+                    "57"
+                  ],
+                  "chords": [
+                    "G#dim7",
+                    "E7"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "pivot",
+              "recommended": false,
+              "degrees": [
+                "4m"
+              ],
+              "chords": [
+                "Dm"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "4m",
+                    "57"
+                  ],
+                  "chords": [
+                    "Dm",
+                    "E7"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "chromatic-bass",
+              "recommended": false,
+              "degrees": [
+                "b7"
+              ],
+              "chords": [
+                "G"
+              ],
+              "variations": []
+            }
+          ]
+        },
+        {
+          "name": "from Gm into Bm, minor to minor, fast",
+          "args": [
+            "Dm",
+            "Bm",
+            {
+              "lastChord": "Gm",
+              "fast": true
+            }
+          ],
+          "expected": [
+            {
+              "kind": "dominant",
+              "recommended": true,
+              "degrees": [
+                "57"
+              ],
+              "chords": [
+                "F#7"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "59"
+                  ],
+                  "chords": [
+                    "F#9"
+                  ]
+                },
+                {
+                  "degrees": [
+                    "513"
+                  ],
+                  "chords": [
+                    "F#13"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "altered",
+              "recommended": false,
+              "degrees": [
+                "57b9"
+              ],
+              "chords": [
+                "F#7b9"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "57#5"
+                  ],
+                  "chords": [
+                    "F#7#5"
+                  ]
+                },
+                {
+                  "degrees": [
+                    "57#9"
+                  ],
+                  "chords": [
+                    "F#7#9"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "diminished",
+              "recommended": false,
+              "degrees": [
+                "7dim7"
+              ],
+              "chords": [
+                "A#dim7"
+              ],
+              "variations": []
+            },
+            {
+              "kind": "chromatic-bass",
+              "recommended": false,
+              "degrees": [
+                "b7"
+              ],
+              "chords": [
+                "A"
+              ],
+              "variations": []
+            }
+          ]
+        },
+        {
+          "name": "from C into Bm, minor to minor",
+          "args": [
+            "Am",
+            "Bm",
+            {
+              "lastChord": "C"
+            }
+          ],
+          "expected": [
+            {
+              "kind": "dominant",
+              "recommended": true,
+              "degrees": [
+                "57"
+              ],
+              "chords": [
+                "F#7"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "59"
+                  ],
+                  "chords": [
+                    "F#9"
+                  ]
+                },
+                {
+                  "degrees": [
+                    "513"
+                  ],
+                  "chords": [
+                    "F#13"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "two-five",
+              "recommended": true,
+              "degrees": [
+                "2m7b5",
+                "57"
+              ],
+              "chords": [
+                "C#m7b5",
+                "F#7"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "2m7b5",
+                    "57b9"
+                  ],
+                  "chords": [
+                    "C#m7b5",
+                    "F#7b9"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "sus-dominant",
+              "recommended": true,
+              "degrees": [
+                "57sus4",
+                "57"
+              ],
+              "chords": [
+                "F#7sus4",
+                "F#7"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "59sus4",
+                    "57b9"
+                  ],
+                  "chords": [
+                    "F#9sus4",
+                    "F#7b9"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "altered",
+              "recommended": false,
+              "degrees": [
+                "57b9"
+              ],
+              "chords": [
+                "F#7b9"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "57#5"
+                  ],
+                  "chords": [
+                    "F#7#5"
+                  ]
+                },
+                {
+                  "degrees": [
+                    "57#9"
+                  ],
+                  "chords": [
+                    "F#7#9"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "diminished",
+              "recommended": false,
+              "degrees": [
+                "7dim7"
+              ],
+              "chords": [
+                "A#dim7"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "7dim7",
+                    "57"
+                  ],
+                  "chords": [
+                    "A#dim7",
+                    "F#7"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "pivot",
+              "recommended": false,
+              "degrees": [
+                "4m"
+              ],
+              "chords": [
+                "Em"
+              ],
+              "variations": [
+                {
+                  "degrees": [
+                    "4m",
+                    "57"
+                  ],
+                  "chords": [
+                    "Em",
+                    "F#7"
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "stacked",
+              "recommended": false,
+              "degrees": [
+                "1m",
+                "b7",
+                "4m/b6",
+                "59sus4",
+                "57b9"
+              ],
+              "chords": [
+                "Bm",
+                "A",
+                "Em/G",
+                "F#9sus4",
+                "F#7b9"
+              ],
+              "variations": []
+            }
+          ]
         }
       ]
     },

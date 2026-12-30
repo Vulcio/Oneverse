@@ -194,96 +194,142 @@ export function transitionProgressions(
   const from = readKey(fromKey);
   const key = readKey(toKey);
   if (!from || !key) return [];
-  const target = targetKey(toKey!, options.firstChord);
+  const into = transitionTarget(toKey!, key, options);
+  const sameKey = into.to.tonic === from.tonic && from.minor === into.to.minor;
+  const strategies: Strategy[] = [...dominantStrategies(into)];
+  const pivot = sameKey ? null : pivotStrategy(into, fromKey!);
+  if (pivot) strategies.push(pivot);
+  const chromatic = chromaticBassStrategy(into);
+  if (chromatic) strategies.push(chromatic);
+  if (!into.to.minor) strategies.push({ kind: "backdoor", forms: [into.around("4m7", "b77"), into.around("b77")] });
+  const stacked = stackedStrategy(into);
+  if (stacked) strategies.push(stacked);
+  return suggestionsOf(strategies, toKey!, !!options.fast);
+}
+
+/** A strategy as found: its forms as degrees of the next song's key, the usual one first. */
+type Strategy = { kind: TransitionKind; forms: string[][] };
+
+/** Where a transition goes, and how its chords are written: what every strategy works from. */
+interface TransitionTarget {
+  /** The next song's key, as given, and read. */
+  toKey: string;
+  key: { tonic: number; minor: boolean };
+  /** The key it resolves into (see targetKey), as written and read. */
+  target: string;
+  to: { tonic: number; minor: boolean };
+  /** The next song's first chord (its 1 when not given), and the song's last, as played and without its bass. */
+  firstChord: string | null;
+  firstRoot: number | null;
+  intoKeyTonic: boolean;
+  lastChord: string | null;
+  lastRoot: number | null;
+  held: string | null;
+  dominantRoot: number;
+  /** Degrees around the first chord, as degrees of the next song's key. */
+  around: (...degrees: string[]) => string[];
+  /** Chords, as degrees of the next song's key. */
+  spelled: (...chords: string[]) => string[];
+}
+
+/** A diminished chord leads up a half step: spelled from below - A#°7 into B, not B♭°7. */
+const SHARPER: Record<string, string> = { b2: "#1", b3: "#2", b5: "#4", b6: "#5", b7: "#6" };
+
+function transitionTarget(toKey: string, key: { tonic: number; minor: boolean }, options: { firstChord?: string | null; lastChord?: string | null }): TransitionTarget {
+  const target = targetKey(toKey, options.firstChord);
   const to = readKey(target)!;
-  const sameKey = to.tonic === from.tonic && from.minor === to.minor;
-  // Degrees around the first chord, or chords spelled: both as degrees of the next song's key.
-  // (A diminished chord leads up a half step: spelled from below - A#°7 into B, not B♭°7.)
-  const SHARPER: Record<string, string> = { b2: "#1", b3: "#2", b5: "#4", b6: "#5", b7: "#6" };
-  const around = (...degrees: string[]) =>
-    degrees.map((degree) => {
-      const written = nashvilleChord(degreeChord(degree, target) ?? degree, toKey);
-      const flat = /^(b[2-7])(dim.*)$/.exec(written);
-      return flat ? SHARPER[flat[1]!]! + flat[2] : written;
-    });
-  const spelled = (...chords: string[]) => chords.map((chord) => nashvilleChord(chord, toKey));
-  const strategies: { kind: TransitionKind; forms: string[][] }[] = [];
-
   const firstChord = options.firstChord ? unwrap(options.firstChord) : (degreeChord(key.minor ? "1m" : "1", toKey) ?? null);
-  const firstRoot = firstChord ? rootOf(firstChord) : null;
-  const intoKeyTonic = !firstChord || nashvilleChord(simplifyChord(firstChord, { dropExtensions: true, dropBass: true }), toKey).replace(/m$/, "") === "1";
   const lastChord = options.lastChord ? unwrap(options.lastChord) : null;
-  const lastRoot = lastChord ? rootOf(lastChord) : null;
-  const held = lastChord ? simplifyChord(lastChord, { dropBass: true }) : null;
-  const dominantRoot = mod12(to.tonic + 7);
+  return {
+    toKey,
+    key,
+    target,
+    to,
+    firstChord,
+    firstRoot: firstChord ? rootOf(firstChord) : null,
+    intoKeyTonic: !firstChord || nashvilleChord(simplifyChord(firstChord, { dropExtensions: true, dropBass: true }), toKey).replace(/m$/, "") === "1",
+    lastChord,
+    lastRoot: lastChord ? rootOf(lastChord) : null,
+    held: lastChord ? simplifyChord(lastChord, { dropBass: true }) : null,
+    dominantRoot: mod12(to.tonic + 7),
+    around: (...degrees) =>
+      degrees.map((degree) => {
+        const written = nashvilleChord(degreeChord(degree, target) ?? degree, toKey);
+        const flat = /^(b[2-7])(dim.*)$/.exec(written);
+        return flat ? SHARPER[flat[1]!]! + flat[2] : written;
+      }),
+    spelled: (...chords) => chords.map((chord) => nashvilleChord(chord, toKey)),
+  };
+}
 
-  strategies.push({
-    kind: "dominant",
+/** The ways through the first chord's dominant: always there. */
+function dominantStrategies({ around, intoKeyTonic, key, to }: TransitionTarget): Strategy[] {
+  return [
     // (V7♭9 is the altered way's own.)
-    forms: [around("57"), around("59"), around("513"), ...(intoKeyTonic ? [] : [["57"], ...(key.minor ? [] : [["4/5", "57"]])])],
-  });
-  strategies.push({
-    kind: "two-five",
-    forms: to.minor ? [around("2m7b5", "57"), around("2m7b5", "57b9")] : [around("2m7", "57"), around("2m9", "513"), around("2m7", "57b9")],
-  });
-  strategies.push({ kind: "sus-dominant", forms: [around("57sus4", "57"), around("59sus4", "57b9")] });
-  strategies.push({ kind: "altered", forms: [around("57b9"), around("57#5"), around("57#9")] });
-  strategies.push({ kind: "diminished", forms: [around("7dim7"), around("7dim7", "57")] });
+    { kind: "dominant", forms: [around("57"), around("59"), around("513"), ...(intoKeyTonic ? [] : [["57"], ...(key.minor ? [] : [["4/5", "57"]])])] },
+    { kind: "two-five", forms: to.minor ? [around("2m7b5", "57"), around("2m7b5", "57b9")] : [around("2m7", "57"), around("2m9", "513"), around("2m7", "57b9")] },
+    { kind: "sus-dominant", forms: [around("57sus4", "57"), around("59sus4", "57b9")] },
+    { kind: "altered", forms: [around("57b9"), around("57#5"), around("57#9")] },
+    { kind: "diminished", forms: [around("7dim7"), around("7dim7", "57")] },
+  ];
+}
 
-  if (!sameKey) {
-    // A chord both keys have - not the first chord itself, nor the one just played.
-    const targetChords = diatonicChords(target).map((chord) => chord.chord);
-    const shared = targetChords.filter(
-      (chord) => diatonicChords(fromKey).some((other) => sameChord(other.chord, chord)) && !sameChord(chord, target) && !(lastChord && sameChord(chord, held!)),
-    );
-    const rank = to.minor ? ["4m", "b6", "b3", "b7", "5m"] : ["4", "2m", "6m", "3m", "5"];
-    const pivot = rank.map((degree) => shared.find((chord) => nashvilleChord(chord, target) === degree)).find(Boolean);
-    if (pivot) strategies.push({ kind: "pivot", forms: [spelled(pivot), [...spelled(pivot), ...around("57")]] });
+/** A chord both keys have - not the first chord itself, nor the one just played; null when they share none worth it. */
+function pivotStrategy({ target, to, lastChord, held, spelled, around }: TransitionTarget, fromKey: string): Strategy | null {
+  const fromChords = diatonicChords(fromKey);
+  const shared = diatonicChords(target)
+    .map((chord) => chord.chord)
+    .filter((chord) => fromChords.some((other) => sameChord(other.chord, chord)) && !sameChord(chord, target) && !(lastChord && sameChord(chord, held!)));
+  const rank = to.minor ? ["4m", "b6", "b3", "b7", "5m"] : ["4", "2m", "6m", "3m", "5"];
+  const pivot = rank.map((degree) => shared.find((chord) => nashvilleChord(chord, target) === degree)).find(Boolean);
+  return pivot ? { kind: "pivot", forms: [spelled(pivot), [...spelled(pivot), ...around("57")]] } : null;
+}
+
+/** The bass moving from the last chord: by half steps to V7, along the scale into the first chord, or the last chord over its first step. */
+function chromaticBassStrategy(into: TransitionTarget): Strategy | null {
+  const { lastRoot, held, dominantRoot, target, to, toKey, key, firstRoot, firstChord, lastChord, spelled, around } = into;
+  if (lastRoot === null || !held) return null;
+  const forms: string[][] = [];
+  // Down by half steps from the last chord's root to the dominant's: C, C/B, B♭, A7.
+  const down = mod12(lastRoot - dominantRoot);
+  if (down >= 2 && down <= 4) {
+    const notes = Array.from({ length: down - 1 }, (_, i) => mod12(lastRoot - 1 - i));
+    const chords = notes.map((note, i) => (i === 0 ? `${held}/${noteName(note, target)}` : (overBass(note, target, to.minor, [held]) ?? noteName(note, target))));
+    forms.push([...spelled(...chords), ...around("57")]);
   }
-
-  if (lastRoot !== null && held) {
-    const forms: string[][] = [];
-    // Down by half steps from the last chord's root to the dominant's: C, C/B, B♭, A7.
-    const down = mod12(lastRoot - dominantRoot);
-    if (down >= 2 && down <= 4) {
-      const notes = Array.from({ length: down - 1 }, (_, i) => mod12(lastRoot - 1 - i));
-      const chords = notes.map((note, i) =>
-        i === 0 ? `${held}/${noteName(note, target)}` : (overBass(note, target, to.minor, [held]) ?? noteName(note, target)),
-      );
-      forms.push([...spelled(...chords), ...around("57")]);
+  // Along the scale straight into the first chord: E♭, D, A/C#, Bm.
+  const walk = firstRoot !== null ? bassWalk(lastRoot, firstRoot, key) : null;
+  if (walk) {
+    const chords: string[] = [];
+    for (const bass of walk) {
+      const chord = overBass(bass, toKey, key.minor, [firstChord!, lastChord!, ...chords.slice(-1)]);
+      if (!chord) break;
+      chords.push(chord);
     }
-    // Along the scale straight into the first chord: E♭, D, A/C#, Bm.
-    const walk = firstRoot !== null ? bassWalk(lastRoot, firstRoot, key) : null;
-    if (walk) {
-      const chords: string[] = [];
-      for (const bass of walk) {
-        const chord = overBass(bass, toKey!, key.minor, [firstChord!, lastChord!, ...chords.slice(-1)]);
-        if (!chord) break;
-        chords.push(chord);
-      }
-      if (chords.length === walk.length) forms.push(spelled(...chords));
-      // The last chord held over the bass's first step, then IV/V and V7 of the key.
-      // (Not over the note a half step above its root: C over C# clashes, E♭ over D, its major 7th, doesn't.)
-      if (!key.minor && mod12(walk[0]! - lastRoot) !== 1) forms.push([...spelled(`${held}/${noteName(walk[0]!, toKey!)}`), "4/5", "57"]);
-    }
-    if (forms.length > 0) strategies.push({ kind: "chromatic-bass", forms });
+    if (chords.length === walk.length) forms.push(spelled(...chords));
+    // The last chord held over the bass's first step, then IV/V and V7 of the key.
+    // (Not over the note a half step above its root: C over C# clashes, E♭ over D, its major 7th, doesn't.)
+    if (!key.minor && mod12(walk[0]! - lastRoot) !== 1) forms.push([...spelled(`${held}/${noteName(walk[0]!, toKey)}`), "4/5", "57"]);
   }
+  return forms.length > 0 ? { kind: "chromatic-bass", forms } : null;
+}
 
-  if (!to.minor) strategies.push({ kind: "backdoor", forms: [around("4m7", "b77"), around("b77")] });
+/** Stacked: the bass walking to the dominant's root, then its sus and its altered form. */
+function stackedStrategy({ lastRoot, held, dominantRoot, to, target, spelled, around }: TransitionTarget): Strategy | null {
+  if (lastRoot === null || !held) return null;
+  const walk = bassWalk(lastRoot, dominantRoot, to);
+  const chords = (walk ?? []).map((note) => overBass(note, target, to.minor, [held]));
+  return walk && walk.length <= 3 && chords.every(Boolean) ? { kind: "stacked", forms: [[...spelled(...(chords as string[])), ...around("59sus4", "57b9")]] } : null;
+}
 
-  // Stacked: the bass walking to the dominant's root, then its sus and its altered form.
-  if (lastRoot !== null && held) {
-    const walk = bassWalk(lastRoot, dominantRoot, to);
-    const chords = (walk ?? []).map((note) => overBass(note, target, to.minor, [held]));
-    if (walk && walk.length <= 3 && chords.every(Boolean)) strategies.push({ kind: "stacked", forms: [[...spelled(...(chords as string[])), ...around("59sus4", "57b9")]] });
-  }
-
+/** Each strategy with its forms once each (only one-chord forms when `fast`), its usual form first; the three a band reaches for first marked. */
+function suggestionsOf(strategies: Strategy[], toKey: string, fast: boolean): TransitionSuggestion[] {
   const form = (degrees: string[]): TransitionForm => ({ degrees, chords: degreeChords(degrees, toKey) });
   const result: TransitionSuggestion[] = [];
   for (const { kind, forms } of strategies) {
     const seen = new Set<string>();
     const unique = forms.filter((one) => !seen.has(one.join(" ")) && !!seen.add(one.join(" ")));
-    const kept = options.fast ? unique.filter((one) => one.length === 1) : unique;
+    const kept = fast ? unique.filter((one) => one.length === 1) : unique;
     if (kept.length === 0) continue;
     result.push({ kind, recommended: kind === "dominant" || kind === "two-five" || kind === "sus-dominant", ...form(kept[0]!), variations: kept.slice(1).map(form) });
   }
