@@ -167,12 +167,13 @@ using the original column names (`entryCode`, `author`…) still import.
 
 ### Import flow: catalog → working songbook (Implemented)
 
-A user picks a catalog (e.g. "JEM") and imports it via
-`POST /songbooks/import-from-catalog` (`{ catalogId, teamId?, global? }`):
+A user picks a catalog (e.g. "JEM"), in Create songbook or on the catalog's own
+page (issue #1071), and imports it via `POST /songbooks/import-from-catalog`
+(`{ catalogId, teamId?, organizationId?, global? }`):
 
 1. A real `Songbook` is created (always `kind: NUMBERED`, since a catalog's
    entries carry a real per-book number), owned by the importing user's
-   choice — USER or TEAM, or GLOBAL if they're a global admin (same
+   choice — USER, TEAM, an ORGANIZATION they're an admin of, or GLOBAL if they're a global admin (same
    `resolveOwnership()` rule `SongbooksService.create()` already used, now
    shared by both). **Never automatically GLOBAL.** This is the legal
    linchpin: the catalog is free to be GLOBAL (it's just facts), but the

@@ -19,6 +19,8 @@ await api(lead, "POST", `/organizations/join/${link.token}`);
 await api(host, "POST", `/organizations/join/${link.token}`);
 const music = await api(boss, "POST", `/organizations/${org.id}/groups`, { name: `Web music ${stamp}`, usesSongverse: true, adminUserId: lead.id });
 const song = await api(lead, "POST", "/song-versions", { title: `Lead gives ${stamp}`, language: "en", artists: ["Org Artist"] });
+const catalog = await api(admin, "POST", "/songbook-catalogs", { name: `Org catalog ${stamp}`, abbreviation: `OC${stamp % 1000}` });
+await api(admin, "POST", `/songbook-catalogs/${catalog.id}/entries/import`, { content: "Number,Title\n1,First of the catalog\n2,Second of the catalog\n" });
 const name = `Church book ${stamp}`;
 let book;
 
@@ -40,7 +42,36 @@ try {
     await page.getByText(`${org.name} (organisation)`).first().waitFor();
   });
 
+  // Not a server admin: catalogues are everyone's to start from (issue #1071).
+  const fromCatalog = async () => (await api(boss, "GET", "/songbooks")).filter((one) => one.name === catalog.name);
+  await step("…and one straight from a catalogue, in the same form", async () => {
+    await page.goto(`${WEB}/songbooks/new`);
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Start from a catalog").selectOption(catalog.id);
+    await page.locator("#songbook-name").waitFor({ state: "detached" });
+    await page.locator(`#songbook-ownership option[value="organization:${org.id}"]`).waitFor({ state: "attached" });
+    await page.locator("#songbook-ownership").selectOption(`organization:${org.id}`);
+    await page.getByRole("button", { name: "Create songbook" }).click();
+    await page.waitForURL(/\/songbooks\/(?!new)[^/]+$/);
+    await page.getByText("First of the catalog").first().waitFor();
+    const made = await fromCatalog();
+    if (made.length !== 1 || made[0].ownerScope !== "ORGANIZATION") throw new Error(JSON.stringify(made));
+  });
+
+  await step("…or from the catalogue's own page", async () => {
+    await page.goto(`${WEB}/songbook-catalogs/${catalog.id}`);
+    await page.waitForLoadState("networkidle");
+    await page.locator(`#songbook-ownership option[value="organization:${org.id}"]`).waitFor({ state: "attached" });
+    await page.locator("#songbook-ownership").selectOption(`organization:${org.id}`);
+    await page.getByRole("button", { name: "Create songbook" }).click();
+    await page.waitForURL(/\/songbooks\/(?!new)[^/]+$/);
+    const made = await fromCatalog();
+    if (made.length !== 2 || made.some((one) => one.ownerScope !== "ORGANIZATION")) throw new Error(JSON.stringify(made));
+  });
+
   await step("…and names the team that edits it, from Share", async () => {
+    await page.goto(`${WEB}/songbooks/${book.id}`);
+    await page.waitForLoadState("networkidle");
     await page.getByTestId("songbook-share").click();
     await page.getByTestId("songbook-editor-teams").waitFor();
     await page.getByTestId(`songbook-editor-team-${music.id}`).check();
