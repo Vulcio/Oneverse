@@ -1874,6 +1874,7 @@ const en = {
     stop: "Stop",
     volumes: "Volume of each voice",
     unfollowed: "The sheet can't follow this recording: it goes by where each section starts in it, and by their words. Place them with Sections, in the player.",
+    loopMissing: "The recording doesn't have these bars.",
     volumesHint: "Hidden voices play too. Make yours louder to learn it, or silent to sing it yourself.",
     mute: "Mute {{voice}}",
     click: "Click",

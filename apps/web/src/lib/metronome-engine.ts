@@ -1,4 +1,4 @@
-import { beatAt, changeMetronome, clicksBetween, type ClickBars, normalizeMetronome, patternFor, secondsPerBeat, type ChartBar, type GrooveBar, type GrooveDrum, type MetronomeClick, type MetronomeSettings, type MetronomeSound, type BackingNote, type BackingPart } from "@oneverse/core";
+import { beatAt, changeMetronome, clicksBetween, loopPass, loopStretches, type SheetLoop, type ClickBars, normalizeMetronome, patternFor, secondsPerBeat, type ChartBar, type GrooveBar, type GrooveDrum, type MetronomeClick, type MetronomeSettings, type MetronomeSound, type BackingNote, type BackingPart } from "@oneverse/core";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { drumBuffer, drumGain, loadDrumSamples, makeDrumBuffers } from "#/lib/drum-kit";
 import { bandOptions, loadBandSounds, onBandOptions, playBandNote, type BandVoice } from "#/lib/backing-band";
@@ -290,7 +290,7 @@ function schedule() {
   const ctx = context;
   if (!ctx || !output || !buffers || !state.playing) return;
   // The sheet's last note played: the end, the click with it.
-  if (state.sheet && !host && positionAt(ctx.currentTime) > countInBeats() + state.sheet.end + 1) return halt();
+  if (state.sheet && !host && positionAt(ctx.currentTime) > countInBeats() + sheetEnd(state.sheet) + 1) return halt();
   const horizon = ctx.currentTime + LOOKAHEAD;
   if (host) return scheduleHosted(ctx, horizon);
   const until = positionAt(horizon);
@@ -299,7 +299,7 @@ function schedule() {
   if (playing) scheduleGroove(ctx, playing, scheduledUntil, until);
   const backing = bandHere();
   if (backing) scheduleBand(ctx, backing, scheduledUntil, until);
-  for (const click of clicksBetween(state.settings, scheduledUntil, until, barsHere())) {
+  for (const click of clicksHere(scheduledUntil, until)) {
     // A bar with a groove: the drums keep time, the click only if asked (issue #105).
     if (playing && !grooveOptions.click && playing.bars[barIndexAt(playing, click.position - countInBeats())]) continue;
     const time = timeOf(click.position);
@@ -585,18 +585,22 @@ function scheduleBand(ctx: AudioContext, playing: MetronomeBand, from: number, t
   bandVoices = bandVoices.filter((one) => one.end > ctx.currentTime - 0.1);
   const sounding = new Set(bandVoices.map((one) => one.index));
   const { parts } = bandOptions();
-  for (let index = 0; index < playing.notes.length; index++) {
-    const note = playing.notes[index]!;
-    const position = note.start + shift;
-    if (position >= to - 1e-9) break;
-    if (position + note.length <= from + 1e-9 || sounding.has(index) || !(sheet || parts[note.part])) continue;
-    const begin = Math.max(position, from);
-    const end = timeOf(position + note.length);
-    if (end <= ctx.currentTime) continue;
-    const time = Math.max(timeOf(begin), ctx.currentTime);
-    bandVoices.push({ index, voice: playBandNote(ctx, output ?? sheetOutput(ctx, sheet!.notes[index]!.voices), note, time, end), end });
-    log?.band.push({ time, position: begin, length: position + note.length - begin, part: note.part, midi: note.midi, bar: note.bar, ...(sheet && { voices: sheet.notes[index]!.voices }) });
-  }
+  for (const stretch of loopStretches(sheet?.loop, from - shift, to - shift))
+    for (let place = 0; place < playing.notes.length; place++) {
+      const note = playing.notes[place]!;
+      if (note.start >= stretch.to - 1e-9) break;
+      // The same note the next time round is another one.
+      const index = place + stretch.pass * playing.notes.length;
+      const stop = Math.min(note.start + note.length, stretch.cut);
+      if (stop <= stretch.from + 1e-9 || sounding.has(index) || !(sheet || parts[note.part])) continue;
+      const begin = Math.max(note.start, stretch.from) + stretch.later + shift;
+      const last = stop + stretch.later + shift;
+      const end = timeOf(last);
+      if (end <= ctx.currentTime) continue;
+      const time = Math.max(timeOf(begin), ctx.currentTime);
+      bandVoices.push({ index, voice: playBandNote(ctx, output ?? sheetOutput(ctx, sheet!.notes[place]!.voices), note, time, end), end });
+      log?.band.push({ time, position: begin, length: last - begin, part: note.part, midi: note.midi, bar: note.bar, ...(sheet && { voices: sheet.notes[place]!.voices }) });
+    }
   if (log && log.band.length > 400) log.band.splice(0, log.band.length - 400);
 }
 
@@ -624,6 +628,33 @@ export interface MetronomeSheet extends MetronomeBand {
   zero: number;
   /** Where it ends, in beats. */
   end: number;
+  /** The bars it goes over again and again. */
+  loop?: SheetLoop | null;
+}
+
+/** Where the sheet ends as it's played, its loop's times round included; never while it loops. */
+function sheetEnd({ end, loop }: MetronomeSheet): number {
+  return loop ? end + ((loop.times ?? Infinity) - 1) * (loop.end - loop.start) : end;
+}
+
+/** The sheet's beat at one of the metronome's after its count-in: the same one each time round a loop. */
+export function sheetBeat(sheet: MetronomeSheet | null, beat: number): number {
+  const loop = sheet?.loop;
+  return loop ? beat - loopPass(loop, beat) * (loop.end - loop.start) : beat;
+}
+
+/** The clicks from one position to another, a sheet's loop counting its bars again each time round. */
+function clicksHere(from: number, to: number): MetronomeClick[] {
+  const loop = host ? null : state.sheet?.loop;
+  const shift = countInBeats();
+  return loopStretches(loop, from - shift, to - shift).flatMap(({ from: start, to: end, later }) => clicksBetween(state.settings, start + shift, end + shift, barsHere()).map((click) => (later ? { ...click, position: click.position + later } : click)));
+}
+
+/** Goes on past the sheet's loop, from where it is. */
+export function endSheetLoop(songId: string) {
+  const { sheet } = state;
+  if (!sheet?.loop || sheet.songId !== songId || !context) return;
+  changeMetronomeSheet({ ...sheet, loop: { ...sheet.loop, times: loopPass(sheet.loop, positionAt(context.currentTime) - countInBeats()) + 1 } });
 }
 
 /** Other notes for the sheet it's playing (another key, an instrument's octave), from the next beat on. */
@@ -969,7 +1000,7 @@ export function useMetronomeBeat(): MetronomeBeat | null {
         const whole = Math.floor(position);
         if (whole !== last) {
           last = whole;
-          const { bar, beat } = beatAt(settings, whole, barsHere());
+          const { bar, beat } = beatAt(settings, countInBeats() + sheetBeat(host ? null : state.sheet, whole - countInBeats()), barsHere());
           setCurrent({ bar, beat, count: whole, countIn: bar < 0 });
         }
       }
