@@ -309,6 +309,8 @@ function SongbookCatalogDetail() {
         onSave={async (next) => {
           await apiClient.updateSongbookCatalog(catalog.id, { sections: next });
           setSections(next);
+          // Or coming back to the page shows, and saves over, the list from before.
+          await router.invalidate();
         }}
       />
     </div>

@@ -14,7 +14,7 @@ sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
 const reader = await user("Browse reader");
 const abbr = `BR${tag}`;
 const catalog = await api(admin, "POST", "/songbook-catalogs", { name: `Browse ${tag}`, abbreviation: abbr });
-await api(admin, "PATCH", `/songbook-catalogs/${catalog.id}`, { sections: [{ label: `${abbr}1`, start: 1, end: 9 }, { label: `${abbr}2`, start: 10, end: 99 }] });
+await api(admin, "PATCH", `/songbook-catalogs/${catalog.id}`, { sections: [{ label: `${abbr}1`, start: 1, end: 9 }, { label: `${abbr}2`, start: 10, end: null }] });
 await api(admin, "POST", `/songbook-catalogs/${catalog.id}/entries/import`, {
   content: [
     "Number,Title,Artist,Composer,Key,Tags,Reference,YouTube,Spotify,OriginalSong",
@@ -119,6 +119,25 @@ await step("an admin edits an entry from its details", async () => {
   await details.getByRole("link", { name: "Listen on Deezer" }).waitFor();
   const saved = (await api(admin, "GET", `/songbook-catalogs/${catalog.id}`)).entries.find((e) => e.entryCode === "2");
   if (saved.links.join() !== "https://www.deezer.com/track/3135556") throw new Error(JSON.stringify(saved.links));
+});
+
+await step("a volume added ends the one still growing, and is still there on coming back", async () => {
+  await page.goto(`${WEB}/songbook-catalogs`);
+  await page.waitForLoadState("networkidle");
+  const link = page.locator(`a[href$="/songbook-catalogs/${catalog.id}"]`);
+  await link.click();
+  const volumes = page.getByTestId("sections-editor");
+  await volumes.getByText("(10+)").waitFor();
+  await volumes.getByLabel("Label, e.g. JEM1").fill(`${abbr}3`);
+  await volumes.getByLabel("Start", { exact: true }).fill("50");
+  await volumes.getByRole("button", { name: "Add", exact: true }).click();
+  await volumes.getByText("(50+)").waitFor();
+  await volumes.getByText("(10–49)").waitFor();
+  // Without loading the site again: the page is drawn first from what it had.
+  await page.goBack();
+  await link.click();
+  await volumes.getByText("(50+)").waitFor();
+  await page.getByLabel("Volume", { exact: true }).selectOption(`${abbr}3`);
 });
 
 await step("no page errors", async () => {
