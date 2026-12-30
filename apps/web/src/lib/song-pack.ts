@@ -1,4 +1,4 @@
-import { extractNumericToken, isSystemFile, splitSongPack } from "@oneverse/core";
+import { extractNumericToken, isSystemFile, isWorkingFile, splitSongPack } from "@oneverse/core";
 import { strFromU8, unzipSync } from "fflate";
 
 /** What a bulk upload also takes, beside its kind's files: packs of songs (issue #1031). */
@@ -55,7 +55,7 @@ export async function openPacks(files: File[]): Promise<File[]> {
   for (const file of files) {
     const kind = extension(file.name);
     if (kind === ".zip") {
-      const entries = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (entry) => !entry.name.endsWith("/") && !isSystemFile(entry.name) && !entry.name.startsWith("__MACOSX/") });
+      const entries = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (entry) => !entry.name.endsWith("/") && !isSystemFile(entry.name) && !isWorkingFile(`zip/${entry.name}`) });
       const inside = Object.entries(entries).map(([name, bytes]) => new File([bytes as BlobPart], name.split("/").pop()!));
       out.push(...(await openPacks(inside)));
     } else if (kind === ".docx") {

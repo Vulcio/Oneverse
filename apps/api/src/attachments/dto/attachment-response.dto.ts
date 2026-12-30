@@ -37,6 +37,8 @@ export class AttachmentResponseDto {
   @ApiProperty({ nullable: true, description: "That set: its id, name and date (YYYY-MM-DD)." }) multitrackSetlist!: { id: string; name: string | null; eventDate: string | null } | null;
   @ApiProperty({ description: "Another take of its part, kept but not played." }) otherTake!: boolean;
   @ApiProperty({ enum: ["PENDING", "FAILED"], nullable: true, description: "A recorded take being turned into Opus, or that couldn't be; null once done." }) processing!: "PENDING" | "FAILED" | null;
+  @ApiProperty({ nullable: true, description: "For a sheet a converter made (issue #1057): how many places it has to check, and what made it; the whole report at …/sheet-report. Null: none." })
+  sheetReport!: { toCheck: number; source: string | null; converter: string | null; converterVersion: string | null; corrected: boolean; checked: boolean } | null;
   @ApiProperty({ enum: ["PRIVATE", "TEAM", "SONG", "SHARED", "SET"], description: "Who sees it besides its uploader: SET is the people of its multitrack's set (issue #728)." })
   visibility!: "PRIVATE" | "TEAM" | "SONG" | "SHARED" | "SET";
   @ApiProperty({ nullable: true }) visibleToTeamId!: string | null;

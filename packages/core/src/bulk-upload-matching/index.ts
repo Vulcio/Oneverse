@@ -8,8 +8,9 @@
  */
 
 import { CHART_FILE_EXTENSIONS } from "../import-detection/song-details.js";
+import { isSheetReport, sheetStem } from "../sheet-report/index.js";
 
-export type BulkUploadMatchStatus = "MATCHED" | "UNMATCHED" | "DUPLICATE" | "IGNORED";
+export type BulkUploadMatchStatus = "MATCHED" | "UNMATCHED" | "DUPLICATE" | "IGNORED" | "REPORT";
 
 export interface BulkUploadFileMatch {
   filename: string;
@@ -19,6 +20,8 @@ export interface BulkUploadFileMatch {
   conflictsWith?: string[];
   /** IGNORED: a system file ("._jem001.chordpro", ".DS_Store"), or not the kind being uploaded. */
   ignoredBecause?: "hidden" | "type";
+  /** REPORT: the sheet a converter's report goes with (issue #1057), sent beside it; `entryCode` is that sheet's. */
+  reportFor?: string;
 }
 
 /** The most files one bulk upload request takes (held in the API's memory until stored); the web app sends more in batches (issue #202). */
@@ -28,6 +31,7 @@ export const BULK_UPLOAD_MAX_FILES_PER_REQUEST = 200;
 export const BULK_UPLOAD_EXTENSIONS = {
   CHORDPRO: CHART_FILE_EXTENSIONS,
   PDF: [".pdf"],
+  MUSICXML: [".musicxml", ".mxl"],
 } as const;
 
 /**
@@ -39,6 +43,16 @@ export function isSystemFile(filename: string): boolean {
   const base = filename.split(/[\\/]/).pop() ?? filename;
   return base.startsWith(".") || /^(thumbs\.db|desktop\.ini)$/i.test(base);
 }
+
+/**
+ * A chosen folder's file that isn't one of its songs (issue #1057): in a folder
+ * a program keeps for itself, named with "_" or "." first ("_work", ".cache"),
+ * inside the one chosen.
+ */
+export function isWorkingFile(path: string): boolean {
+  return path.split(/[\\/]/).slice(1, -1).some(isWorkingFolder);
+}
+export const isWorkingFolder = (name: string): boolean => /^[_.]/.test(name);
 
 /** The first run of digits in the filename, ignoring the extension. */
 export function extractNumericToken(filename: string): string | null {
@@ -67,6 +81,8 @@ function codesMatch(extractedToken: string, entryCode: string): boolean {
  */
 export function matchFilenamesToEntryCodes(filenames: string[], entryCodes: string[], type?: keyof typeof BULK_UPLOAD_EXTENSIONS): BulkUploadFileMatch[] {
   const extensions: readonly string[] | null = type ? BULK_UPLOAD_EXTENSIONS[type] : null;
+  // A converter's reports (issue #1057) go with their sheets, by name: never songs of their own.
+  const sheets = new Map(type === "MUSICXML" ? filenames.filter((name) => !isSystemFile(name) && BULK_UPLOAD_EXTENSIONS.MUSICXML.some((extension) => name.toLowerCase().endsWith(extension))).map((name) => [sheetStem(name), name]) : []);
   const perFile = filenames.map((filename) => {
     // Left out before matching (issue #201), so they never make a conflict.
     if (isSystemFile(filename)) return { filename, entryCode: null, ignoredBecause: "hidden" as const };
@@ -81,13 +97,19 @@ export function matchFilenamesToEntryCodes(filenames: string[], entryCodes: stri
     if (entryCode) claims.set(entryCode, [...(claims.get(entryCode) ?? []), filename]);
   }
 
-  return perFile.map(({ filename, entryCode, ignoredBecause }): BulkUploadFileMatch => {
+  const matches = perFile.map(({ filename, entryCode, ignoredBecause }): BulkUploadFileMatch => {
     if (ignoredBecause) return { filename, entryCode: null, status: "IGNORED", ignoredBecause };
     if (!entryCode) return { filename, entryCode, status: "UNMATCHED" };
     const others = (claims.get(entryCode) ?? []).filter((other) => other !== filename);
     return others.length > 0 || (claims.get(entryCode)?.length ?? 0) > 1
       ? { filename, entryCode, status: "DUPLICATE", conflictsWith: others.length ? others : [filename] }
       : { filename, entryCode, status: "MATCHED" };
+  });
+  if (sheets.size === 0) return matches;
+  const byName = new Map(matches.map((match) => [match.filename, match]));
+  return matches.map((match) => {
+    const sheet = isSheetReport(match.filename) && match.ignoredBecause === "type" ? byName.get(sheets.get(sheetStem(match.filename)) ?? "") : undefined;
+    return sheet ? { filename: match.filename, entryCode: sheet.status === "MATCHED" ? sheet.entryCode : null, status: "REPORT", reportFor: sheet.filename } : match;
   });
 }
 export * from "./pack.js";

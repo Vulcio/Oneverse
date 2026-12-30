@@ -113,6 +113,47 @@ try {
     await page.getByRole("button", { name: "Confirm upload" }).click();
     await page.getByText(`${COUNT} file(s) queued for processing.`).waitFor({ timeout: 60000 });
   });
+
+  await step("a converter's folder (issue #1057): each sheet with its report, its working folder left out, then the songs to check", async () => {
+    const folder = path.join(SP, `bulk-sheets-${stamp}`);
+    mkdirSync(path.join(folder, "songs"), { recursive: true });
+    mkdirSync(path.join(folder, "_work"), { recursive: true });
+    const sheet = (words) => `<?xml version="1.0"?><score-partwise version="4.0"><!-- ${words} --><part-list/></score-partwise>`;
+    for (const [number, places] of [[8, 2], [9, 0]]) {
+      writeFileSync(path.join(folder, "songs", `000${number}-Song.musicxml`), sheet(`${number} ${stamp}`));
+      writeFileSync(path.join(folder, "songs", `000${number}-Song.review.json`), JSON.stringify({ version: 1, source: "digital", bars: [], places: Array.from({ length: places }, (_, i) => ({ kind: "bar-length", check: true, message: `bar ${i + 1}: adds up to 3 beats, not 4`, bar: i, page: 1 })) }));
+      writeFileSync(path.join(folder, "_work", `000${number}-Song-01.musicxml`), sheet("a page"));
+    }
+    writeFileSync(path.join(folder, "report.html"), "<p>report</p>");
+    await page.goto(`${WEB}/songbooks/${songbook.id}`);
+    await page.waitForLoadState("networkidle");
+    if (await page.getByTestId("songbook-sheets").count()) throw new Error("the card is there before any sheet");
+    await page.selectOption("#bulk-upload-type", "MUSICXML");
+    await page.setInputFiles("#bulk-upload-folder", folder);
+    await page.locator('[data-testid="bulk-upload-row"][data-status="MATCHED"]').nth(1).waitFor();
+    const rows = await page.locator('[data-testid="bulk-upload-row"]').allInnerTexts();
+    if (rows.length !== 3 || rows.some((row) => /Conflict|-01/.test(row))) throw new Error(rows.join(" | "));
+    await page.getByTestId("bulk-upload-reports").getByText("2 converter reports go in with their sheets.").waitFor();
+    await page.screenshot({ path: path.join(SP, "bulk-sheets-preview.png"), fullPage: true });
+    await page.getByRole("button", { name: "Confirm upload" }).click();
+    await page.getByText("2 file(s) queued for processing.").waitFor({ timeout: 30000 });
+    for (let i = 0; i < 60 && (await api(me, "GET", `/songbooks/${songbook.id}/sheets`)).sheets < 2; i++) await new Promise((resolve) => setTimeout(resolve, 500));
+    await page.reload();
+    const card = page.getByTestId("songbook-sheets");
+    await card.getByText("2 sheets made from PDFs. 1 has places to check.").waitFor();
+    await card.getByText("2 places to check").waitFor();
+    await card.screenshot({ path: path.join(SP, "songbook-sheets.png") });
+    if ((await card.getByTestId("songbook-sheet").count()) !== 1) throw new Error("only the songs with places to check are listed");
+    await card.getByRole("link", { name: `Bulk 8 ${stamp}` }).click();
+    await page.waitForURL(/\/library\//);
+    const songId = new URL(page.url()).pathname.split("/")[2];
+    await page.goto(`${WEB}/library/${songId}?tab=files`);
+    const line = page.getByTestId("sheet-report");
+    await line.getByText("2 places to check").waitFor();
+    await line.getByRole("button", { name: "Show them" }).click();
+    await line.getByText("bar 2: adds up to 3 beats, not 4").waitFor();
+    await page.screenshot({ path: path.join(SP, "sheet-report-file.png") });
+  });
 } finally {
   await browser.close();
 }

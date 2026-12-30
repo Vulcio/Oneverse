@@ -237,6 +237,10 @@ background.
   - PDFs are opaque reference files (scanned sheet music) - stored purely as
     an `Attachment` (type `PDF`) via the object storage from §8, no content
     parsing attempted.
+- **MusicXML** (issue #1057) is kept like a PDF, with the report its converter
+  wrote beside it (`<name>.review.json`, matched to its sheet by name, stored as
+  a `SheetReport`). A newer conversion replaces the earlier one of the same file
+  name, unless someone corrected or checked it (`attachments/sheet-reports.ts`).
 - **Bulk upload is also the second materialization path for lazy import**
   (§6): `SongbooksService.ensureEntryForCode()` - the same lazy-
   materialization logic the interactive "Start" button uses - resolves each

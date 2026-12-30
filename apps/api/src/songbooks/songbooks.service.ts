@@ -277,6 +277,36 @@ export class SongbooksService {
     return { songs: items.map((item) => ({ ...item, ...(byId.get(item.id) ?? chartFacts(null)), isFavorite: starred.has(item.id) })) };
   }
 
+  /**
+   * Its sheets a converter made (issue #1057): how many, how many have places
+   * to check, and those songs, the most places first. "Nothing to check" says
+   * nothing was flagged, not that a sheet is right.
+   */
+  async sheets(user: AuthenticatedUser, songbookId: string) {
+    const entries = await this.prisma.client.songbookEntry.findMany({
+      where: { songbookId, songVersion: { deletedAt: null } },
+      select: {
+        entryCode: true,
+        songVersion: {
+          select: {
+            id: true,
+            title: true,
+            attachments: {
+              // Another person's private file isn't said here.
+              where: { sheetReport: { isNot: null }, OR: [{ visibility: { in: ["SONG", "SHARED"] } }, { uploadedByUserId: user.id }] },
+              select: { id: true, filename: true, sheetReport: { select: { toCheck: true, checked: true } } },
+            },
+          },
+        },
+      },
+    });
+    const all = entries.flatMap(({ entryCode, songVersion }) =>
+      songVersion.attachments.map((file) => ({ songVersionId: songVersion.id, entryCode, title: songVersion.title, attachmentId: file.id, filename: file.filename, places: file.sheetReport!.checked ? 0 : file.sheetReport!.toCheck })),
+    );
+    const songs = all.filter((sheet) => sheet.places > 0).sort((a, b) => b.places - a.places || compareEntryCodes(a.entryCode ?? "", b.entryCode ?? ""));
+    return { sheets: all.length, toCheck: songs.length, songs };
+  }
+
   private async assertVisible(
     user: AuthenticatedUser,
     songbook: { ownerScope: string; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId?: string | null },

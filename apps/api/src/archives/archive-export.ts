@@ -63,7 +63,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
       versionTags: { include: { tag: { select: { slug: true, label: true } } } },
       identifiers: true,
       links: true,
-      attachments: { where: { processing: null }, orderBy: { createdAt: "asc" } },
+      attachments: { where: { processing: null }, orderBy: { createdAt: "asc" }, include: { sheetReport: true } },
     },
   });
   // Each file, and where it's stored (an organisation's own bucket, issue #206).
@@ -138,6 +138,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
           recordingDownbeats: file.recordingDownbeats,
           recordingChords: Array.isArray(file.recordingChords) ? file.recordingChords : undefined,
           recordingTimeSignature: file.recordingTimeSignature,
+          sheetReport: file.sheetReport ? { ...(file.sheetReport.report as object), corrected: file.sheetReport.corrected, checked: file.sheetReport.checked } : undefined,
           multitrackId: file.multitrackId,
           multitrackName: file.multitrackName,
           multitrackSetId: file.multitrackSetlistId,

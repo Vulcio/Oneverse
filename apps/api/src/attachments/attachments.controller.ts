@@ -191,6 +191,18 @@ export class AttachmentsController {
     return this.attachmentsService.process(user, songVersionId, attachmentId, dto.steps);
   }
 
+  /** What a PDF to MusicXML converter said of the sheet (issue #1057): where its bars are on the PDF's pages, and the places to check. */
+  @Get(":attachmentId/sheet-report")
+  @ApiOkResponse({ description: "The converter's report: `bars` and `places`, as its .review.json file. 404 for a file without one." })
+  async sheetReport(
+    @Param("songVersionId") songVersionId: string,
+    @Param("attachmentId") attachmentId: string,
+    @SignedIn() user: AuthenticatedUser,
+  ): ReturnType<AttachmentsService["sheetReport"]> {
+    await this.access.assertCanSeeSong(user, songVersionId);
+    return this.attachmentsService.sheetReport(user, songVersionId, attachmentId);
+  }
+
   /**
    * Streamed, with byte ranges (issue #33). Not rate limited (issue #113):
    * a read of a file the user may already open, and a device keeping its

@@ -1,5 +1,6 @@
-import { lyricsSearchText, readAutoNext, readItemTimer, readRecordingChords, validateSongbookSections, type DeckDocument, type QuizDocument, type SongDocumentV2 } from "@oneverse/core";
+import { lyricsSearchText, readAutoNext, readItemTimer, readRecordingChords, readSheetReport, validateSongbookSections, type DeckDocument, type QuizDocument, type SongDocumentV2 } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
+import { sheetReportData } from "../attachments/sheet-reports.js";
 import type { ArchiveAttachment, ArchiveImportSummary, ArchiveNote, ArchiveSet, ArchiveSong, ArchiveSongbook } from "./archive-format.js";
 
 /**
@@ -114,6 +115,7 @@ export function songData(song: ArchiveSong, document: SongDocumentV2, owner: Own
 export function attachmentData(file: ArchiveAttachment, songVersionId: string, uploadedByUserId: string, visibility: ReturnType<typeof visibilityFor>, present: PresentFiles) {
   const original = !!file.originalSha256 && present.has(file.originalSha256);
   const chords = readRecordingChords(file.recordingChords);
+  const sheetReport = readSheetReport(file.sheetReport);
   return {
     songVersionId,
     type: file.type,
@@ -143,6 +145,7 @@ export function attachmentData(file: ArchiveAttachment, songVersionId: string, u
     multitrackId: file.multitrackId ?? null,
     multitrackName: file.multitrackName ?? null,
     otherTake: file.otherTake,
+    ...(sheetReport && { sheetReport: { create: sheetReportData(sheetReport) } }),
     uploadedByUserId,
     ...visibility,
   };

@@ -4,17 +4,17 @@
  * can't read folders, the files dropped as they are. What a computer keeps
  * in a folder for itself (.DS_Store, Thumbs.db) is left out.
  */
-export async function droppedFiles(transfer: DataTransfer): Promise<File[]> {
+export async function droppedFiles(transfer: DataTransfer, leaveOut: (folder: string) => boolean = () => false): Promise<File[]> {
   const entries = Array.from(transfer.items ?? [])
     .map((item) => (typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null))
     .filter((entry): entry is FileSystemEntry => !!entry);
   if (entries.length === 0) return Array.from(transfer.files ?? []);
   const files: File[] = [];
-  await Promise.all(entries.map((entry) => readEntry(entry, files)));
+  await Promise.all(entries.map((entry) => readEntry(entry, files, leaveOut)));
   return files;
 }
 
-async function readEntry(entry: FileSystemEntry, into: File[]): Promise<void> {
+async function readEntry(entry: FileSystemEntry, into: File[], leaveOut: (folder: string) => boolean): Promise<void> {
   if (entry.isFile) {
     const file = await new Promise<File | null>((resolve) => (entry as FileSystemFileEntry).file(resolve, () => resolve(null)));
     if (file) into.push(file);
@@ -27,6 +27,6 @@ async function readEntry(entry: FileSystemEntry, into: File[]): Promise<void> {
   for (;;) {
     const batch = await new Promise<FileSystemEntry[]>((resolve) => reader.readEntries(resolve, () => resolve([])));
     if (batch.length === 0) return;
-    await Promise.all(batch.filter((child) => !itsOwn(child.name)).map((child) => readEntry(child, into)));
+    await Promise.all(batch.filter((child) => !itsOwn(child.name) && !(child.isDirectory && leaveOut(child.name))).map((child) => readEntry(child, into, leaveOut)));
   }
 }

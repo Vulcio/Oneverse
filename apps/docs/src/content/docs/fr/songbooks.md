@@ -117,6 +117,14 @@ Les paroles de tout un recueil peuvent aussi venir d'un seul fichier. Un **.zip*
 
 Une fois un fichier importé, son chant est cherché en ligne, comme le fait la **Détection automatique**, sans personne pour choisir : seul un résultat avec le même titre et le même artiste est pris, et il ne complète que ce que le chant n'a pas encore (album, année, auteurs, ISRC, tempo, durée, sa pochette). Un chant sans artiste, ou sans résultat aussi proche, reste tel quel ; la **Détection automatique** reste possible dessus. Ce qui a été complété figure dans l'**Historique** du chant, à votre nom.
 
+<div data-audience="admin">
+
+Les fichiers **MusicXML (partition)** (`.musicxml`, `.mxl`) s'importent de la même façon, pour qui a la vue [Partition](/fr/library/#la-partition), et sont gardés dans les **Fichiers** de leur chant. Quand un programme les a convertis depuis des PDF en écrivant un rapport à côté de chacun (`0217.review.json` à côté de `0217.musicxml`), choisissez tout le dossier : chaque rapport part avec sa partition, et les dossiers de travail du programme (dont le nom commence par `_`) sont ignorés. La page du recueil montre ensuite **Partitions converties** : combien de partitions, et les chants qui ont des endroits à vérifier, ceux qui en ont le plus d'abord. Dans les **Fichiers** du chant, **Les afficher** liste ce dont le convertisseur n'était pas sûr. Une partition où rien n'est signalé peut quand même avoir une erreur.
+
+Importer une conversion plus récente avec le même nom de fichier remplace la précédente, sauf si celle-ci a été corrigée ou vérifiée. Un fichier MusicXML ajouté à la main n'est jamais remplacé.
+
+</div>
+
 Chaque fichier ChordPro devient la grille de son chant, et le fichier est gardé avec le chant. Les fichiers écrits comme les recueils les écrivent sont compris :
 - un commentaire qui nomme une section (`{c: Strophe 1}`, `{c: Refrain}`, `{c: Pont}`, `{c: Fin}`, en français, anglais, espagnol, allemand, italien ou portugais) en donne le type ;
 - le « 2. » au début de la première ligne d'une strophe est retiré ;

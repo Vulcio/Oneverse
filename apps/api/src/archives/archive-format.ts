@@ -117,6 +117,8 @@ const ArchiveAttachmentSchema = z.object({
   multitrackName: optionalText(300),
   multitrackSetId: id.nullish(),
   otherTake: z.boolean().default(false),
+  // A converter's report (issue #1057), checked again with readSheetReport on import.
+  sheetReport: json.optional(),
   visibility: z.enum(VISIBILITY),
   visibleToTeamId: id.nullish(),
 });

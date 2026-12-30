@@ -1,5 +1,5 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
-import { decodeSongFile, detectImportFormat } from "@oneverse/core";
+import { decodeSongFile, detectImportFormat, parseSheetReport, type SheetReport } from "@oneverse/core";
 import { JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
 import { Logger } from "@nestjs/common";
 import type { Job } from "bullmq";
@@ -8,6 +8,7 @@ import { SongbooksService } from "../songbooks/songbooks.service.js";
 import { SongInfoService } from "../song-versions/song-info.js";
 import { SongVersionsService } from "../song-versions/song-versions.service.js";
 import { StorageService } from "../storage/storage.service.js";
+import { keepSheet } from "../attachments/sheet-reports.js";
 import { BULK_UPLOAD_QUEUE, type BulkUploadJobData } from "./bulk-upload.types.js";
 
 /**
@@ -33,7 +34,8 @@ export class BulkUploadProcessor extends WorkerHost {
   }
 
   async process(job: Job<BulkUploadJobData>): Promise<void> {
-    const { songbookId, entryCode, type, filename, mimeType, storageKey, sizeBytes, uploadedByUserId } = job.data;
+    const { songbookId, entryCode, type, filename, mimeType, storageKey, sizeBytes, reportKey, uploadedByUserId } = job.data;
+    const report = reportKey ? await this.takeReport(reportKey, filename) : null;
 
     const target = await this.songbooksService.ensureEntryForCode(songbookId, entryCode);
     if (!target) {
@@ -51,23 +53,31 @@ export class BulkUploadProcessor extends WorkerHost {
       else await this.songVersionsService.importText(target.songVersionId, text, detectImportFormat(text), uploadedByUserId ?? null);
     }
 
-    // Kept alongside the parsed content, not instead of it - this is the
-    // original upload (an export is built from the document on demand),
-    // and for PDF it's the only artifact at all.
-    await this.prisma.client.attachment.create({
-      data: {
-        songVersionId: target.songVersionId,
-        type,
-        filename,
-        mimeType,
-        storageKey,
-        sizeBytes,
-        uploadedByUserId: uploadedByUserId ?? null,
-      },
-    });
-    // Referenced now: deleteUnreferenced() may look at it again (BulkUploadService held it).
-    await this.storage.release(storageKey);
+    const file = { songVersionId: target.songVersionId, type, filename, mimeType, storageKey, sizeBytes, uploadedByUserId: uploadedByUserId ?? null };
+    if (type === "MUSICXML") {
+      // A converter's sheet replaces the one it made before (issue #1057), unless someone corrected or checked that one.
+      const { kept, unused } = await keepSheet(this.prisma.client, file, report);
+      if (!kept) this.logger.log(`${filename}: song ${target.songVersionId} keeps the sheet someone corrected or checked`);
+      await this.storage.release(storageKey);
+      await this.storage.deleteUnreferencedFiles(unused);
+    } else {
+      // Kept alongside the parsed content, not instead of it - this is the
+      // original upload (an export is built from the document on demand),
+      // and for PDF it's the only artifact at all.
+      await this.prisma.client.attachment.create({ data: file });
+      // Referenced now: deleteUnreferenced() may look at it again (BulkUploadService held it).
+      await this.storage.release(storageKey);
+    }
     // What the song doesn't have yet, from the metadata providers (issue #352): a job of its own, one at a time.
     await this.songInfo.fill(target.songVersionId, uploadedByUserId ?? null);
+  }
+
+  /** Reads a sheet's report, stored only to get here; null when it can't be read: the sheet comes in without it. */
+  private async takeReport(key: string, filename: string): Promise<SheetReport | null> {
+    const report = await this.storage.get(key).then((body) => parseSheetReport(body.toString("utf8")), () => null);
+    if (!report) this.logger.warn(`The report of ${filename} can't be read: the file is kept without it`);
+    await this.storage.release(key);
+    await this.storage.deleteUnreferenced([key]);
+    return report;
   }
 }

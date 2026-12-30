@@ -133,7 +133,7 @@ export const UseTakeSchema = z.strictObject({
 
 export type UpdateAttachmentRequest = z.input<typeof UpdateAttachmentSchema>;
 
-export const BULK_UPLOAD_TYPES = ["CHORDPRO", "PDF"] as const;
+export const BULK_UPLOAD_TYPES = ["CHORDPRO", "PDF", "MUSICXML"] as const;
 export type BulkUploadTypeValue = (typeof BULK_UPLOAD_TYPES)[number];
 
 export const BulkUploadCommitSchema = z.strictObject({ type: z.enum(BULK_UPLOAD_TYPES) });
