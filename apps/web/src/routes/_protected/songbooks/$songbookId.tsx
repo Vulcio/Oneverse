@@ -109,7 +109,8 @@ function SongbookDetail() {
   const [askingOrganization, setAskingOrganization] = useState<string | null>(null);
   const [sectionFilter, setSectionFilter] = useState("");
 
-  const [sections, setSections] = useState<SongbookSection[]>(songbook.sections ?? []);
+  // Read as loaded, never a copy: a page come back to is drawn from what it had, then loaded again (issue #1066).
+  const sections = songbook.sections ?? [];
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const [materializingId, setMaterializingId] = useState<string | null>(null);
@@ -288,8 +289,6 @@ function SongbookDetail() {
 
   async function saveSections(next: SongbookSection[]) {
     await apiClient.updateSongbook(songbook.id, { sections: next });
-    setSections(next);
-    // Or coming back to the page shows, and saves over, the list from before.
     await router.invalidate();
   }
 

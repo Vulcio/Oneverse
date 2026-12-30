@@ -59,7 +59,6 @@ function SongbookCatalogDetail() {
   const [officialUrl, setOfficialUrl] = useState(catalog.officialUrl ?? "");
   const [language, setLanguage] = useState(catalog.language ?? "");
   const [licensed, setLicensed] = useState(catalog.licensed);
-  const [sections, setSections] = useState(catalog.sections ?? []);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -303,13 +302,11 @@ function SongbookCatalogDetail() {
 
       {/* The printed volumes, copied into songbooks imported from it (issue #55). */}
       <SectionsEditor
-        sections={sections}
+        sections={catalog.sections ?? []}
         canEdit={canEdit}
         description={t("songbookCatalog.sectionsHint")}
         onSave={async (next) => {
           await apiClient.updateSongbookCatalog(catalog.id, { sections: next });
-          setSections(next);
-          // Or coming back to the page shows, and saves over, the list from before.
           await router.invalidate();
         }}
       />
