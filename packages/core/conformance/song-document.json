@@ -1084,6 +1084,214 @@
           }
         },
         {
+          "name": "a key change, with no section repeated",
+          "args": [
+            null,
+            {
+              "content": "{key: E}\n{start_of_verse}\n[E]Amazing [B]grace\n{end_of_verse}\n\n{key: F}\n{start_of_chorus}\n[F]I once [C]was lost\n{end_of_chorus}\n",
+              "format": "CHORDPRO",
+              "defaults": {
+                "key": "E"
+              }
+            }
+          ],
+          "expected": {
+            "$schema": "song-document/v2",
+            "revision": 1,
+            "defaults": {
+              "key": "E"
+            },
+            "sections": [
+              {
+                "id": "sec_@1",
+                "type": "verse",
+                "label": null,
+                "showLabel": true,
+                "lines": [
+                  {
+                    "id": "line_@2",
+                    "kind": "lyric",
+                    "text": "Amazing grace",
+                    "chords": [
+                      {
+                        "id": "chd_@3",
+                        "at": 0,
+                        "raw": "E"
+                      },
+                      {
+                        "id": "chd_@4",
+                        "at": 8,
+                        "raw": "B"
+                      }
+                    ]
+                  }
+                ],
+                "rhythm": null,
+                "groove": null
+              },
+              {
+                "id": "sec_@5",
+                "type": "chorus",
+                "label": null,
+                "showLabel": true,
+                "lines": [
+                  {
+                    "id": "line_@6",
+                    "kind": "lyric",
+                    "text": "I once was lost",
+                    "chords": [
+                      {
+                        "id": "chd_@7",
+                        "at": 0,
+                        "raw": "E"
+                      },
+                      {
+                        "id": "chd_@8",
+                        "at": 7,
+                        "raw": "B"
+                      }
+                    ]
+                  }
+                ],
+                "rhythm": null,
+                "groove": null
+              }
+            ],
+            "flow": [
+              {
+                "id": "fi_@1",
+                "sectionId": "sec_@1"
+              },
+              {
+                "id": "fi_@5",
+                "sectionId": "sec_@5",
+                "keyChange": {
+                  "steps": 1,
+                  "key": "F"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "imported, a chorus of two halves alike sung again after a key change",
+          "args": [
+            null,
+            {
+              "content": "{key: D}\n{start_of_chorus}\n[D]Praise the [A]Lord\nSing to [D]Him\nPraise the [A]Lord\nSing to [D]Him\n{end_of_chorus}\n\n{key: Eb}\n{start_of_chorus}\n[Eb]Praise the [Bb]Lord\nSing to [Eb]Him\nPraise the [Bb]Lord\nSing to [Eb]Him\n{end_of_chorus}\n",
+              "format": "CHORDPRO",
+              "defaults": {
+                "key": "D"
+              },
+              "mergeRepeats": true
+            }
+          ],
+          "expected": {
+            "$schema": "song-document/v2",
+            "revision": 1,
+            "defaults": {
+              "key": "D"
+            },
+            "sections": [
+              {
+                "id": "sec_@1",
+                "type": "chorus",
+                "label": null,
+                "showLabel": true,
+                "lines": [
+                  {
+                    "id": "line_@2",
+                    "kind": "lyric",
+                    "text": "Praise the Lord",
+                    "chords": [
+                      {
+                        "id": "chd_@3",
+                        "at": 0,
+                        "raw": "D"
+                      },
+                      {
+                        "id": "chd_@4",
+                        "at": 11,
+                        "raw": "A"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "line_@5",
+                    "kind": "lyric",
+                    "text": "Sing to Him",
+                    "chords": [
+                      {
+                        "id": "chd_@6",
+                        "at": 8,
+                        "raw": "D"
+                      }
+                    ]
+                  }
+                ],
+                "rhythm": null,
+                "groove": null
+              },
+              {
+                "id": "sec_@7",
+                "type": "other",
+                "label": null,
+                "showLabel": true,
+                "lines": [
+                  {
+                    "id": "line_@8",
+                    "kind": "lyric",
+                    "text": "Praise the Lord",
+                    "chords": [
+                      {
+                        "id": "chd_@9",
+                        "at": 11,
+                        "raw": "A"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "line_@10",
+                    "kind": "lyric",
+                    "text": "Sing to Him",
+                    "chords": [
+                      {
+                        "id": "chd_@11",
+                        "at": 8,
+                        "raw": "D"
+                      }
+                    ]
+                  }
+                ],
+                "rhythm": null,
+                "groove": null
+              }
+            ],
+            "flow": [
+              {
+                "id": "fi_@1",
+                "sectionId": "sec_@1"
+              },
+              {
+                "id": "fi_@7",
+                "sectionId": "sec_@7"
+              },
+              {
+                "id": "fi_@12",
+                "sectionId": "sec_@1",
+                "keyChange": {
+                  "steps": 1,
+                  "key": "Eb"
+                }
+              },
+              {
+                "id": "fi_@13",
+                "sectionId": "sec_@7"
+              }
+            ]
+          }
+        },
+        {
           "name": "plain lyrics",
           "args": [
             null,

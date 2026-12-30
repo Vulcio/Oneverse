@@ -243,7 +243,6 @@ class ChartReader {
     if (section.type === "other" && !section.label && section.lines.length > 0 && section.lines.every((line) => line.kind === "note")) return this.readCue(section);
     this.afterKey = false;
     this.name(section);
-    this.inSongKey(section);
     // A file read in, tidied (issue #438): "(x2)", sections run together, a wrong heading, chords alone.
     let times = 1;
     if (this.mergeRepeats) {
@@ -253,6 +252,8 @@ class ChartReader {
       retypeByWords(section, this.sections);
       if (section.type === "other" && !section.label && chordsOnly(section)) section.type = this.sections.length === 0 ? "intro" : "instrumental";
     }
+    // Last: parts split off above are read again, and must be moved once.
+    this.inSongKey(section);
     this.place(section, times);
     return null;
   }
@@ -457,6 +458,9 @@ export function songDocumentFromText(
     });
   } else {
     flow = reconcileFlow(previous, sections);
+    // The text's key changes: its chords were read back into the song's key, so without them they'd sound in the wrong one.
+    const lineUp = flow.length === parsed?.flow.length && flow.every((item, i) => item.sectionId === sections[i]?.id);
+    if (lineUp) flow = flow.map((item, i) => ({ ...item, ...(parsed!.flow[i]!.keyChange && { keyChange: parsed!.flow[i]!.keyChange }) }));
   }
   return parseSongDocumentV2({
     $schema: "song-document/v2",

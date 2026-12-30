@@ -991,6 +991,14 @@ export const CONFORMANCE: ConformanceArea[] = [
         cases: [
           { name: "a new song from ChordPro", args: [null, { content: "{start_of_verse}\n[G]Amazing [C]grace\n{end_of_verse}\n{start_of_chorus}\n[D]I once was lost\n{end_of_chorus}\n{chorus}\n", format: "CHORDPRO", defaults: { key: "G" } }] },
           { name: "chords over lyrics", args: [null, { content: "[Verse]\nG       C\nAmazing grace\n\n[Chorus]\nD\nI once was lost\n", format: "CHORDS_OVER_LYRICS" }] },
+          {
+            name: "a key change, with no section repeated",
+            args: [null, { content: "{key: E}\n{start_of_verse}\n[E]Amazing [B]grace\n{end_of_verse}\n\n{key: F}\n{start_of_chorus}\n[F]I once [C]was lost\n{end_of_chorus}\n", format: "CHORDPRO", defaults: { key: "E" } }],
+          },
+          {
+            name: "imported, a chorus of two halves alike sung again after a key change",
+            args: [null, { content: "{key: D}\n{start_of_chorus}\n[D]Praise the [A]Lord\nSing to [D]Him\nPraise the [A]Lord\nSing to [D]Him\n{end_of_chorus}\n\n{key: Eb}\n{start_of_chorus}\n[Eb]Praise the [Bb]Lord\nSing to [Eb]Him\nPraise the [Bb]Lord\nSing to [Eb]Him\n{end_of_chorus}\n", format: "CHORDPRO", defaults: { key: "D" }, mergeRepeats: true }],
+          },
           { name: "plain lyrics", args: [null, { content: "Amazing grace\nhow sweet the sound\n\nI once was lost\n", format: "RAW_TEXT" }] },
           {
             name: "one chord changed: every ID kept",
