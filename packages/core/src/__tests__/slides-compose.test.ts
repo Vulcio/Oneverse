@@ -137,6 +137,28 @@ describe("a deck's written check (issue #860)", () => {
     expect(found({ elements, animations: [{ on: "b", effect: "appear" }] })).toEqual(["on-top"]);
   });
 
+  it("says where and when, in words an agent can act on", () => {
+    const text = { kind: "text", ...box, size: 60, color: "#ffffff" };
+    const says = (draft: DeckSlideDraft) => deckProblems(make([draft]));
+    // Hard to read only once a panel comes in, at step 1: said once, at that step.
+    const panel = { kind: "shape", shape: "rect", name: "panel", x: 0, y: 0, w: 1920, h: 1080, fill: "#f4f4f4" };
+    expect(says({ elements: [panel, { ...text, name: "t", text: "Hello" }], animations: [{ on: "panel", effect: "appear" }] })).toEqual([
+      { slide: 1, what: "contrast", says: expect.stringMatching(/^"t" \(Hello\): #ffffff on #f4f4f4 is 1\.1:1, it needs 4\.5:1 \(at step 1\)$/) },
+    ]);
+    // Small words: the first five named, then how many more.
+    const tiny = Array.from({ length: 7 }, (_, n) => ({ ...text, name: `t${n}`, x: 100 + n * 250, w: 240, size: 12, text: `W${n}` }));
+    const small = says({ elements: tiny }).find((one) => one.what === "small-text")!;
+    expect(small.says).toMatch(/^"t0" \(W0\), .*"t4" \(W4\) and 2 more: words 12 high/);
+    // A sign is drawn, not read: never too small or on top.
+    expect(found({ elements: [{ ...text, size: 12, text: "“" }, { ...text, text: "Quote" }] })).toEqual([]);
+  });
+
+  it("finds a button to no slide", () => {
+    const deck = make([{ name: "A", elements: [{ kind: "text", ...box, size: 60, color: "#ffffff", text: "Go", goTo: "A" }] }]);
+    expect(deckProblems(deck).map((one) => one.what)).toEqual(["dead-button"]);
+    expect(deckProblems({ ...deck, slides: [{ ...deck.slides[0]!, elements: deck.slides[0]!.elements.map((one) => ({ ...one, goTo: "slide_gone" })) }] }).map((one) => one.what)).toEqual(["dead-button"]);
+  });
+
   it("finds slides on top of each other on the canvas, never in our own layouts", () => {
     for (const layout of DECK_CANVAS_LAYOUTS) {
       const start = deckFlyThrough({ size: { width: 1920, height: 1080 }, layout, topics: ["One", "Two", "Three", "Four", "Five"], light: "dusk" });
