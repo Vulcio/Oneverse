@@ -1,4 +1,4 @@
-import { lyricsSearchText, readAutoNext, readItemTimer, readRecordingChords, readSheetReport, validateSongbookSections, type DeckDocument, type QuizDocument, type SongDocumentV2 } from "@oneverse/core";
+import { lyricsSearchText, readAutoNext, readItemTimer, readRecordingChords, readSheetReport, sectionsWithoutImages, validateSongbookSections, type DeckDocument, type QuizDocument, type SongDocumentV2 } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { sheetReportData } from "../attachments/sheet-reports.js";
 import type { ArchiveAttachment, ArchiveImportSummary, ArchiveNote, ArchiveSet, ArchiveSong, ArchiveSongbook } from "./archive-format.js";
@@ -155,7 +155,7 @@ export function attachmentData(file: ArchiveAttachment, songVersionId: string, u
 export function songbookSections(sections: ArchiveSongbook["sections"]): object | undefined {
   if (sections === undefined || sections === null) return undefined;
   try {
-    return validateSongbookSections(sections) as object;
+    return sectionsWithoutImages(validateSongbookSections(sections));
   } catch {
     return undefined;
   }

@@ -28,6 +28,12 @@ export function songbooksEndpoints({ request, baseUrl, getToken, failed }: Endpo
       }),
     updateSongbook: (songbookId: string, data: UpdateSongbookInput) =>
       request<SongbookSummary>(`/songbooks/${songbookId}`, { method: "PATCH", body: JSON.stringify(data) }),
+    /** A section's picture (issue #1075), then named by the section's `image` when the sections are saved. */
+    uploadSectionImage: (owner: "songbooks" | "songbook-catalogs", id: string, file: Blob, filename = "picture") => {
+      const form = new FormData();
+      form.append("file", file, filename);
+      return request<{ image: string }>(`/${owner}/${id}/section-images`, { method: "POST", body: form });
+    },
     deleteSongbook: (songbookId: string) => request<void>(`/songbooks/${songbookId}`, { method: "DELETE" }),
     importSongbookFromCatalog: (data: ImportSongbookFromCatalogInput) =>
       request<SongbookSummary>("/songbooks/import-from-catalog", { method: "POST", body: JSON.stringify(data) }),

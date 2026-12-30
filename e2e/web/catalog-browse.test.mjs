@@ -4,6 +4,7 @@
 // the dock, without leaving the page), Start and the mark on what's already
 // a song in your songbooks.
 import { chromium } from "playwright";
+import sharp from "sharp";
 import { WEB, api, finish, signIn, sql, stepper, tag, user } from "../lib/harness.mjs";
 import { FAKE_YT } from "../lib/fake-youtube.mjs";
 
@@ -138,6 +139,36 @@ await step("a volume added ends the one still growing, and is still there on com
   await link.click();
   await volumes.getByText("(50+)").waitFor();
   await page.getByLabel("Volume", { exact: true }).selectOption(`${abbr}3`);
+});
+
+await step("a volume renamed, its range changed and a picture given, in one edit", async () => {
+  const volumes = page.getByTestId("sections-editor");
+  await page.getByLabel("Volume", { exact: true }).selectOption(`${abbr}3`);
+  await volumes.getByRole("button", { name: `Edit ${abbr}3` }).click();
+  const row = volumes.getByRole("listitem").nth(2);
+  await row.getByLabel("Start", { exact: true }).fill("20");
+  await row.getByRole("button", { name: "Save", exact: true }).click();
+  await volumes.getByText(/overlap/).waitFor();
+  await row.getByLabel("Label, e.g. JEM1").fill(`${abbr}III`);
+  await row.getByLabel("Start", { exact: true }).fill("60");
+  await row.getByLabel("End", { exact: true }).fill("80");
+  await row.getByTestId("section-image-input").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: await sharp({ create: { width: 300, height: 420, channels: 3, background: "#cc2222" } }).png().toBuffer() });
+  await row.getByTestId("section-image").waitFor();
+  await row.getByRole("button", { name: "Save", exact: true }).click();
+  await volumes.getByText("(60–80)").waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-testid="sections-editor"] li [data-testid="section-image"]')?.naturalWidth > 0);
+  // The list was filtered by the old name: every entry again, not none.
+  await entry("Amazing Grace").waitFor();
+
+  await volumes.getByRole("button", { name: `Edit ${abbr}III` }).click();
+  await row.getByLabel("Label, e.g. JEM1").fill("Not kept");
+  await page.keyboard.press("Escape");
+  await volumes.getByText(`${abbr}III`).waitFor();
+  await volumes.getByRole("button", { name: `Edit ${abbr}III` }).click();
+  await row.getByRole("button", { name: "Remove the picture" }).click();
+  await row.getByRole("button", { name: "Save", exact: true }).click();
+  await row.getByRole("button", { name: `Edit ${abbr}III` }).waitFor();
+  if (await volumes.locator("li [data-testid=section-image]").count()) throw new Error("the picture is still there");
 });
 
 await step("no page errors", async () => {

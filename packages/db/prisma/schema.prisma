@@ -2774,6 +2774,7 @@ model Songbook {
   sourceCatalogId String?
   sourceCatalog   SongbookCatalog? @relation(fields: [sourceCatalogId], references: [id], onDelete: SetNull)
 
+  sectionImages     SectionImage[]
   entries           SongbookEntry[]
   // Who else sees it, or changes it too (issue #211).
   shares            SongbookShare[]
@@ -2903,6 +2904,7 @@ model SongbookCatalog {
   // [{ label: "JEM1", start: 1, end: 371 }, ...]. A songbook imported
   // from the catalogue follows them until it has its own (issue #1069).
   sections      Json?
+  sectionImages SectionImage[]
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -2915,6 +2917,24 @@ model SongbookCatalog {
 // One song of a published songbook: facts about it, never its content. The
 // fields and the CSV/JSON file format are defined together in
 // packages/core/src/songbook-catalog-format/ (and docs/songbook-catalog-format.md).
+/// A picture of one of a songbook's or a catalogue's sections (issue #1075): the
+/// section names it by its storageKey (`image` in the sections' JSON). One owner,
+/// by the SectionImage_one_owner CHECK constraint.
+model SectionImage {
+  id         String   @id @default(cuid())
+  songbookId String?
+  catalogId  String?
+  storageKey String
+  createdAt  DateTime @default(now())
+
+  songbook Songbook?        @relation(fields: [songbookId], references: [id], onDelete: Cascade)
+  catalog  SongbookCatalog? @relation(fields: [catalogId], references: [id], onDelete: Cascade)
+
+  @@unique([songbookId, storageKey])
+  @@unique([catalogId, storageKey])
+  @@index([storageKey])
+}
+
 model SongbookCatalogEntry {
   id               String   @id @default(cuid())
   catalogId        String

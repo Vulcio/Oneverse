@@ -10,11 +10,18 @@ export interface SongbookSection {
   label: string;
   start: number;
   end: number | null;
+  /** Its picture (issue #1075), a volume's cover say: the key the API gave when it was sent. Shown at `/section-images/:key`. */
+  image?: string;
 }
 
 /** A section's numbers as shown: "1–371", or "1201+" for one with no end yet. */
 export function sectionRange({ start, end }: Pick<SongbookSection, "start" | "end">): string {
   return end === null ? `${start}+` : `${start}–${end}`;
+}
+
+/** Sections as a file carries them to another place: without their pictures, which stay on the server they were sent to. */
+export function sectionsWithoutImages(sections: SongbookSection[]): SongbookSection[] {
+  return sections.map(({ label, start, end }) => ({ label, start, end }));
 }
 
 /**
@@ -45,19 +52,23 @@ export function validateSongbookSections(value: unknown): SongbookSection[] {
 
   const sections: SongbookSection[] = value.map((raw, index) => {
     if (typeof raw !== "object" || raw === null) throw new Error(`sections[${index}] must be an object`);
-    const { label, start, end } = raw as Record<string, unknown>;
+    const { label, start, end, image } = raw as Record<string, unknown>;
     if (typeof label !== "string" || label.trim().length === 0) {
       throw new Error(`sections[${index}].label must be a non-empty string`);
     }
     if (typeof start !== "number" || !Number.isInteger(start)) {
       throw new Error(`sections[${index}].start must be an integer`);
     }
-    if (end === undefined || end === null) return { label: label.trim(), start, end: null };
+    if (image !== undefined && image !== null && (typeof image !== "string" || !/^[0-9a-f]{64}$/.test(image))) {
+      throw new Error(`sections[${index}].image must be the key of a picture sent before`);
+    }
+    const picture = image ? { image: image as string } : {};
+    if (end === undefined || end === null) return { label: label.trim(), start, end: null, ...picture };
     if (typeof end !== "number" || !Number.isInteger(end)) {
       throw new Error(`sections[${index}].end must be an integer, or null for no end`);
     }
     if (start > end) throw new Error(`sections[${index}]: start must not be greater than end`);
-    return { label: label.trim(), start, end };
+    return { label: label.trim(), start, end, ...picture };
   });
 
   for (const section of sections) {

@@ -1,4 +1,4 @@
-import { compareEntryCodes, formatDuration, resolveTranslation, type LocaleValue, type SongbookEntry, type SongbookSong } from "@oneverse/core";
+import { compareEntryCodes, formatDuration, resolveTranslation, type LocaleValue, type SongbookEntry, type SongbookSection, type SongbookSong } from "@oneverse/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { Column, ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown, MoreHorizontal, Trash2 } from "lucide-react";
@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { RowMenu, menuRow, type MenuPlace } from "@oneverse/ui/components/row-menu";
 import { AddToSetIconButton } from "#/components/add-to-set";
 import { ColumnsMenu } from "#/components/columns-menu";
+import { SectionImage } from "#/components/section-image";
 import { FavoriteButton } from "#/components/favorite-button";
 import { SongCover } from "#/components/library-home";
 import { useSongMenu } from "#/components/row-menus";
@@ -77,7 +78,7 @@ export function SongbookSongs({
   songbookId,
   rows,
   numbered,
-  hasSections,
+  sections,
   canEdit,
   onRemove,
   filter,
@@ -85,13 +86,14 @@ export function SongbookSongs({
   songbookId: string;
   rows: SongbookRow[];
   numbered: boolean;
-  hasSections: boolean;
+  sections: SongbookSection[];
   canEdit: boolean;
   onRemove: (entryId: string) => void;
   /** Beside Columns: the section picked. */
   filter?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
+  const hasSections = sections.length > 0;
   const locale = i18n.language as LocaleValue;
   const navigate = useNavigate();
   const [prefs, setPrefs] = useColumnPrefs();
@@ -165,7 +167,12 @@ export function SongbookSongs({
         meta: { secondary: true },
         header: sortableHeader(t("songbooks.columnSection")),
         cell: ({ row }) =>
-          row.original.entry.sectionLabel ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{row.original.entry.sectionLabel}</span> : null,
+          row.original.entry.sectionLabel ? (
+            <span className="inline-flex items-center gap-1.5">
+              <SectionImage image={sections.find((section) => section.label === row.original.entry.sectionLabel)?.image} className="size-6" />
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{row.original.entry.sectionLabel}</span>
+            </span>
+          ) : null,
       },
       {
         id: "artist",
@@ -263,7 +270,7 @@ export function SongbookSongs({
         cell: ({ row }) => <RowActions row={row.original} items={(of, at) => itemsRef.current(of, at)} />,
       },
     ],
-    [t, locale, songbookId],
+    [t, locale, songbookId, sections],
   );
 
   return (

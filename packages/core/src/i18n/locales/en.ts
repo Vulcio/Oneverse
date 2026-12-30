@@ -4299,6 +4299,8 @@ const en = {
     sectionLabelPlaceholder: "Label, e.g. JEM1",
     sectionStartPlaceholder: "Start",
     sectionEndPlaceholder: "End",
+    edit: "Edit",
+    editSection: "Edit {{section}}",
     sectionNoEndHint: "Leave the end empty for a volume that's still growing. It ends by itself when you add the next one.",
     allSections: "All sections",
     entries: "Entries",

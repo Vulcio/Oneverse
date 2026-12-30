@@ -48,6 +48,8 @@ export const STORED_FILES: StoredFileKind[] = [
   // Teams' and songbooks' pictures (issue #161), and series' (issue #612).
   { table: "Team", keys: ["avatarStorageKey"], counts: PICTURE },
   { table: "Songbook", keys: ["avatarStorageKey"], counts: PICTURE },
+  // Songbooks' and catalogues' sections' (issue #1075).
+  { table: "SectionImage", keys: ["storageKey"], counts: PICTURE },
   { table: "EventSeries", keys: ["avatarStorageKey"], counts: PICTURE },
   // Events', their dates' and their types' (issue #947).
   { table: "TeamEvent", keys: ["pictureStorageKey"], counts: EVENT_PICTURE },

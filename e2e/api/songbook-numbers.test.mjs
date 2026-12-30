@@ -1,6 +1,7 @@
 // Songbook numbers (issue #55): stored without a plain number's leading
 // zeros, listed in reading order, and given as one reference -
 // "JEM 855 · JEM3" - on the song, in search and in a set.
+import sharp from "sharp";
 import { api, call, check, finish, sql, tag, user } from "../lib/harness.mjs";
 
 const me = await user("Numbers");
@@ -104,8 +105,41 @@ await api(admin, "PATCH", `/songbooks/${before.id}`, { sections: mine });
 await api(admin, "PATCH", `/songbooks/${before.id}`, { sections: [] });
 follower = await readBook(before.id);
 check("so does removing all its own", same(follower.sections, volumes) && follower.followsCatalogSections);
+
+// --- a section's picture (issue #1075)
+const API = process.env.E2E_API_URL ?? "http://localhost:3001";
+// This run's own bytes: the same picture elsewhere would be the same stored file.
+const mark = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="280" height="40"><rect width="${(Number(tag) % 270) + 5}" height="${(Date.now() % 35) + 3}" fill="white"/></svg>`);
+const send = async (who, path, color) => {
+  const form = new FormData();
+  form.append("file", new Blob([await sharp({ create: { width: 300, height: 420, channels: 3, background: color } }).composite([{ input: mark, left: 10, top: 10 }]).png().toBuffer()], { type: "image/png" }), "cover.png");
+  const res = await fetch(`${API}${path}/section-images`, { method: "POST", headers: { Authorization: `Bearer ${who.bearer}` }, body: form });
+  return { status: res.status, body: await res.json() };
+};
+const shown = async (key) => (await fetch(`${API}/section-images/${key}`)).status;
+const cover = (await send(admin, `/songbook-catalogs/${catalog.id}`, "#cc2222")).body.image;
+const covered = [{ ...volumes[0], image: cover }, volumes[1]];
+r = await call(admin, "PATCH", `/songbook-catalogs/${catalog.id}`, { sections: covered });
+follower = await readBook(before.id);
+check("a volume's picture is saved, shown, and followed", r.status === 200 && follower.followsCatalogSections && follower.sections[0].image === cover && (await shown(cover)) === 200, JSON.stringify(r.body).slice(0, 200));
+const size = await sharp(Buffer.from(await (await fetch(`${API}/section-images/${cover}`)).arrayBuffer())).metadata();
+check("whole, not cut to a square", size.width === 300 && size.height === 420, `${size.width}x${size.height}`);
+r = await call(admin, "PATCH", `/songbooks/${before.id}`, { sections: [{ ...mine[0], image: cover }] });
+check("a songbook's own section keeps the catalogue's picture", r.status === 200 && (await readBook(before.id)).sections[0].image === cover);
+r = await call(admin, "PATCH", `/songbook-catalogs/${catalog.id}`, { sections: volumes });
+check("taken off the catalogue, it stays the songbook's", r.status === 200 && (await shown(cover)) === 200);
 await api(admin, "PATCH", `/songbooks/${before.id}`, { sections: mine });
+check("and it's gone once nothing uses it", (await shown(cover)) === 404);
+r = await call(admin, "PATCH", `/songbooks/${before.id}`, { sections: [{ ...mine[0], image: "0".repeat(64) }] });
+check("a picture never sent is refused", r.status === 400, String(r.status));
+const second = (await send(admin, `/songbook-catalogs/${catalog.id}`, "#2222cc")).body.image;
+await api(admin, "PATCH", `/songbook-catalogs/${catalog.id}`, { sections: [{ ...volumes[0], image: second }, volumes[1]] });
+const file = await (await fetch(`${API}/songbook-catalogs/${catalog.id}/export?format=json`, { headers: { Authorization: `Bearer ${admin.bearer}` } })).json();
+check("a file doesn't carry it", !file.catalog.sections.some((section) => "image" in section));
+const stranger = await user("Volumes stranger");
+check("only who changes them sends one", (await send(stranger, `/songbook-catalogs/${catalog.id}`, "#22cc22")).status === 403 && (await send(stranger, `/songbooks/${before.id}`, "#22cc22")).status === 403);
+
 await call(admin, "DELETE", `/songbook-catalogs/${catalog.id}`);
-check("a deleted catalogue leaves its volumes to who followed them", same((await readBook(after.id)).sections, volumes) && same((await readBook(before.id)).sections, mine));
+check("a deleted catalogue leaves its volumes, and their pictures, to who followed them", same((await readBook(after.id)).sections, volumes) && (await shown(second)) === 200 && same((await readBook(before.id)).sections, mine));
 
 finish();

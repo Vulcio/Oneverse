@@ -25,6 +25,7 @@ import type { ImportSongbookFromCatalogDto } from "./dto/import-songbook-from-ca
 import type { UpdateSongbookDto } from "./dto/update-songbook.dto.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
 import { SongOwnershipService } from "../setlists/song-ownership.service.js";
+import { SectionImagesService } from "../section-images/section-images.service.js";
 import { SECTIONS_SELECT, sameSections, sectionsOf } from "./songbook-volumes.js";
 
 const DETAIL_INCLUDE = {
@@ -87,6 +88,7 @@ export class SongbooksService {
     private readonly storage: StorageService,
     private readonly sets: SetlistAccessService,
     private readonly ownership: SongOwnershipService,
+    private readonly sectionImages: SectionImagesService,
   ) {}
 
   /**
@@ -528,29 +530,31 @@ export class SongbooksService {
   }
 
   async update(songbookId: string, dto: UpdateSongbookDto): Promise<Prisma.SongbookGetPayload<object>> {
-    let sections: Prisma.InputJsonValue | typeof Prisma.JsonNull | undefined;
-    if (dto.sections !== undefined) {
-      let given: SongbookSection[];
-      try {
-        given = validateSongbookSections(dto.sections);
-      } catch (error) {
-        throw new BadRequestException(error instanceof Error ? error.message : String(error));
-      }
-      // None, or the catalogue's as they are: none of its own, so it goes on following them (issue #1069).
-      const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId }, select: SECTIONS_SELECT });
-      const printed = songbook && sectionsOf({ sections: null, sourceCatalog: songbook.sourceCatalog });
-      sections = given.length === 0 || sameSections(given, printed) ? Prisma.JsonNull : (given as unknown as Prisma.InputJsonValue);
+    if (dto.sections === undefined) return this.prisma.client.songbook.update({ where: { id: songbookId }, data: { ...dto, sections: undefined } });
+    let given: SongbookSection[];
+    try {
+      given = validateSongbookSections(dto.sections);
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : String(error));
     }
-
-    return this.prisma.client.songbook.update({
-      where: { id: songbookId },
-      data: { ...dto, sections },
+    const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId }, select: { ...SECTIONS_SELECT, sourceCatalogId: true } });
+    if (!songbook) throw new NotFoundException("Songbook not found");
+    // None, or the catalogue's as they are: none of its own, so it goes on following them (issue #1069).
+    const own = sameSections(given, sectionsOf({ sections: null, sourceCatalog: songbook.sourceCatalog })) ? [] : given;
+    const saved = await this.prisma.client.$transaction(async (tx) => {
+      await this.sectionImages.claim(tx, { songbookId }, own, songbook.sourceCatalogId);
+      return tx.songbook.update({
+        where: { id: songbookId },
+        data: { ...dto, sections: own.length > 0 ? (own as unknown as Prisma.InputJsonValue) : Prisma.JsonNull },
+      });
     });
+    await this.sectionImages.prune({ songbookId }, own);
+    return saved;
   }
 
   async remove(songbookId: string): Promise<void> {
-    const { avatarStorageKey } = await this.prisma.client.songbook.delete({ where: { id: songbookId }, select: { avatarStorageKey: true } });
-    if (avatarStorageKey) await this.storage.deleteUnreferenced([avatarStorageKey]);
+    const { avatarStorageKey, sectionImages } = await this.prisma.client.songbook.delete({ where: { id: songbookId }, select: { avatarStorageKey: true, sectionImages: { select: { storageKey: true } } } });
+    await this.storage.deleteUnreferenced([...(avatarStorageKey ? [avatarStorageKey] : []), ...sectionImages.map((image) => image.storageKey)]);
   }
 
   async addEntry(user: AuthenticatedUser, songbookId: string, dto: AddSongbookEntryDto) {

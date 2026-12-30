@@ -4300,6 +4300,8 @@ const fr: Messages = {
     sectionLabelPlaceholder: "Étiquette, ex. JEM1",
     sectionStartPlaceholder: "Début",
     sectionEndPlaceholder: "Fin",
+    edit: "Modifier",
+    editSection: "Modifier {{section}}",
     sectionNoEndHint: "Laissez la fin vide pour un volume qui grandit encore. Il se termine tout seul quand vous ajoutez le suivant.",
     allSections: "Toutes les sections",
     entries: "Chants",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { computeSectionLabel, sectionRange, validateSongbookSections } from "../songbook-sections/index.js";
+import { computeSectionLabel, sectionRange, sectionsWithoutImages, validateSongbookSections } from "../songbook-sections/index.js";
 
 describe("a songbook's volumes", () => {
   it("lets the last one have no end (issue #1065)", () => {
@@ -23,5 +23,13 @@ describe("a songbook's volumes", () => {
     expect(() => validateSongbookSections([{ label: "A", start: 1, end: 10 }, { label: "B", start: 10 }])).toThrow('"A" and "B" overlap');
     expect(() => validateSongbookSections([{ label: "A", start: 5 }, { label: "B", start: 5 }])).toThrow("overlap");
     expect(() => validateSongbookSections([{ label: "A", start: 5, end: "9" }])).toThrow("end must be an integer");
+  });
+
+  it("keeps a section's picture, by its key, and leaves it out of files (issue #1075)", () => {
+    const image = "a1".repeat(32);
+    const sections = validateSongbookSections([{ label: "JEM1", start: 1, end: 371, image }, { label: "JEM5", start: 1201, image: null }]);
+    expect(sections).toEqual([{ label: "JEM1", start: 1, end: 371, image }, { label: "JEM5", start: 1201, end: null }]);
+    expect(sectionsWithoutImages(sections)[0]).toEqual({ label: "JEM1", start: 1, end: 371 });
+    expect(() => validateSongbookSections([{ label: "JEM1", start: 1, end: 2, image: "https://example.org/a.png" }])).toThrow(/image/);
   });
 });

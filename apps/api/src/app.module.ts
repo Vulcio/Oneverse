@@ -33,6 +33,7 @@ import { RolesModule } from "./roles/roles.module.js";
 import { UploadsModule } from "./uploads/uploads.module.js";
 import { MusicBrainzModule } from "./musicbrainz/musicbrainz.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
+import { SectionImagesModule } from "./section-images/section-images.module.js";
 import { SongbookCatalogModule } from "./songbook-catalog/songbook-catalog.module.js";
 import { NotificationsModule } from "./notifications/notifications.module.js";
 import { AnnouncementsModule } from "./announcements/announcements.module.js";
@@ -103,6 +104,7 @@ import { LookupsModule } from "./lookups/lookups.module.js";
     SongbooksModule,
     SetlistsModule,
     OfflineModule,
+    SectionImagesModule,
     SongbookCatalogModule,
     TagsModule,
     SmartListsModule,

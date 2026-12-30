@@ -293,6 +293,7 @@ function SongbookCatalogDetail() {
         sections={catalog.sections ?? []}
         canEdit={canEdit}
         description={t("songbookCatalog.sectionsHint")}
+        onUploadImage={async (file) => (await apiClient.uploadSectionImage("songbook-catalogs", catalog.id, file, file.name)).image}
         onSave={async (next) => {
           await apiClient.updateSongbookCatalog(catalog.id, { sections: next });
           await router.invalidate();

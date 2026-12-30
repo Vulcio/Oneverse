@@ -107,10 +107,12 @@ function SongbookDetail() {
   const [askingTeam, setAskingTeam] = useState<{ title: string; team: string } | null>(null);
   // One's own song into an organisation's songbook (issue #620): listed there, or given to it.
   const [askingOrganization, setAskingOrganization] = useState<string | null>(null);
-  const [sectionFilter, setSectionFilter] = useState("");
+  const [pickedSection, setSectionFilter] = useState("");
 
   // Read as loaded, never a copy: a page come back to is drawn from what it had, then loaded again (issue #1066).
   const sections = songbook.sections ?? [];
+  // One renamed or removed since isn't looked for any more.
+  const sectionFilter = sections.some((section) => section.label === pickedSection) ? pickedSection : "";
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const [materializingId, setMaterializingId] = useState<string | null>(null);
@@ -466,6 +468,7 @@ function SongbookDetail() {
               sections={sections}
               canEdit={canEdit}
               description={songbook.followsCatalogSections ? t("songbooks.followsCatalogSections") : undefined}
+              onUploadImage={async (file) => (await apiClient.uploadSectionImage("songbooks", songbook.id, file, file.name)).image}
               onSave={saveSections}
             >
               {canEdit && songbook.catalogSections?.length ? (
@@ -536,7 +539,7 @@ function SongbookDetail() {
               songbookId={songbook.id}
               rows={visibleRows}
               numbered={isNumbered}
-              hasSections={isNumbered && sections.length > 0}
+              sections={isNumbered ? sections : []}
               canEdit={canEdit}
               onRemove={(entryId) => void removeEntry(entryId)}
               filter={

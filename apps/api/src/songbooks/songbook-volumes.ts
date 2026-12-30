@@ -17,6 +17,6 @@ export function sectionsOf(songbook: { sections: unknown; sourceCatalog: { secti
 
 /** Whether two lists are the same volumes, whatever order the database gives the keys. */
 export function sameSections(a: SongbookSection[] | null, b: SongbookSection[] | null): boolean {
-  const key = (list: SongbookSection[] | null) => JSON.stringify((list ?? []).map(({ label, start, end }) => [label, start, end]));
+  const key = (list: SongbookSection[] | null) => JSON.stringify((list ?? []).map(({ label, start, end, image }) => [label, start, end, image ?? null]));
   return key(a) === key(b);
 }
