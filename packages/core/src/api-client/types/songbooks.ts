@@ -152,11 +152,19 @@ export type CreateSongbookInput = CreateSongbookRequest;
 
 export type ImportSongbookFromCatalogInput = z.input<typeof ImportSongbookFromCatalogSchema>;
 
-export type BulkUploadContentType = "CHORDPRO" | "PDF";
+export type BulkUploadContentType = "CHORDPRO" | "PDF" | "MUSICXML";
 
 export interface BulkUploadCommitResult {
   queued: number;
   skipped: string[];
+}
+
+/** A songbook's sheets a converter made, with their reports (issue #1057): counted, and the songs with places to check, the most first. */
+export interface SongbookSheets {
+  sheets: number;
+  /** Sheets with places to check, not yet marked as checked. */
+  toCheck: number;
+  songs: { songVersionId: string; entryCode: string | null; title: string; attachmentId: string; filename: string; places: number }[];
 }
 
 export type UpdateSongbookInput = UpdateSongbookRequest;

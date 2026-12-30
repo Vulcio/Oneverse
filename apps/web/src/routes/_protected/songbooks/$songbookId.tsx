@@ -1,4 +1,4 @@
-import { ApiError, BULK_UPLOAD_EXTENSIONS, isNetworkError, keptSongbook, onlineOrKept, type BulkUploadContentType, type BulkUploadFileMatch, type LanguageCode, type SongbookSection } from "@oneverse/core";
+import { ApiError, BULK_UPLOAD_EXTENSIONS, isNetworkError, isWorkingFile, isWorkingFolder, keptSongbook, onlineOrKept, type BulkUploadContentType, type BulkUploadFileMatch, type LanguageCode, type SongbookSection } from "@oneverse/core";
 import { cn } from "@oneverse/ui/lib/utils";
 import { droppedFiles } from "@oneverse/ui/lib/dropped-files";
 import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
@@ -23,6 +23,8 @@ import { TeamAccessDialog } from "@oneverse/app/components/team-access";
 import { OrganizationAccessDialog } from "#/components/set-team-access";
 import { OfflinePinButton } from "#/components/offline-pin-button";
 import { SectionsEditor } from "#/components/sections-editor";
+import { SongbookSheetsCard } from "#/components/sheet-report";
+import { useSheetMusicOpen } from "#/lib/sheet-view";
 import { SongbookSongInfoCard } from "#/components/songbook-song-info";
 import { deviceStorage } from "#/lib/offline-data";
 import { FieldError } from "@oneverse/ui/components/field";
@@ -83,6 +85,7 @@ function SongbookDetail() {
       setLeaving(false);
     }
   }
+  const sheetMusicOpen = useSheetMusicOpen();
   const isNumbered = songbook.kind === "NUMBERED";
 
   const [name, setName] = useState(songbook.name);
@@ -213,7 +216,7 @@ function SongbookDetail() {
 
   async function selectBulkUploadFiles(chosen: File[], type = bulkUploadType) {
     // A .zip, a Word document or one text file of many songs, opened into one file per song (issue #1031).
-    const files = await openPacks(chosen).catch(() => chosen);
+    const files = await openPacks(chosen.filter((file) => !isWorkingFile(file.webkitRelativePath))).catch(() => chosen);
     setBulkUploadFiles(files);
     setBulkUploadResult(null);
     setBulkUploadError(null);
@@ -240,6 +243,15 @@ function SongbookDetail() {
       bulkUploadPreview.filter((match) => match.status === "MATCHED").map((match) => match.filename),
     );
     const filesToUpload = bulkUploadFiles.filter((file) => matchedFilenames.has(file.name));
+    // A sheet's report (issue #1057) goes in the same request as its sheet.
+    const byName = new Map(bulkUploadFiles.map((file) => [file.name, file]));
+    const reports = new Map(
+      bulkUploadPreview.flatMap((match) => {
+        const report = match.reportFor && byName.get(match.filename);
+        return report ? [[match.reportFor!, report] as const] : [];
+      }),
+    );
+    const withReport = (file: File) => [file, ...(reports.has(file.name) ? [reports.get(file.name)!] : [])];
     if (filesToUpload.length === 0) return;
 
     setCommittingBulkUpload(true);
@@ -255,7 +267,7 @@ function SongbookDetail() {
     setBulkUploadProgress({ done: 0, of: filesToUpload.length });
     try {
       for (const batch of batches) {
-        const result = await apiClient.commitBulkUpload(songbook.id, bulkUploadType, batch);
+        const result = await apiClient.commitBulkUpload(songbook.id, bulkUploadType, batch.flatMap(withReport));
         total.queued += result.queued;
         total.skipped.push(...result.skipped);
         setBulkUploadProgress((progress) => progress && { ...progress, done: progress.done + batch.length });
@@ -583,6 +595,9 @@ function SongbookDetail() {
       {/* Its songs' details, edited in place and brought up to date in one pass (issue #353). */}
       {canEdit ? <SongbookSongInfoCard songbookId={songbook.id} /> : null}
 
+      {/* The sheets a converter made, and those to check (issue #1057). */}
+      {canEdit && sheetMusicOpen ? <SongbookSheetsCard songbookId={songbook.id} /> : null}
+
       {/* A bulk upload writes into its owner's songs: the owner's (issue #211). */}
       {isNumbered && canEdit && owns ? (
         <Card>
@@ -606,6 +621,7 @@ function SongbookDetail() {
                 >
                   <option value="CHORDPRO">{t("songbooks.bulkUploadTypeChordpro")}</option>
                   <option value="PDF">{t("songbooks.bulkUploadTypePdf")}</option>
+                  {sheetMusicOpen ? <option value="MUSICXML">{t("songbooks.bulkUploadTypeMusicxml")}</option> : null}
                 </NativeSelect>
               </div>
               <div className="flex flex-col gap-1.5">
@@ -615,7 +631,7 @@ function SongbookDetail() {
                   type="file"
                   multiple
                   // The chosen kind's files, in the picker (issue #201).
-                  accept={[...BULK_UPLOAD_EXTENSIONS[bulkUploadType], ...PACK_EXTENSIONS].join(",")}
+                  accept={[...BULK_UPLOAD_EXTENSIONS[bulkUploadType], ...(bulkUploadType === "MUSICXML" ? [".json"] : []), ...PACK_EXTENSIONS].join(",")}
                   disabled={previewingBulkUpload || committingBulkUpload}
                   onChange={(e) => {
                     const files = Array.from(e.target.files ?? []);
@@ -657,7 +673,7 @@ function SongbookDetail() {
                 e.preventDefault();
                 setBulkUploadDragOver(false);
                 if (previewingBulkUpload || committingBulkUpload) return;
-                void droppedFiles(e.dataTransfer).then((files) => {
+                void droppedFiles(e.dataTransfer, isWorkingFolder).then((files) => {
                   if (files.length) void selectBulkUploadFiles(files);
                 });
               }}
@@ -677,8 +693,14 @@ function SongbookDetail() {
                     {t("songbooks.bulkUploadHiddenLeftOut", { count: bulkUploadPreview.filter((match) => match.ignoredBecause === "hidden").length })}
                   </p>
                 ) : null}
+                {/* The converter's reports (issue #1057): each goes with its sheet, only counted here. */}
+                {bulkUploadPreview.some((match) => match.status === "REPORT") ? (
+                  <p className="text-xs text-muted-foreground" data-testid="bulk-upload-reports">
+                    {t("songbooks.bulkUploadReports", { count: bulkUploadPreview.filter((match) => match.status === "REPORT").length })}
+                  </p>
+                ) : null}
                 <ul className="flex max-h-64 flex-col divide-y overflow-auto">
-                  {bulkUploadPreview.filter((match) => match.ignoredBecause !== "hidden").map((match, index) => (
+                  {bulkUploadPreview.filter((match) => match.ignoredBecause !== "hidden" && match.status !== "REPORT").map((match, index) => (
                     <li key={`${match.filename}-${index}`} className="flex items-center justify-between gap-4 py-2 text-sm" data-testid="bulk-upload-row" data-status={match.status}>
                       <span className="flex min-w-0 flex-col">
                         <span className="truncate">{match.filename}</span>

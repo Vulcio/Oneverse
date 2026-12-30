@@ -3055,6 +3055,8 @@ model Attachment {
   askedTeamId            String?
   createdAt              DateTime             @default(now())
 
+  sheetReport SheetReport?
+
   songVersion       SongVersion @relation(fields: [songVersionId], references: [id], onDelete: Cascade)
   uploadedBy        User?       @relation("AttachmentUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
   visibleToTeam     Team?       @relation("AttachmentVisibleToTeam", fields: [visibleToTeamId], references: [id], onDelete: SetNull)
@@ -3065,6 +3067,28 @@ model Attachment {
   @@index([storedInOrganizationId])
   @@index([uploadedByUserId])
   @@index([askedTeamId])
+}
+
+/// What a PDF to MusicXML converter said of the sheet it made (issue #1057):
+/// one per file, gone with it. `report` is the converter's own file, read
+/// with readSheetReport (@oneverse/core); the rest is taken from it, to list
+/// and count without opening it.
+model SheetReport {
+  attachmentId     String   @id
+  converter        String?
+  converterVersion String?
+  /// "digital" (read from what the PDF draws) or "picture" (recognised).
+  source           String?
+  report           Json
+  /// How many of its places someone should look at.
+  toCheck          Int
+  /// Corrected by hand, or checked by someone: never replaced by a new conversion.
+  corrected        Boolean  @default(false)
+  checked          Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
 }
 
 /// An audio file's waveform (issue #388), worked out once by the Worker from

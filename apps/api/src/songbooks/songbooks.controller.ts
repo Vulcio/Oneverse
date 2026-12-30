@@ -73,6 +73,14 @@ export class SongbooksController {
     return this.songbooksService.songs(user, songbookId);
   }
 
+  /** Its sheets a converter made (issue #1057), for who edits it: counted, and the songs with places to check, the most first. */
+  @Get(":songbookId/sheets")
+  @UseGuards(SongbookOwnerGuard)
+  @ApiOperation({ summary: "A songbook's converted sheets, and the songs with places to check" })
+  sheets(@SignedIn() user: AuthenticatedUser, @Param("songbookId") songbookId: string): ReturnType<SongbooksService["sheets"]> {
+    return this.songbooksService.sheets(user, songbookId);
+  }
+
   @Patch(":songbookId")
   @UseGuards(SongbookOwnerGuard)
   @ApiOkResponse({ type: SongbookResponseDto })

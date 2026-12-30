@@ -108,6 +108,79 @@ check("its chords over the words", JSON.stringify(refrain?.lines[0]?.chords.map(
 check("its repeat in words sung twice more", plainDoc.flow.length === 3 && plainDoc.flow.every((item) => item.sectionId === refrain.id), JSON.stringify(plainDoc.flow));
 check("its tempo and time taken", plainDoc.defaults.tempo === 72 && plainDoc.defaults.timeSignature?.numerator === 3, JSON.stringify(plainDoc.defaults));
 
+// A converter's sheets (issue #1057): each MusicXML file with its report, kept beside it. Converted again, the
+// new one takes its place, unless someone corrected or checked the one there; one added by hand is never touched.
+const sheetSong = await api(me, "POST", "/song-versions", { title: `Sheet ${stamp}`, language: "en", artists: ["Uploader"] });
+await api(me, "POST", `/songbooks/${songbook.id}/entries`, { songVersionId: sheetSong.id, entryCode: "9" });
+const xml = (words) => `<?xml version="1.0"?><score-partwise version="4.0"><!-- ${words} ${stamp} --><part-list><score-part id="P1"><part-name>V</part-name></score-part></part-list><part id="P1"><measure number="1"/></part></score-partwise>`;
+const reportOf = (change = {}) => JSON.stringify({
+  version: 1,
+  source: "picture",
+  bars: [{ bar: 0, page: 1, box: [0.1, 0.1, 0.5, 0.1] }],
+  places: [
+    { kind: "bar-length", check: true, message: "bar 1: adds up to 3 beats, not 4", bar: 0, page: 1 },
+    { kind: "bar-changed", check: false, message: "bar 1: cut into two bars" },
+  ],
+  ...change,
+});
+const sendSheets = async (files) => {
+  const sheets = new FormData();
+  sheets.append("type", "MUSICXML");
+  for (const [name, text] of Object.entries(files)) sheets.append("files", new Blob([text]), name);
+  const answer = await fetch(`${API}/songbooks/${songbook.id}/bulk-upload`, { method: "POST", headers: { Authorization: `Bearer ${me.bearer}` }, body: sheets });
+  return { status: answer.status, body: await answer.json() };
+};
+const sheetFiles = () => api(me, "GET", `/song-versions/${sheetSong.id}/attachments`);
+const until = async (ok) => {
+  let found = [];
+  for (let i = 0; i < 60; i++) {
+    found = await sheetFiles();
+    if (ok(found)) return found;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return found;
+};
+// The queue takes one file at a time, in order: once this one's in, those sent before it are done.
+let after = 0;
+const settled = async () => {
+  const name = `9 after ${++after}.mxl`;
+  await sendSheets({ [name]: `${name} ${stamp}` });
+  return until((files) => files.some((file) => file.filename === name));
+};
+const sheetNamed = (files, name) => files.filter((file) => file.filename === name);
+
+const matched = await api(me, "POST", `/songbooks/${songbook.id}/bulk-upload/preview`, { filenames: ["0009-Sheet.musicxml", "0009-Sheet.review.json", "9.pdf"], type: "MUSICXML" });
+check("the report goes with its sheet, not as a file of its own", matched[0].status === "MATCHED" && matched[1].status === "REPORT" && matched[1].reportFor === "0009-Sheet.musicxml" && matched[2].status === "IGNORED", JSON.stringify(matched));
+const sent = await sendSheets({ "0009-Sheet.musicxml": xml("one"), "0009-Sheet.review.json": reportOf() });
+check("one file queued, nothing skipped", sent.status === 201 && sent.body.queued === 1 && sent.body.skipped.length === 0, JSON.stringify(sent));
+let [sheet] = sheetNamed(await until((files) => files.length > 0), "0009-Sheet.musicxml");
+check("on its song, with what its report says", sheet?.type === "MUSICXML" && sheet.sheetReport?.toCheck === 1 && sheet.sheetReport.source === "picture" && sheet.sheetReport.converterVersion === null, JSON.stringify(sheet?.sheetReport));
+const whole = await api(me, "GET", `/song-versions/${sheetSong.id}/attachments/${sheet.id}/sheet-report`);
+check("its report read whole", whole.places?.length === 2 && whole.places[0].message === "bar 1: adds up to 3 beats, not 4" && whole.bars[0].box.length === 4, JSON.stringify(whole));
+check("not by someone who can't see the song", (await call(await user("Stranger"), "GET", `/song-versions/${sheetSong.id}/attachments/${sheet.id}/sheet-report`)).status >= 403);
+const book = await api(me, "GET", `/songbooks/${songbook.id}/sheets`);
+check("the songbook counts its sheets and names those to check", book.sheets === 1 && book.toCheck === 1 && book.songs[0].songVersionId === sheetSong.id && book.songs[0].places === 1 && book.songs[0].entryCode === "9", JSON.stringify(book));
+
+await sendSheets({ "0009-Sheet.musicxml": xml("one"), "0009-Sheet.review.json": reportOf({ converter: { name: "jem2xml", version: 14 } }) });
+let now = await settled();
+check("the same file again isn't added twice; its report is the new one", sheetNamed(now, "0009-Sheet.musicxml").length === 1 && sheetNamed(now, "0009-Sheet.musicxml")[0].id === sheet.id && sheetNamed(now, "0009-Sheet.musicxml")[0].sheetReport.converterVersion === "14", JSON.stringify(sheetNamed(now, "0009-Sheet.musicxml").map((file) => file.sheetReport)));
+
+await sendSheets({ "0009-Sheet.musicxml": xml("two"), "0009-Sheet.review.json": reportOf({ places: [], corrected: true }) });
+now = await settled();
+const [corrected] = sheetNamed(now, "0009-Sheet.musicxml");
+check("converted again: the new one takes its place", sheetNamed(now, "0009-Sheet.musicxml").length === 1 && corrected.id !== sheet.id && corrected.sheetReport.toCheck === 0 && corrected.sheetReport.corrected === true, JSON.stringify(corrected?.sheetReport));
+
+await sendSheets({ "0009-Sheet.musicxml": xml("three"), "0009-Sheet.review.json": reportOf() });
+now = await settled();
+check("a corrected one isn't replaced by a new conversion", sheetNamed(now, "0009-Sheet.musicxml").length === 1 && sheetNamed(now, "0009-Sheet.musicxml")[0].id === corrected.id, JSON.stringify(sheetNamed(now, "0009-Sheet.musicxml").map((file) => file.sheetReport)));
+
+await sendSheets({ "9 broken.musicxml": xml("four"), "9 broken.review.json": "{not json" });
+now = await settled();
+check("a report that can't be read: its sheet comes in without it", sheetNamed(now, "9 broken.musicxml").length === 1 && sheetNamed(now, "9 broken.musicxml")[0].sheetReport === null);
+await sendSheets({ "9 broken.musicxml": xml("five"), "9 broken.review.json": reportOf() });
+now = await settled();
+check("one that came without a report is someone's own: kept beside the converter's", sheetNamed(now, "9 broken.musicxml").length === 2, String(sheetNamed(now, "9 broken.musicxml").length));
+
 check("only its owner uploads", (await call(await user("Other"), "POST", `/songbooks/${songbook.id}/bulk-upload/preview`, { filenames: ["7.cho"] })).status === 403);
 
 fake.close();

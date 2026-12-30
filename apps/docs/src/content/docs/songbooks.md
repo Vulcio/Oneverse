@@ -117,6 +117,14 @@ A whole songbook's words can also come in one file. A **.zip** of numbered files
 
 Once a file is in, its song is looked up online, the way **Auto detect** does it, with no one to choose: only a match with the same name and artist is taken, and it only fills in what the song doesn't have yet (album, year, writers, ISRC, tempo, duration, its artwork). A song without an artist, or with no match that close, is left as it is; you can still use **Auto detect** on it. What was filled in is in the song's **History**, under your name.
 
+<div data-audience="admin">
+
+**MusicXML (sheet music)** files (`.musicxml`, `.mxl`) come in the same way, for whoever has [Sheet music](/library/#sheet-music), and are kept in their song's **Files**. When a program converted them from PDFs and wrote a report beside each (`0217.review.json` beside `0217.musicxml`), choose the whole folder: each report goes in with its sheet, and the program's own working folders (named with `_` first) are left out. The songbook's page then has **Converted sheet music**: how many sheets, and the songs with places to check, the most first. In the song's **Files**, **Show them** lists what the converter wasn't sure of. A sheet with nothing flagged can still have a mistake.
+
+Uploading a newer conversion with the same file name replaces the earlier one, unless that one was corrected or checked. A MusicXML file added by hand is never replaced.
+
+</div>
+
 Each ChordPro file becomes its song's chart, and the file is kept with the song. Files written as songbooks write them are understood:
 - a comment naming a section (`{c: Verse 2}`, `{c: Strophe 1}`, `{c: Refrain}`, `{c: Pont}`, in English, French, Spanish, German, Italian or Portuguese) sets that section's kind;
 - a verse's "2. " at the start of its first line is left out;

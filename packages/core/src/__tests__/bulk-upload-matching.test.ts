@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { isSystemFile, matchFilenamesToEntryCodes } from "../index.js";
+import { isSystemFile, isWorkingFile, matchFilenamesToEntryCodes } from "../index.js";
 
 const codes = ["1", "2", "245", "12a"];
 
@@ -33,5 +33,28 @@ describe("bulk upload: files matched to songbook numbers", () => {
     expect(pdf).toMatchObject({ status: "IGNORED", ignoredBecause: "type" });
     expect(matchFilenamesToEntryCodes(["jem002.CHO", "jem002.txt"], codes, "CHORDPRO").map((m) => m.status)).toEqual(["DUPLICATE", "DUPLICATE"]);
     expect(matchFilenamesToEntryCodes(["jem002.PDF"], codes, "PDF")[0]!.status).toBe("MATCHED");
+  });
+});
+
+describe("a converter's sheets and their reports (issue #1057)", () => {
+  const codes = ["1", "217", "245"];
+  it("a report goes with its sheet by name, and is never a song of its own", () => {
+    const matches = matchFilenamesToEntryCodes(["0217-Nous.musicxml", "0217-Nous.review.json", "0245-A.MXL", "0001-B.review.json", "0245.pdf"], codes, "MUSICXML");
+    expect(matches[0]).toMatchObject({ entryCode: "217", status: "MATCHED" });
+    expect(matches[1]).toEqual({ filename: "0217-Nous.review.json", entryCode: "217", status: "REPORT", reportFor: "0217-Nous.musicxml" });
+    expect(matches[2]).toMatchObject({ entryCode: "245", status: "MATCHED" });
+    expect(matches[3]).toMatchObject({ status: "IGNORED", ignoredBecause: "type" });
+    expect(matches[4]).toMatchObject({ status: "IGNORED", ignoredBecause: "type" });
+  });
+  it("a report beside a conflict has no number, and another kind's upload has no reports", () => {
+    const clash = matchFilenamesToEntryCodes(["0217-a.musicxml", "0217-b.musicxml", "0217-a.review.json"], codes, "MUSICXML");
+    expect(clash.map((match) => [match.status, match.entryCode])).toEqual([["DUPLICATE", "217"], ["DUPLICATE", "217"], ["REPORT", null]]);
+    expect(matchFilenamesToEntryCodes(["0217-a.musicxml", "0217-a.review.json"], codes, "PDF").map((match) => match.status)).toEqual(["IGNORED", "IGNORED"]);
+  });
+  it("a program's own folder inside the chosen one is left out", () => {
+    expect(isWorkingFile("JEM - MusicXML/_work/0217-01.musicxml")).toBe(true);
+    expect(isWorkingFile("JEM - MusicXML/pdf-jem/0217.musicxml")).toBe(false);
+    expect(isWorkingFile("_mine/0217.musicxml")).toBe(false);
+    expect(isWorkingFile("_0217.musicxml")).toBe(false);
   });
 });

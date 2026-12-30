@@ -16,6 +16,8 @@ export interface BulkUploadJobData {
   mimeType: string;
   storageKey: string;
   sizeBytes: number;
+  /** A sheet's report (issue #1057), stored only until the Worker has read it. */
+  reportKey?: string;
   /** Optional only for jobs queued before uploaders were tracked. */
   uploadedByUserId?: string;
 }

@@ -87,6 +87,8 @@ export interface Attachment {
   otherTake: boolean;
   /** A recorded take being turned into Opus (PENDING), or that couldn't be (FAILED); null once done, or for any other file. */
   processing: "PENDING" | "FAILED" | null;
+  /** Made by a converter (issue #1057): its report, read whole with getSheetReport; null or left out for none. */
+  sheetReport?: { toCheck: number; source: string | null; converter: string | null; converterVersion: string | null; corrected: boolean; checked: boolean } | null;
   /** Who sees it besides its uploader (issue #72): nobody, a team, everyone who sees the song, or everyone in its set (SET, issue #728). */
   visibility: AttachmentVisibility;
   visibleToTeamId: string | null;

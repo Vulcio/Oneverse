@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { matchFilenamesToEntryCodes, type BulkUploadFileMatch } from "@oneverse/core";
+import { matchFilenamesToEntryCodes, SHEET_REPORT_MAX_BYTES, type BulkUploadFileMatch } from "@oneverse/core";
 import type { Queue } from "bullmq";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { SongbooksService } from "../songbooks/songbooks.service.js";
@@ -52,10 +52,17 @@ export class BulkUploadService {
     );
     const matchByFilename = new Map(matches.map((match) => [match.filename, match]));
 
+    // A converter's report goes with its sheet (issue #1057), not as a file of its own.
+    const reports = new Map(files.flatMap((file) => {
+      const sheet = matchByFilename.get(file.originalname)?.reportFor;
+      return sheet && file.size <= SHEET_REPORT_MAX_BYTES ? [[sheet, file] as const] : [];
+    }));
+
     const skipped: string[] = [];
     const accepted: { file: UploadedDiskFile; entryCode: string }[] = [];
     for (const file of files) {
       const match = matchByFilename.get(file.originalname);
+      if (match?.status === "REPORT") continue;
       if (!match || match.status !== "MATCHED" || !match.entryCode) {
         skipped.push(file.originalname);
         continue;
@@ -74,6 +81,9 @@ export class BulkUploadService {
       const { hash, sizeBytes } = await this.storage.putUpload(file, file.mimetype);
       // Its row is the Worker's to make: kept until then (BulkUploadProcessor releases it).
       await this.storage.hold(hash);
+      const report = reports.get(file.originalname);
+      const reportKey = report && (await this.storage.putUpload(report, "application/json")).hash;
+      if (reportKey) await this.storage.hold(reportKey);
       await this.queue.add("process-file", {
         songbookId,
         entryCode,
@@ -82,6 +92,7 @@ export class BulkUploadService {
         mimeType: file.mimetype,
         storageKey: hash,
         sizeBytes,
+        ...(reportKey && { reportKey }),
         uploadedByUserId: uploaderId,
       } satisfies BulkUploadJobData);
       queued++;

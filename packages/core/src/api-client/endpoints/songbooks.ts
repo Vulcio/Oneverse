@@ -1,7 +1,7 @@
 import type { BulkUploadFileMatch } from "../../bulk-upload-matching/index.js";
 import type { SongInfoField } from "../../metadata/proposals.js";
 import type { ApplySongInfoRefreshRequest, StartSongInfoRefreshRequest } from "../../requests/songbooks.js";
-import type { BulkUploadCommitResult, BulkUploadContentType, CreateSongbookCatalogInput, CreateSongbookInput, ImportSongbookFromCatalogInput, SongInfoRefreshView, SongbookCatalogDetail, SongbookCatalogEntry, SongbookCatalogEntryInput, SongbookCatalogImportResult, SongbookCatalogLibrary, SongbookCatalogSummary, SongbookDetail, SongbookEntry, SongbookEntryHit, SongbookGiveResult, SongbookSong, SongbookSongInfo, SongbookSummary, UpdateSongbookCatalogInput, UpdateSongbookInput } from "../types/songbooks.js";
+import type { BulkUploadCommitResult, BulkUploadContentType, CreateSongbookCatalogInput, CreateSongbookInput, ImportSongbookFromCatalogInput, SongInfoRefreshView, SongbookSheets, SongbookCatalogDetail, SongbookCatalogEntry, SongbookCatalogEntryInput, SongbookCatalogImportResult, SongbookCatalogLibrary, SongbookCatalogSummary, SongbookDetail, SongbookEntry, SongbookEntryHit, SongbookGiveResult, SongbookSong, SongbookSongInfo, SongbookSummary, UpdateSongbookCatalogInput, UpdateSongbookInput } from "../types/songbooks.js";
 import type { ShareByName, ShareTarget } from "../types/song-sharing.js";
 import { shareTargetPath, type EndpointContext } from "./context.js";
 
@@ -61,6 +61,8 @@ export function songbooksEndpoints({ request, baseUrl, getToken, failed }: Endpo
         body: form,
       });
     },
+    /** Its converted sheets and how many places each has to check (issue #1057). */
+    getSongbookSheets: (songbookId: string) => request<SongbookSheets>(`/songbooks/${songbookId}/sheets`),
     removeSongbookEntry: (songbookId: string, entryId: string) =>
       request<void>(`/songbooks/${songbookId}/entries/${entryId}`, { method: "DELETE" }),
     listSongbookCatalogs: () => request<SongbookCatalogSummary[]>("/songbook-catalogs"),

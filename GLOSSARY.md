@@ -114,6 +114,9 @@ _Avoid_: lyrics (for the whole chart), lead sheet, chord sheet
 The notes of a song on staves, from a MusicXML file among its files, shown as a view beside the chart (`LiveView.SHEET`, issue #1043). It isn't the chart: each has its own words and chords. "Partition" in French.
 _Avoid_: score (in what people read), PDF (a scan or a print of it)
 
+**Report** (of a converted sheet):
+What a PDF to MusicXML converter wasn't sure of in the sheet it made, kept with the file: its places to check (`SheetReport`, issue #1057). "Rapport" in French; a place to check is an "endroit à vérifier".
+
 **Voice** (of sheet music):
 A line of it someone sings or plays: soprano, alto, tenor, bass, a second voice, the piano (`SheetVoice`). "Voix" in French.
 _Avoid_: part (a position on an event)

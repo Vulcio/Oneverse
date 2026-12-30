@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { ArchiveNote, ArchiveSong } from "./archive-format.js";
-import { freeName, matchingTagIds, noteContent, noteWhere, parentsFirst, setEventDate, setFingerprint, setItemCommon, usableIdentifiers, visibilityFor, type Owner, type ServerTag } from "./archive-import-rules.js";
+import type { ArchiveAttachment, ArchiveNote, ArchiveSong } from "./archive-format.js";
+import { attachmentData, freeName, matchingTagIds, noteContent, noteWhere, parentsFirst, setEventDate, setFingerprint, setItemCommon, usableIdentifiers, visibilityFor, type Owner, type ServerTag } from "./archive-import-rules.js";
 
 const mine: Owner = { ownerScope: "USER", ownerUserId: "u1", ownerTeamId: null };
 const team: Owner = { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: "t1" };
@@ -97,5 +97,18 @@ describe("names and order", () => {
   it("puts a song's original before it", () => {
     const songs = [{ id: "b", parentId: "a" }, { id: "a" }, { id: "c", parentId: "missing" }] as ArchiveSong[];
     expect(parentsFirst(songs).map((song) => song.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("attachmentData: a converted sheet's report (issue #1057)", () => {
+  const sheet = { id: "a1", type: "MUSICXML", filename: "7.musicxml", mimeType: "application/xml", sha256: "a".repeat(64), sizeBytes: 3, locked: false, origin: "UPLOADED", detected: [], recordingFreeIntro: false, recordingBeats: [], recordingDownbeats: [], otherTake: false, visibility: "SONG" } as ArchiveAttachment;
+  const data = (sheetReport?: unknown) => attachmentData({ ...sheet, sheetReport }, "s1", "u1", { visibility: "SONG", visibleToTeamId: null }, new Map([[sheet.sha256, 3]]));
+  it("comes back with its file, corrected or checked as it was", () => {
+    const report = { version: 1, source: "picture", converter: { name: "jem2xml", version: "14" }, corrected: true, checked: false, bars: [], places: [{ kind: "other", check: true, message: "look" }] };
+    expect(data(report).sheetReport?.create).toMatchObject({ converter: "jem2xml", converterVersion: "14", toCheck: 1, corrected: true, checked: false });
+  });
+  it("is left out when there's none, or it can't be read", () => {
+    expect(data()).not.toHaveProperty("sheetReport");
+    expect(data({ version: 9 })).not.toHaveProperty("sheetReport");
   });
 });

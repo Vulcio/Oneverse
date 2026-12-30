@@ -1,8 +1,9 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnsupportedMediaTypeException } from "@nestjs/common";
 import type { Queue } from "bullmq";
-import { parseKey, readRecordingAnalysis, shiftRecordingBeat, type StemPart, type WaveformWire } from "@oneverse/core";
+import { parseKey, readRecordingAnalysis, readSheetReport, shiftRecordingBeat, type StemPart, type WaveformWire } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
+import { SHEET_REPORT_SUMMARY } from "./sheet-reports.js";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
 import type { AttachmentVisibilityValue, UpdateAttachmentDto } from "./dto/upload-attachment.dto.js";
 import { ImageService, type ProcessedImage } from "../images/image.service.js";
@@ -404,6 +405,15 @@ export class AttachmentsService {
     return { attachment, canChange: present(attachment, viewer, canEditSong).canChange };
   }
 
+  /** What the converter that made a sheet said of it (issue #1057), or 404. */
+  async sheetReport(viewer: Viewer, songVersionId: string, attachmentId: string) {
+    const { attachment } = await this.findVisible(viewer, songVersionId, attachmentId);
+    const row = await this.prisma.client.sheetReport.findUnique({ where: { attachmentId: attachment.id }, select: { report: true } });
+    const report = row && readSheetReport(row.report);
+    if (!report) throw new NotFoundException("This file has no report");
+    return report;
+  }
+
   /** A resized WebP rendition of an image attachment (see ImageService.resize for sizing rules). */
   async resizedImage(viewer: Viewer, songVersionId: string, attachmentId: string, width: number): Promise<ProcessedImage> {
     const attachment = await this.find(viewer, songVersionId, attachmentId);
@@ -528,6 +538,7 @@ export class AttachmentsService {
 
 const ATTACHMENT_INCLUDE = {
   uploadedBy: { select: { id: true, displayName: true, avatarUrl: true } },
+  sheetReport: { select: SHEET_REPORT_SUMMARY },
   visibleToTeam: { select: { id: true, name: true } },
   askedTeam: { select: { id: true, name: true } },
   multitrackSetlist: { select: { id: true, name: true, ...SET_FOR_KEEPING } },

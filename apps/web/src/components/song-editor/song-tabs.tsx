@@ -4,6 +4,7 @@ import { Download, FileAudio, Lock, LockOpen, Mic, Trash2, Upload } from "lucide
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AttachmentThumbnail } from "#/components/attachment-thumbnail";
+import { SheetReportLine } from "#/components/sheet-report";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { apiClient } from "#/lib/api-client";
@@ -217,6 +218,7 @@ export function AttachmentsTab({
           ) : null}
         </div>
       ) : null}
+      {attachment.sheetReport ? <SheetReportLine songVersionId={songVersionId} attachment={attachment} /> : null}
       {kind === "files" ? <PrintedFileFields attachment={attachment} songKey={songKey} busy={busyId !== null} onChange={(change) => void update([attachment], change)} /> : null}
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-testid="file-visibility">
         {attachment.canChangeVisibility ? (

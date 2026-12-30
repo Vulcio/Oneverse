@@ -14,6 +14,8 @@ import { BYTES_PER_MB, fileSizeLimitsFor } from "../uploads/file-size-limits.js"
 import type { UploadedDiskFile } from "../common/uploads.js";
 import { largestSongFile, UploadInterceptor } from "../uploads/upload.interceptor.js";
 
+/** How a kind is called in a message. */
+const KIND_NAMES = { CHORDPRO: "ChordPro", PDF: "PDF", MUSICXML: "MusicXML" } as const;
 
 @ApiTags("bulk-upload")
 @ApiBearerAuth()
@@ -46,7 +48,7 @@ export class BulkUploadController {
     // Each file within its type's limit (issue #163), set in Admin > Storage.
     const limitMb = (await fileSizeLimitsFor(user))[dto.type];
     const tooBig = (files ?? []).find((file) => file.size > limitMb * BYTES_PER_MB);
-    if (tooBig) throw new PayloadTooLargeException(`${tooBig.originalname}: ${dto.type === "PDF" ? "PDF" : "ChordPro"} files can be up to ${limitMb} MB`);
+    if (tooBig) throw new PayloadTooLargeException(`${tooBig.originalname}: ${KIND_NAMES[dto.type]} files can be up to ${limitMb} MB`);
     return this.bulkUploadService.commit(user.id, songbookId, dto.type, files ?? []);
   }
 }

@@ -5,6 +5,7 @@ import type { MusicBrainzWorkMatch } from "../../schemas/musicbrainz.js";
 import type { ChordContent, ChordSong } from "../../song-provider/find-chords.js";
 import type { StemPart } from "../../stems/index.js";
 import type { SectionProgression } from "../../chords/progressions.js";
+import type { SheetReport } from "../../sheet-report/index.js";
 import type { CuePoint } from "../../recording/cues.js";
 import type { CreateNoteRequest, UpdateNoteRequest } from "../../requests/notes.js";
 import type { AnalyseRecordingRequest, StemSeparationParts } from "../../requests/stem-separation.js";
@@ -127,6 +128,8 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
       request<Attachment>(`/song-versions/${songVersionId}/attachments/${attachmentId}/team-ask`, { method: "POST", body: JSON.stringify({ accept }) }),
     deleteAttachment: (songVersionId: string, attachmentId: string) =>
       request<void>(`/song-versions/${songVersionId}/attachments/${attachmentId}`, { method: "DELETE" }),
+    /** What the converter that made a sheet said of it (issue #1057): 404 for a file without a report. */
+    getSheetReport: (songVersionId: string, attachmentId: string) => request<SheetReport>(`/song-versions/${songVersionId}/attachments/${attachmentId}/sheet-report`),
     /** The file; `onProgress` hears each chunk as it arrives (bytes so far, and the size if the server says). */
     downloadAttachment: async (
       songVersionId: string,
