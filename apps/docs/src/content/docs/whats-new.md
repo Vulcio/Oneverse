@@ -49,6 +49,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Sets and planning
 
+- How often songs are sung: adding to a team's or an organisation's set starts with the songs sung most, each song says how often and when it was last sung, and one never sung is marked **New**. Filters find those not sung lately or never. A song's page shows its history in your sets, and **Statistics**, in the Library, what each team or organisation sings. See [How often songs are sung](/sets/#how-often-songs-are-sung).
 - Paste a YouTube link in **Add to the set** or in the search box (Ctrl K) to put the video in a set (see [Songs in a set](/sets/#songs-in-a-set)).
 - Share a set with people, teams or organisations by name, to view or to edit, without sending a link: it shows in their sets (see [Sharing a set](/sets/#sharing-a-set)).
 - Segments in a set: headings such as Welcome, Announcements, Worship or Message, each with what's in it, moved together. An event type can keep its usual ones, so each new date's set starts with them, and a segment can belong to another team, which prepares that part alone (see [Segments](/sets/#segments)).

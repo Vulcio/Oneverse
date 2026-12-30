@@ -131,7 +131,7 @@ export class PlaysService {
       }
       const setOf = options.asSets ? await this.pastSets(tx, user, { teamId, organizationId: setsOrganization }, created.id, toWrite, requestOf) : new Map<number, string>();
       await tx.songPlay.createMany({
-        data: toWrite.map((result) => ({ ...result.data!, teamId, source: "IMPORT" as const, importId: created.id, songRequestId: requestOf.get(result) ?? null, setlistId: setOf.get(result.data!.date.getTime()) ?? null })),
+        data: toWrite.map((result) => ({ ...result.data!, teamId, organizationId: setsOrganization, source: "IMPORT" as const, importId: created.id, songRequestId: requestOf.get(result) ?? null, setlistId: setOf.get(result.data!.date.getTime()) ?? null })),
       });
       return { id: created.id, requests: new Set(requestOf.values()).size, sets: setOf.size };
     });

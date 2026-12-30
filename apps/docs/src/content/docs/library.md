@@ -62,6 +62,16 @@ An artist can have several names, such as a former name or another spelling: son
 
 On a song's page, **Chord progressions** shows each part's chords as numbers, and **Songs with similar progressions**: the songs you can see that share the most runs of chords with it - the rarer the run, the more it counts, since 1 4 5 is everywhere - with the runs they share. Useful to build a medley or a transition between two songs.
 
+## Statistics
+
+**Statistics**, under **Library** in the sidebar, shows what your teams and organisations sing, from their past sets. Choose whose sets, over the last 3, 6, 12 or 24 months or since the record begins, and one event type when there are several. At the top: how many dates, how many different songs, how many songs a date and how many were sung for the first time. Below:
+
+- **Most sung** - the songs, by how many dates each was sung on;
+- **Sung for the first time** - the new songs of the period, the latest first;
+- **Not sung lately** - those not sung in the last 6 months, the most sung before first.
+
+A song opens its page. It's about songs only: nothing says who played or who came. An organisation counts its own sets, whichever team played; a team counts its own sets and the ones it played.
+
 ## Smart lists
 
 **Songs** shows 50 songs at first; more come as you scroll to the end (or with **Show more**), and a reload or going back brings back as many as you'd reached. **Columns** chooses which columns show - Artist and Tags at first, with Title; Language, Status, Updated, Added and CCLI too if you want them - and their order (Title stays first), remembered on this device.
@@ -110,6 +120,10 @@ A song has tabs:
 - **Links** - the song on Spotify, Apple Music, Deezer and YouTube. Paste a link, or find it: the magnifying glass beside a service (**Search Spotify**…) looks the song up there by its title and first artist and lists a few results, with their artwork, artist and album (a video's channel, on YouTube); pick one and it's saved as the link. Apple Music and Deezer can always be searched; Spotify and YouTube once your admin has set them up. Below them, the song's [reference recordings](/library/#reference-recordings).
 
 Edits on **Song info** and **Editor** are saved together by **Save song**; files, audio and links are saved as you add them. **Discard changes** takes back what you haven't saved. The **⋯** menu can **Export as ChordPro** or **Delete song**.
+
+### In your sets
+
+On **Song info**, **In your sets** shows how often a song was sung over 3, 6 and 12 months and in all, month by month, for which events, when first and last, the key it's usually in, and the last dates: one opens its set. When several of your teams or organisations sang it, choose whose sets to count. It's there once one of them has.
 
 ### Artwork
 

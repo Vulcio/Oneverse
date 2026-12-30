@@ -391,7 +391,7 @@ model User {
   // The links they sent speakers to send files with (issue #526).
   speakerLinksSent          TeamEventUploadLink[]
   deckRevisions             DeckRevision[]
-  savedDecks                Deck[]                @relation("DeckSavedBy")
+  savedDecks                Deck[]                   @relation("DeckSavedBy")
   ownedQuizzes              Quiz[]                   @relation("QuizOwnerUser")
   quizRevisions             QuizRevision[]
   quizFiles                 QuizFile[]               @relation("QuizFileUploader")
@@ -988,6 +988,8 @@ model Organization {
   archiveSchedule       ArchiveSchedule?         @relation("ArchiveScheduleOrganization")
   // Its own bucket for its teams' songs' files (issue #206).
   ownStorage            OrganizationStorage?
+  // The songs its own sets sang (issue #1077).
+  songPlays             SongPlay[]
 }
 
 model OrganizationMembership {
@@ -1755,6 +1757,8 @@ model Setlist {
   // The past plays' import that made it (issue #1033): taken back with it.
   playImportId      String?
   playImport        SongPlayImport?        @relation(fields: [playImportId], references: [id], onDelete: SetNull)
+  // Dated by hand, on no calendar date: when its songs went in the play record, once past (issue #1077).
+  playsRecordedAt   DateTime?
   /// Its quizzes played from Live (issue #709).
   quizRuns          QuizRun[]
   /// Its public link (issue #818).
@@ -5563,41 +5567,45 @@ enum SongPlaySource {
 /// A song a team sang (issue #1028, part of #464): written from its past event dates' sets, once each, or
 /// imported (an AI app on the MCP, from a spreadsheet). The song may be gone since: its title and CCLI are kept as text.
 model SongPlay {
-  id            String         @id @default(cuid())
-  teamId        String
-  date          DateTime       @db.Date
+  id             String         @id @default(cuid())
+  teamId         String
+  /// Whose set it was, when an organisation's (issue #1077): what its services sang, whichever of its teams played.
+  organizationId String?
+  date           DateTime       @db.Date
   /// The song, and its work so any version counts; null when it was deleted, or an import matched none.
-  songVersionId String?
-  workId        String?
-  title         String
-  ccli          String?
+  songVersionId  String?
+  workId         String?
+  title          String
+  ccli           String?
   /// The event's type: the type itself, and its name as it was (an import's unmatched name too).
-  typeId        String?
-  typeName      String?
+  typeId         String?
+  typeName       String?
   /// The key it was played in, and its place in the set (from 1).
-  key           String?
-  position      Int?
-  source        SongPlaySource
+  key            String?
+  position       Int?
+  source         SongPlaySource
   /// A set's: the set and the date it was played on.
-  setlistId     String?
-  eventDateId   String?
+  setlistId      String?
+  eventDateId    String?
   /// An import's batch: undone with it.
-  importId      String?
+  importId       String?
   /// An import's song that wasn't in Songverse: the request asking for it (Library > Requests). Once it's
   /// done, its plays take its song.
-  songRequestId String?
-  createdAt     DateTime       @default(now())
+  songRequestId  String?
+  createdAt      DateTime       @default(now())
 
-  team        Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  songVersion SongVersion?    @relation(fields: [songVersionId], references: [id], onDelete: SetNull)
-  work        Work?           @relation(fields: [workId], references: [id], onDelete: SetNull)
-  type        TeamEventType?  @relation(fields: [typeId], references: [id], onDelete: SetNull)
-  setlist     Setlist?        @relation(fields: [setlistId], references: [id], onDelete: SetNull)
-  import      SongPlayImport? @relation(fields: [importId], references: [id], onDelete: Cascade)
-  songRequest SongRequest?    @relation(fields: [songRequestId], references: [id], onDelete: SetNull)
+  team         Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  organization Organization?   @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  songVersion  SongVersion?    @relation(fields: [songVersionId], references: [id], onDelete: SetNull)
+  work         Work?           @relation(fields: [workId], references: [id], onDelete: SetNull)
+  type         TeamEventType?  @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  setlist      Setlist?        @relation(fields: [setlistId], references: [id], onDelete: SetNull)
+  import       SongPlayImport? @relation(fields: [importId], references: [id], onDelete: Cascade)
+  songRequest  SongRequest?    @relation(fields: [songRequestId], references: [id], onDelete: SetNull)
 
   @@index([teamId, date])
   @@index([teamId, workId])
+  @@index([organizationId, date])
   @@index([songVersionId])
   @@index([importId])
   @@index([songRequestId])

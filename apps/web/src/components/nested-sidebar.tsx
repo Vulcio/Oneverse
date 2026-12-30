@@ -9,6 +9,7 @@ import {
   Building2,
   ArrowRightLeft,
   CalendarDays,
+  ChartNoAxesColumn,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -1007,7 +1008,7 @@ const LYRICS_IN_PANEL = 10;
  * back to these.
  */
 function LibraryPanel({ title, pathname, songbooks, songbookCount, phone, onPick }: { title: string; pathname: string; songbooks: RailEntry[]; songbookCount: number; phone: boolean; onPick: (section: Section) => void }) {
-  const onSong = /^\/library\/(?!(new|songs|artists|tags|requests|progressions|bin)(\/|$))[^/]+/.test(pathname);
+  const onSong = /^\/library\/(?!(new|songs|artists|tags|requests|progressions|statistics|bin)(\/|$))[^/]+/.test(pathname);
   const [listing, setListing] = useState(false);
   useEffect(() => setListing(false), [pathname]);
   if (onSong && !listing) return <SongListPanel library={title} pathname={pathname} onBack={() => setListing(true)} />;
@@ -1104,6 +1105,8 @@ function LibraryListsPanel({ title, pathname, songbooks, songbookCount, phone, o
           {row("tags", <Tags />, t("nav.tags"), pathname === "/library/tags", { to: "/library/tags" })}
           {/* Songs by chord progression (issue #204). */}
           {row("progressions", <Waypoints />, t("nav.progressions"), pathname === "/library/progressions", { to: "/library/progressions" })}
+          {/* How often one's teams and organisations sing them (issue #1077). */}
+          {row("statistics", <ChartNoAxesColumn />, t("sung.page.title"), pathname === "/library/statistics", { to: "/library/statistics" })}
           {smartLists.map((list) => row(list.id, <ListFilter />, list.name, onSongs && listId === list.id, { to: "/library/songs", search: smartListSearch(list) }))}
           {/* Songs asked for one's teams and organisations (issue #644), with how many wait for one. */}
           {row("requests", <HandHelping />, t("requests.nav"), pathname === "/library/requests", { to: "/library/requests" }, requests)}

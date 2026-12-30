@@ -1,4 +1,4 @@
-import type { SetForSong } from "@oneverse/core";
+import { playedTooOften, type SetForSong } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
 import { Check, ListPlus, Plus } from "lucide-react";
 import { useEffect, useState, type ComponentProps } from "react";
@@ -10,6 +10,7 @@ import { apiClient } from "#/lib/api-client";
 import { setlistTitle, setOwnerLabel } from "#/lib/setlists";
 import { useAddSongToSet } from "#/components/set-team-access";
 import { RecentPlaysLine } from "#/components/recent-plays";
+import { NewSongBadge, SungLine } from "@oneverse/planning/components/sung-line";
 import { addToQuickSelection, inQuickSelection, removeFromQuickSelection, useQuickSelection } from "#/lib/quick-selection";
 import { FieldError } from "@oneverse/ui/components/field";
 
@@ -157,6 +158,7 @@ function SetChoices({ songVersionId, songTitle, adding, onLeave }: { songVersion
               : !set.canAddSong
                 ? t("sets.addToSet.notAddable")
                 : [setOwnerLabel(set, t), t("nav.itemCount", { count: set.itemCount })].join(" · ");
+            const sung = !set.hasSong && set.canAddSong ? set.sung : null;
             // A team set: how often the song was played in the team's sets lately (issue #335) - it still goes in.
             const plays = set.recentPlays && set.recentPlays.count > 0 && !set.hasSong && set.canAddSong ? set.recentPlays : null;
             return (
@@ -175,9 +177,13 @@ function SetChoices({ songVersionId, songTitle, adding, onLeave }: { songVersion
                 >
                   <span className="flex size-4 shrink-0 items-center justify-center [&_svg]:size-4">{set.hasSong ? <Check className="text-primary" /> : <Plus className="text-muted-foreground" />}</span>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm">{title}</span>
+                    <span className="flex min-w-0 items-center gap-2 text-sm">
+                      <span className="truncate">{title}</span>
+                      <NewSongBadge sung={sung} />
+                    </span>
                     <span className="block truncate text-xs text-muted-foreground">{detail}</span>
-                    {plays ? <RecentPlaysLine plays={plays} className="truncate" /> : null}
+                    {/* How often its team or organisation sang it (issue #1077), unless it's past the team's limit. */}
+                    {sung && !(plays && playedTooOften(plays)) ? sung.isNew ? null : <SungLine sung={sung} className="block truncate" /> : plays ? <RecentPlaysLine plays={plays} className="truncate" /> : null}
                   </span>
                 </button>
                 {set.hasSong ? (

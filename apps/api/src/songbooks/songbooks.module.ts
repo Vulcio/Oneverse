@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { SongVersionsModule } from "../song-versions/song-versions.module.js";
+import { SungModule } from "../plays/sung.module.js";
 import { StorageModule } from "../storage/storage.module.js";
 import { SongbookEntriesController, SongbooksController } from "./songbooks.controller.js";
 import { SongbooksService } from "./songbooks.service.js";
@@ -11,7 +12,7 @@ import { SongbookAccessService } from "./songbook-access.service.js";
 import { SongOwnershipService } from "../setlists/song-ownership.service.js";
 
 @Module({
-  imports: [SongVersionsModule, StorageModule],
+  imports: [SongVersionsModule, StorageModule, SungModule],
   controllers: [SongbooksController, SongbookEntriesController, SongbookSharesController, SongbookGiveController, SongbookSongInfoController, SongbookAccessController],
   // SongOwnershipService: one's own song shared with or moved to the team whose songbook it goes in (issue #340).
   providers: [SongbooksService, SongbookSharesService, SongOwnershipService, SongbookAccessService],

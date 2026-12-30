@@ -46,6 +46,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService, OPEN_SUBMISSION_STATES } from "../access/access-policy.service.js";
 import { songbookReferencesOf } from "../songbooks/songbook-references.js";
+import { SungService } from "../plays/sung.service.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
 import { songSearchWhere } from "./song-search.js";
 import type { CreateSongVersionDto } from "./dto/create-song-version.dto.js";
@@ -197,6 +198,7 @@ export class SongVersionsService {
     private readonly artwork: ArtworkService,
     private readonly artists: ArtistsService,
     private readonly sets: SetlistAccessService,
+    private readonly sung: SungService,
   ) {}
 
   /**
@@ -209,7 +211,9 @@ export class SongVersionsService {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 50;
     const { where, copies } = await this.listQuery(user, query);
+    if (query.sung && !query.addableTo) throw new BadRequestException(["sung is only with addableTo: the set whose team or organisation sang them"]);
     if (query.in === "lyrics") return this.findByLyrics(user, query, where, page, pageSize, copies);
+    if (query.sung && query.sung !== "never") return this.findSung(user, { ...query, sung: query.sung, addableTo: query.addableTo! }, where, page, pageSize);
     const [total, versions] = await Promise.all([
       this.prisma.client.songVersion.count({ where }),
       this.prisma.client.songVersion.findMany({
@@ -221,6 +225,15 @@ export class SongVersionsService {
       }),
     ]);
     return { items: await this.pageItems(user, versions, query, copies), total, page, pageSize };
+  }
+
+  /** The songs a set's team or organisation sang most, or not lately (issue #1077), in that order: each song once. */
+  private async findSung(user: AuthenticatedUser, query: ListSongVersionsQueryDto & { sung: "most" | "notLately"; addableTo: string }, where: Prisma.SongVersionWhereInput, page: number, pageSize: number): Promise<SongPage> {
+    const { set } = await this.sets.findEditablePart(user, query.addableTo);
+    const ids = await this.sung.songsInOrder(this.sung.ownerOf(set), query.sung, where);
+    const shown = ids.slice((page - 1) * pageSize, page * pageSize);
+    const rows = new Map((await this.prisma.client.songVersion.findMany({ where: { id: { in: shown } }, select: LIST_SELECT })).map((version) => [version.id, version]));
+    return { items: await this.pageItems(user, shown.flatMap((id) => rows.get(id) ?? []), query), total: ids.length, page, pageSize };
   }
 
   /**
@@ -267,8 +280,11 @@ export class SongVersionsService {
     const [shared, privateIds] = await Promise.all([this.sharedByOf(user, versions.map((version) => version.id)), this.privateAmong(user, versions)]);
     // Where each is in the user's songbooks, when asked (issue #213: beside the songs a search finds).
     const references = query.references ? await songbookReferencesOf(this.prisma, await this.access.songbooksVisibleTo(user), versions.map((version) => version.id)) : null;
+    // In a set's Add songs, how often its team or organisation sang each (issue #1077).
+    const sung = query.addableTo ? await this.sung.countsFor(this.sung.ownerOf((await this.sets.findEditablePart(user, query.addableTo)).set), versions.map((version) => version.workId)) : null;
     return versions.map((version) => ({
       ...toListItem(version, seesTag, shared.get(version.id) ?? null, privateIds),
+      ...(sung && { sung: sung(version.workId) }),
       ...(references && { songbookReferences: references.get(version.id) ?? [] }),
       ...(copies.has(version.id) && { otherCopies: copies.get(version.id)!.length }),
     }));
@@ -322,10 +338,14 @@ export class SongVersionsService {
     const lyrics = query.in === "lyrics" ? (parseLyricsQuery(query.q ?? "") ?? []) : null;
     const q = lyrics ? undefined : query.q?.trim();
     // Those that can go in a set the user changes (issue #328: its Add songs), or all they can see.
-    const scope = query.addableTo ? await this.sets.pickableWhere(user, await this.sets.findEditablePart(user, query.addableTo)) : await this.access.songsVisibleTo(user);
+    const part = query.addableTo ? await this.sets.findEditablePart(user, query.addableTo) : null;
+    const scope = part ? await this.sets.pickableWhere(user, part) : await this.access.songsVisibleTo(user);
+    // Never sung (issue #1077) by the set's team or organisation, no copy of the song either.
+    const sung = part && query.sung === "never" ? await this.sung.worksSung(this.sung.ownerOf(part.set)) : [];
     return {
       AND: [
         scope,
+        ...(sung.length > 0 ? [{ workId: { notIn: sung } }] : []),
         ...(lyrics ? (lyrics.length > 0 ? lyrics.map((term) => ({ lyricsText: { contains: term } })) : [{ id: { in: [] } }]) : []),
         ...(q
           ? [

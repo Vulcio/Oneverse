@@ -164,6 +164,10 @@ _Avoid_: guest (someone who joined a set by its share link), invite
 An ordered list of items prepared for one occasion, owned by a person, a team or an organisation (a church service, issue #1037, changed by the teams it names). In French, "déroulé" (issue #672; "liste de chants" before).
 _Avoid_: setlist, playlist, service order
 
+**Sung** (a song, on a date):
+A song in a past set of a team's or an organisation's, or in an imported record of old services (`SongPlay`, issues #1028 and #1077). Counted by date, any version of it, whichever copy of its catalogue number. An organisation's count is its own sets', whichever team played. **New**: never sung there, once the record is two months old. In French, "chanté" and "Nouveau".
+_Avoid_: views, usage, plays (in the UI; "played often" is the older, per-team warning)
+
 **Set media** (a set's own photos, video or audio):
 An item of a set holding photos (a gallery), one video, a file or YouTube's, or audio (one track or several), put there without making a presentation (issues #906 and #909; crops, points of interest and in and out points are the item's, never the file's; `Deck.setMedia`, a deck of the set's own, deleted with its item and not listed in Oneverse Slides). In the UI, "Photos", "Video" and "Audio".
 _Avoid_: media item, slideshow

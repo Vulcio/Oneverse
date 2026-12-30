@@ -9,6 +9,7 @@ import type { SetItemDeck, SetItemQuiz, SetMedia } from "../../slides/index.js";
 import type { ChartViewSettings } from "./charts.js";
 import type { MemberEventAnswer } from "./events.js";
 import type { ShareByName } from "./song-sharing.js";
+import type { SongSung } from "./sung.js";
 
 export interface SetlistSongRef {
   id: string;
@@ -103,6 +104,8 @@ export interface SetForSong extends SetlistSummary {
   canAddSong: boolean;
   /** A team set: how often the song was played in the team's sets lately (issue #335). */
   recentPlays?: RecentPlays | null;
+  /** How often its team or organisation sang the song (issue #1077); left out for one's own set, or with no record. */
+  sung?: SongSung;
 }
 
 /** A song asked for in a set (issue #621), as a set's music leaders see it. */
@@ -153,6 +156,8 @@ export interface SetlistItem {
   unplanned?: boolean;
   /** A song in a team set: how often it was played in the team's other sets lately (issue #335); left out otherwise. */
   recentPlays?: RecentPlays | null;
+  /** How often the set's team or organisation had sung it by the set's date (issue #1077); left out for one's own set, or with no record. */
+  sung?: SongSung;
   /** Its first and last chords as played (issue #217); null when the viewer can't read it. */
   edgeChords?: { first: string | null; last: string | null } | null;
   /** Null when the song isn't readable by the current user (shown as a placeholder), and for an item that isn't a song. */

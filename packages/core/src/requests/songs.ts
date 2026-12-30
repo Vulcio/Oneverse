@@ -1,5 +1,6 @@
 import "../zod-config.js";
 import { z } from "zod";
+import { SUNG_FILTERS } from "./sung.js";
 import { ISO_639_1_CODES } from "../languages/index.js";
 import { SONG_DOCUMENT_LIMITS } from "../schemas/song-document-v2.js";
 import { SUPPORTED_IMPORT_FORMATS } from "../constants/index.js";
@@ -159,7 +160,8 @@ export const ListSongVersionsQuerySchema = z.strictObject({
   references: optional(queryBoolean()).describe("Each song's places in your numbered songbooks too (issue #213): songbookReferences"),
   allCopies: optional(queryBoolean()).describe("Every copy of a catalogue number (issue #1039): by default, songs started from the same catalogue entry by different owners are listed once, the copy you'd want first, with `otherCopies` saying how many others there are"),
   in: optional(z.enum(["lyrics"])).describe("lyrics: q searches the songs' words instead (issue #221), each song with the line found (lyricsMatch); at least three letters"),
-  addableTo: optional(z.string().max(100)).describe("Only songs that can go in this set, which you can change (issue #328: its Add songs); in a team's set, your own personal songs too, shared with the team as they're added (issue #331)"),
+  addableTo: optional(z.string().max(100)).describe("Only songs that can go in this set, which you can change (issue #328: its Add songs); in a team's set, your own personal songs too, shared with the team as they're added (issue #331); each song then says how often the set's team or organisation sang it (`sung`)"),
+  sung: optional(z.enum(SUNG_FILTERS)).describe("With addableTo (issue #1077): most, the songs its team or organisation sang most in the last 12 months, most first; notLately, those not sung in 6 months, the most sung before first; never, those never sung"),
 });
 
 export const SetStreamingLinkSchema = z.strictObject({

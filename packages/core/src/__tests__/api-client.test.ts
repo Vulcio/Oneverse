@@ -13,8 +13,9 @@ import { setsEndpoints } from "../api-client/endpoints/sets.js";
 import { songbooksEndpoints } from "../api-client/endpoints/songbooks.js";
 import { songRequestsEndpoints } from "../api-client/endpoints/song-requests.js";
 import { songsEndpoints } from "../api-client/endpoints/songs.js";
+import { sungEndpoints } from "../api-client/endpoints/sung.js";
 
-const GROUPS = { accountEndpoints, adminEndpoints, decksEndpoints, mediaEndpoints, quizzesEndpoints, organizationsEndpoints, planningEndpoints, screensEndpoints, setsEndpoints, songbooksEndpoints, songRequestsEndpoints, songsEndpoints };
+const GROUPS = { accountEndpoints, adminEndpoints, decksEndpoints, mediaEndpoints, quizzesEndpoints, organizationsEndpoints, planningEndpoints, screensEndpoints, setsEndpoints, songbooksEndpoints, songRequestsEndpoints, songsEndpoints, sungEndpoints };
 
 function fetchAnswering(status: number, body: string, headers: Record<string, string> = {}) {
   const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(body, { status, headers }));

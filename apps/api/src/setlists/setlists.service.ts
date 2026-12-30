@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { hasFeature } from "../features/features.js";
-import { type AddSetMediaFromMediaRequest, type MediaCollectionChanges, artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, type SetMediaUpload, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readAutoNext, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, readSetMedia, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { type AddSetMediaFromMediaRequest, type MediaCollectionChanges, artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, type SetMediaUpload, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readAutoNext, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, readSetMedia, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongSung, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { UploadedDiskFile } from "../common/uploads.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -21,6 +21,7 @@ import type {
 } from "./dto/setlist.dto.js";
 import { NotesService } from "../notes/notes.service.js";
 import { songImageUrl } from "../artwork/song-image-url.js";
+import { SungService } from "../plays/sung.service.js";
 import { SetlistAccessService, sharedWithUser, SONG_SELECT, type EditablePart, type SetRow, type SongRow } from "./setlist-access.service.js";
 import { SongOwnershipService } from "./song-ownership.service.js";
 import { ArrangementsService } from "../arrangements/arrangements.service.js";
@@ -112,6 +113,7 @@ export class SetlistsService {
     private readonly quizzes: QuizzesService,
     private readonly quizRunsService: QuizRunsService,
     private readonly calendars: DeckCalendarsService,
+    private readonly sung: SungService,
   ) {}
 
   async list(user: AuthenticatedUser) {
@@ -213,12 +215,20 @@ export class SetlistsService {
     );
     // A team set: how often the song was played in the team's sets lately (issue #335).
     const { workId } = await this.prisma.client.songVersion.findUniqueOrThrow({ where: { id: songVersionId }, select: { workId: true } });
+    // And over its whole record, an organisation's set too (issue #1077): once for each team or organisation.
+    const sung = new Map<string, SongSung | undefined>();
+    for (const set of owners.values()) {
+      const key = set.ownerOrganizationId ?? set.ownerTeamId;
+      if (key && !sung.has(key)) sung.set(key, (await this.sung.countsFor(this.sung.ownerOf(set), [workId]))?.(workId));
+    }
+    const sungIn = (setId: string) => sung.get(owners.get(setId)?.ownerOrganizationId ?? owners.get(setId)?.ownerTeamId ?? "");
     const plays = new Map<string, RecentPlays>();
     for (const teamId of new Set(sets.flatMap((set) => (set.teamId ? [set.teamId] : [])))) plays.set(teamId, (await this.recentPlays(teamId, [workId]))(workId));
     return Promise.all(
       sets.map(async (set) => ({
         ...set,
         ...(set.teamId && { recentPlays: plays.get(set.teamId) ?? null }),
+        ...(sungIn(set.id) && { sung: sungIn(set.id) }),
         hasSong: holding.has(set.id),
         canAddSong: (await this.prisma.client.songVersion.count({ where: { AND: [{ id: songVersionId }, await this.sets.pickableWhere(user, { set: owners.get(set.id)!, segments: null, byShare: rights.get(set.id)?.byShare })] } })) > 0,
       })),
@@ -335,6 +345,8 @@ export class SetlistsService {
     const editorTeams = set.ownerOrganizationId ? await this.prisma.client.setEditorTeam.findMany({ where: { setlistId: set.id }, orderBy: { createdAt: "asc" }, select: { team: { select: { id: true, name: true } } } }) : [];
     const playsTeam = set.ownerTeamId ?? editorTeams[0]?.team.id;
     const playsOf = playsTeam ? await this.recentPlays(playsTeam, [...new Set(songItems.map((item) => item.songVersion.workId))], set.id) : null;
+    // How often its team or organisation had sung each by its date (issue #1077).
+    const sungBefore = await this.sung.countsFor(this.sung.ownerOf(set), songItems.map((item) => item.songVersion.workId), set.eventDate && formatDate(set.eventDate));
 
     // Where each song is in the viewer's numbered songbooks: "JEM 855 · JEM3" (issue #55).
     const referencesBySong = await this.songbookReferences(user, songIdsOf(set.items));
@@ -392,6 +404,7 @@ export class SetlistsService {
           autoNext: readAutoNext(item.autoNext),
           ...(item.unplanned && { unplanned: true }),
           ...(playsOf && shown && { recentPlays: playsOf(song.workId) }),
+          ...(sungBefore && shown && { sung: sungBefore(song.workId) }),
           // Its first and last chords as played, where transitions start and lead (issue #217).
           edgeChords: shown ? edgeChords(item) : null,
           // Null when this viewer can't read the song (shown as a placeholder).
@@ -481,6 +494,8 @@ export class SetlistsService {
 
     await this.prisma.client.$transaction(async (tx) => {
       await tx.setlist.update({ where: { id: set.id }, data: { ownerUserId: next.ownerUserId, ownerTeamId: next.ownerTeamId, ownerOrganizationId: next.ownerOrganizationId } });
+      // What was sung from it is counted where it is now (issue #1077).
+      await tx.songPlay.updateMany({ where: { setlistId: set.id }, data: { organizationId: next.ownerOrganizationId } });
       await tx.setEditorTeam.deleteMany({ where: { setlistId: set.id } });
       if (editorTeamIds.length) await tx.setEditorTeam.createMany({ data: editorTeamIds.map((editor) => ({ setlistId: set.id, teamId: editor })) });
       // Its songs' own arrangements for it belong to whoever owns the set.

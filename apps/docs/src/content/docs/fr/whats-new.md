@@ -49,6 +49,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Sets et planification
 
+- Combien de fois un chant est chanté : ajouter au déroulé d'une équipe ou d'une organisation commence par les chants les plus chantés, chaque chant indique combien de fois et quand il a été chanté pour la dernière fois, et un chant jamais chanté porte la mention **Nouveau**. Des filtres trouvent ceux qui ne l'ont pas été récemment, ou jamais. La page d'un chant montre son historique dans vos déroulés, et **Statistiques**, dans la Bibliothèque, ce que chante chaque équipe ou organisation. Voir [Combien de fois un chant est chanté](/fr/sets/#combien-de-fois-un-chant-est-chanté).
 - Collez un lien YouTube dans **Ajouter au déroulé** ou dans le champ de recherche (Ctrl K) pour mettre la vidéo dans un déroulé (voir [Les chants d'un déroulé](/fr/sets/#les-chants-dun-déroulé)).
 - Partagez un déroulé avec des personnes, des équipes ou des organisations par leur nom, en lecture ou en modification, sans envoyer de lien : il apparaît dans leurs déroulés (voir [Partager un déroulé](/fr/sets/#partager-un-déroulé)).
 - Des segments dans un déroulé : des titres comme Accueil, Annonces, Louange ou Message, chacun avec son contenu, déplacés ensemble. Un type d'événement peut garder ses segments habituels, et le déroulé de chaque nouvelle date commence avec eux ; et un segment peut appartenir à une autre équipe, qui prépare cette partie seulement (voir [Segments](/fr/sets/#segments)).

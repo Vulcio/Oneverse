@@ -62,6 +62,16 @@ Un artiste peut avoir plusieurs noms, comme un ancien nom ou une autre orthograp
 
 Sur la page d'un chant, **Progressions d'accords** montre les accords de chaque partie en chiffres, et **Chants aux progressions semblables** : les chants que vous voyez qui partagent le plus d'enchaînements d'accords avec lui - plus l'enchaînement est rare, plus il compte, car 1 4 5 est partout - avec les enchaînements qu'ils partagent. Pratique pour construire un medley ou une transition entre deux chants.
 
+## Statistiques
+
+**Statistiques**, sous **Bibliothèque** dans la barre latérale, montre ce que chantent vos équipes et vos organisations, d'après leurs déroulés passés. Choisissez les déroulés de qui, sur les 3, 6, 12 ou 24 derniers mois ou depuis le début de l'historique, et un type d'événement quand il y en a plusieurs. En haut : le nombre de dates, de chants différents, de chants par date et de chants chantés pour la première fois. En dessous :
+
+- **Les plus chantés** - les chants, selon le nombre de dates où chacun a été chanté ;
+- **Chantés pour la première fois** - les nouveaux chants de la période, les plus récents d'abord ;
+- **Pas chantés récemment** - ceux qui ne l'ont pas été ces 6 derniers mois, les plus chantés auparavant d'abord.
+
+Un chant ouvre sa page. Il ne s'agit que des chants : rien ne dit qui a joué ni qui est venu. Une organisation compte ses propres déroulés, quelle que soit l'équipe ; une équipe compte les siens et ceux qu'elle a joués.
+
 ## Listes intelligentes
 
 **Chants** affiche d'abord 50 chants ; les suivants arrivent quand vous faites défiler jusqu'en bas (ou avec **Afficher plus**), et recharger ou revenir en arrière ramène tous ceux déjà affichés. **Colonnes** choisit les colonnes affichées - Artiste et Étiquettes au départ, avec le titre ; Langue, Statut, Mis à jour, Ajouté et CCLI aussi si vous le voulez - et leur ordre (le titre reste en premier), retenus sur cet appareil.
@@ -110,6 +120,10 @@ Un chant a des onglets :
 - **Liens** - le chant sur Spotify, Apple Music, Deezer et YouTube. Collez un lien, ou trouvez-le : la loupe à côté d'un service (**Chercher sur Spotify**…) y cherche le chant par son titre et son premier artiste et liste quelques résultats, avec leur pochette, leur artiste et leur album (la chaîne d'une vidéo, sur YouTube) ; choisissez-en un et il est enregistré comme lien. Apple Music et Deezer peuvent toujours être cherchés ; Spotify et YouTube une fois que votre administrateur les a configurés. En dessous, les [enregistrements de référence](/fr/library/#enregistrements-de-référence) du chant.
 
 Les modifications des onglets **Infos** et **Éditeur** sont enregistrées ensemble par **Enregistrer le chant** ; les fichiers, l'audio et les liens sont enregistrés dès que vous les ajoutez. **Annuler les modifications** retire ce qui n'est pas enregistré. Le menu **⋯** permet d'**Exporter en ChordPro** ou de **Supprimer le chant**.
+
+### Dans vos déroulés
+
+Dans **Infos**, **Dans vos déroulés** montre combien de fois un chant a été chanté sur 3, 6 et 12 mois et en tout, mois par mois, pour quels événements, la première et la dernière fois, sa tonalité habituelle et les dernières dates : chacune ouvre son déroulé. Quand plusieurs de vos équipes ou organisations l'ont chanté, choisissez les déroulés de qui compter. La carte apparaît dès que l'une d'elles l'a chanté.
 
 ### Illustration
 
