@@ -38,9 +38,10 @@ import { captionsAt, readCaptions } from "../slides/captions.js";
 import { playedAudio, type VideoTracks } from "../slides/video-tracks.js";
 import { deckColor, deckFileIds, deckListMarkers, deckSlideLines, deckSlideName, deckSlides, readDeckDocument, type DeckParagraph } from "../slides/index.js";
 import { readSheetMusic } from "../sheet-music/read.js";
+import { sheetFollower, sheetSections, sheetStretches, type RecordingBeat } from "../sheet-music/follow.js";
 import { sheetClock, sheetNotes } from "../sheet-music/play.js";
 import { fitVoices, writeSheetMusic, type SheetChoice } from "../sheet-music/arrange.js";
-import { HYMN, TIED, TWO_VOICES, signs } from "./sheets.js";
+import { HYMN, HYMN_PASSES, TIED, TWO_VOICES, pass, signs } from "./sheets.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
 import { findBibleBook } from "../scriptures/books.js";
@@ -4401,6 +4402,32 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "a hymn's three verses", args: [HYMN] },
           { name: "a tie over the bar line, a grace note left out, two voices on a note", args: [TIED] },
           { name: "a second voice sings with the first where it has nothing", args: [TWO_VOICES] },
+        ],
+      },
+      sheetSections: {
+        about: "Where a chart's sections start on the sheet, by their first words, for each time it comes: places in the order played, from 0. A few letters may differ; a section without words, or not on the sheet, is left out.",
+        params: ["text", "passes"],
+        run: (text: string, passes: Parameters<typeof sheetSections>[1]) => sheetSections(readSheetMusic(text)!, passes),
+        cases: [
+          { name: "a hymn's verses, from their first full bar", args: [HYMN, HYMN_PASSES] },
+          { name: "misspelt, with accents and a number", args: [HYMN, [pass("a", "1. Oné, hapy day, sung!")]] },
+          { name: "other words, none, or too few", args: [HYMN, [pass("a", "Something else entirely"), pass("b", ""), pass("c", "Oh")]] },
+        ],
+      },
+      sheetFollower: {
+        about: "Where a recording is on the sheet, in quarter notes from the start of what's played, at some seconds in it: from its cue points, by its own beats or its tempo. null where the sheet hasn't got what plays. Then where each bar played is first heard, in seconds.",
+        params: ["text", "passes", "cues", "beat", "seconds"],
+        run: (text: string, passes: Parameters<typeof sheetSections>[1], cues: Parameters<typeof sheetStretches>[2], beat: RecordingBeat, seconds: number[]) => {
+          const music = readSheetMusic(text)!;
+          const follower = sheetFollower(music.score, sheetStretches(music.score, sheetSections(music, passes), cues), beat);
+          const rounded = (value: number | null) => (value === null ? null : Math.round(value * 1000) / 1000);
+          return { positions: seconds.map((at) => rounded(follower.positionAt(at))), bars: music.score.order.map((_, place) => rounded(follower.secondsAt(place))) };
+        },
+        cases: [
+          { name: "an intro, verse 2 before verse 1, by its tempo", args: [HYMN, HYMN_PASSES, [{ at: 4, sectionId: "v2" }, { at: 10, sectionId: "v1" }], { tempo: 120, timeSignature: { denominator: 4 }, map: null }, [2, 4, 5.5, 7.4, 8, 10, 11.5, 14]] },
+          { name: "its own beats, slowing down: a cue a little early starts on its downbeat", args: [HYMN, HYMN_PASSES, [{ at: 0.9, sectionId: "v1" }], { tempo: 60, timeSignature: { denominator: 4 }, map: { beats: [1, 2, 3, 4, 5.5, 7, 8.5], downbeats: [1, 4, 8.5] } }, [0.95, 1, 3.5, 4.75, 7]] },
+          { name: "beats counted in dotted notes: two a bar", args: [HYMN, HYMN_PASSES, [{ at: 0, sectionId: "v1" }], { tempo: 60, timeSignature: { denominator: 8 }, map: { beats: [0, 1, 2, 3, 4, 5], downbeats: [0, 2, 4] } }, [0, 1, 2, 3]] },
+          { name: "a section the sheet hasn't got between two it has", args: [HYMN, HYMN_PASSES, [{ at: 0, sectionId: "v1" }, { at: 2, sectionId: "bridge" }, { at: 6, sectionId: "v3" }], { tempo: 60, timeSignature: { denominator: 4 }, map: null }, [1, 2, 5, 6]] },
         ],
       },
       sheetClock: {

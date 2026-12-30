@@ -162,7 +162,11 @@ A song with a MusicXML file among its files (`.musicxml` or `.mxl`, as MuseScore
 - **Options** > **Staves**: four voices share two staves, as in a hymnal, or each has its own.
 - **Options** > **Verses**: all of them, one, or **The one being sung**.
 
-As it plays, or with the metronome alone, the bar being played is lit, repeats and endings included: a repeat that doesn't say how many times is played once per verse. The metronome's first beat is the first full bar: notes before it fall in the count-in, or in a bar of their own when you play the notes without one. It doesn't follow the song's recording or stems yet. A song with several MusicXML files has a list to pick from above the sheet.
+As it plays, or with the metronome alone, the bar being played is lit, repeats and endings included: a repeat that doesn't say how many times is played once per verse. The metronome's first beat is the first full bar: notes before it fall in the count-in, or in a bar of their own when you play the notes without one.
+
+The sheet follows the song's recording or stems too, once the recording's [sections](/library/#stems) are placed (**Sections**, in the player). It finds each section on the sheet by its first words, so the recording can have a longer intro or sing a chorus once more than the sheet does. Nothing is lit while it plays something the sheet hasn't got, such as an instrumental. Tap a bar in Practice to take the recording there; started in Practice, it goes on in Live with the sheet following. When the sections aren't placed, or their words aren't on the sheet, a line above the sheet says it can't follow.
+
+A song with several MusicXML files has a list to pick from above the sheet.
 
 The view is kept for the song like the others, and **Songs read as** can make it your default (see [Chart display](/account/#chart-display)). The file is kept offline with the song.
 

@@ -25,6 +25,10 @@ export const HYMN = score(
   ["X1", "1", "2"],
 );
 
+/** A chart's section, as looked for on a sheet. */
+export const pass = (id: string, text: string) => ({ section: { id }, lines: [{ kind: "lyric" as const, text }] });
+export const HYMN_PASSES = [pass("v1", "One happy day sung"), pass("v2", "Two days"), pass("v3", "Three")];
+
 /** A second voice on the first one's staff, in its first bar only, and a chord symbol over a held note. */
 export const TWO_VOICES = score([
   [
