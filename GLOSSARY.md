@@ -115,7 +115,7 @@ The notes of a song on staves, from a MusicXML file among its files, shown as a 
 _Avoid_: score (in what people read), PDF (a scan or a print of it)
 
 **Report** (of a converted sheet):
-What a PDF to MusicXML converter wasn't sure of in the sheet it made, kept with the file: its places to check (`SheetReport`, issue #1057). "Rapport" in French; a place to check is an "endroit à vérifier".
+What a PDF to MusicXML converter wasn't sure of in the sheet it made, kept with the file: its places to check (`SheetReport`, issue #1057). "Rapport" in French; a place to check is an "endroit à vérifier". Someone **checks** a sheet beside its PDF and marks each place as right, ignored or corrected (issue #1054); "review" stays the catalogue's.
 
 **Voice** (of sheet music):
 A line of it someone sings or plays: soprano, alto, tenor, bass, a second voice, the piano (`SheetVoice`). "Voix" in French.

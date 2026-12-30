@@ -1,6 +1,8 @@
 import "../zod-config.js";
 import { z } from "zod";
 import { STEM_PARTS } from "../stems/index.js";
+import { SheetEditSchema } from "../sheet-music/edit.js";
+import { PLACE_MARKS } from "../sheet-report/index.js";
 import { clearableText, optional } from "./fields.js";
 
 export const ATTACHMENT_TYPES = ["PDF", "CHORDPRO", "MUSICXML", "ABC_NOTATION", "TEXT", "IMAGE", "AUDIO", "OTHER"] as const;
@@ -132,6 +134,23 @@ export const UseTakeSchema = z.strictObject({
 });
 
 export type UpdateAttachmentRequest = z.input<typeof UpdateAttachmentSchema>;
+
+const placeInReport = z.number().int().min(0).max(2000);
+
+/** What someone made of the places to check in a converted sheet (issue #1054). */
+export const ReviewSheetSchema = z.strictObject({
+  places: optional(z.array(z.strictObject({ place: placeInReport.describe("Its place in the report's `places`, from 0"), mark: z.enum(PLACE_MARKS).nullable().describe("null: to check again") })).max(2000)),
+  checked: optional(z.boolean()).describe("The whole song was looked at: a new conversion never takes its place"),
+});
+export type ReviewSheetRequest = z.input<typeof ReviewSheetSchema>;
+
+/** Corrections to a converted sheet (issue #1054), made one after the other on the file as it was at `revision`. */
+export const CorrectSheetSchema = z.strictObject({
+  revision: z.number().int().min(0).describe("The report's `revision` they were made on (0 when it has none): refused when the sheet was corrected since"),
+  edits: z.array(SheetEditSchema).min(1, "edits must have at least one correction").max(500, "edits must have at most 500 corrections"),
+  places: optional(z.array(placeInReport).max(2000)).describe("The places these corrections put right, marked as corrected"),
+});
+export type CorrectSheetRequest = z.input<typeof CorrectSheetSchema>;
 
 export const BULK_UPLOAD_TYPES = ["CHORDPRO", "PDF", "MUSICXML"] as const;
 export type BulkUploadTypeValue = (typeof BULK_UPLOAD_TYPES)[number];

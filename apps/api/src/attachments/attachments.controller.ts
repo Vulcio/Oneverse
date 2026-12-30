@@ -27,7 +27,8 @@ import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AttachmentsService } from "./attachments.service.js";
 import { AttachmentResponseDto, WaveformResponseDto } from "./dto/attachment-response.dto.js";
-import { AnswerRecordingAskDto, ProcessAttachmentDto, UpdateAttachmentDto, UploadAttachmentDto, UseTakeDto } from "./dto/upload-attachment.dto.js";
+import { AnswerRecordingAskDto, CorrectSheetDto, ProcessAttachmentDto, ReviewSheetDto, UpdateAttachmentDto, UploadAttachmentDto, UseTakeDto } from "./dto/upload-attachment.dto.js";
+import { SheetReviewService } from "./sheet-review.service.js";
 import { sniffAudioType } from "./sniff-audio.js";
 import { FileLinksService } from "../files/file-links.service.js";
 import { sendFile } from "../files/send-file.js";
@@ -56,6 +57,7 @@ const FILE_TYPE_NAMES: Record<AttachmentTypeValue, string> = {
 export class AttachmentsController {
   constructor(
     private readonly attachmentsService: AttachmentsService,
+    private readonly sheetReview: SheetReviewService,
     private readonly access: AccessPolicyService,
     private readonly links: FileLinksService,
     private readonly storage: StorageService,
@@ -201,6 +203,33 @@ export class AttachmentsController {
   ): ReturnType<AttachmentsService["sheetReport"]> {
     await this.access.assertCanSeeSong(user, songVersionId);
     return this.attachmentsService.sheetReport(user, songVersionId, attachmentId);
+  }
+
+  /** What someone made of a converted sheet's places to check, or of the whole song (issue #1054). */
+  @Patch(":attachmentId/sheet-report")
+  @ApiOkResponse({ description: "The report, with its places marked." })
+  async reviewSheet(
+    @Param("songVersionId") songVersionId: string,
+    @Param("attachmentId") attachmentId: string,
+    @SignedIn() user: AuthenticatedUser,
+    @Body() dto: ReviewSheetDto,
+  ): ReturnType<SheetReviewService["review"]> {
+    await this.access.assertCanSeeSong(user, songVersionId);
+    return this.sheetReview.review(user, songVersionId, attachmentId, dto);
+  }
+
+  /** Small corrections on a converted sheet (issue #1054): words, chords, note lengths, bar lines. */
+  @Post(":attachmentId/sheet-corrections")
+  @UseGuards(SongverseGuard)
+  @ApiCreatedResponse({ type: AttachmentResponseDto, description: "The corrected sheet: a new file, with a new id, in the place of the one corrected. 409 SHEET_CHANGED when it was corrected since `revision`." })
+  async correctSheet(
+    @Param("songVersionId") songVersionId: string,
+    @Param("attachmentId") attachmentId: string,
+    @SignedIn() user: AuthenticatedUser,
+    @Body() dto: CorrectSheetDto,
+  ): ReturnType<SheetReviewService["correct"]> {
+    await this.access.assertCanSeeSong(user, songVersionId);
+    return this.sheetReview.correct(user, songVersionId, attachmentId, dto);
   }
 
   /**

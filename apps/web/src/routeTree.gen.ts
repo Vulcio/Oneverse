@@ -75,6 +75,7 @@ import { Route as ProtectedOrganizationsOrganizationIdEventsRouteImport } from '
 import { Route as ProtectedReviewSuggestionsSuggestionIdRouteImport } from './routes/_protected/review/suggestions.$suggestionId'
 import { Route as ProtectedSetsSetlistIdOperateRouteImport } from './routes/_protected/sets/$setlistId_.operate'
 import { Route as ProtectedLibrarySongVersionIdArrangementsArrangementIdRouteImport } from './routes/_protected/library/$songVersionId_.arrangements.$arrangementId'
+import { Route as ProtectedLibrarySongVersionIdSheetReviewAttachmentIdRouteImport } from './routes/_protected/library/$songVersionId_.sheet-review.$attachmentId'
 import { Route as ProtectedSetsSetlistIdLiveItemIdRouteImport } from './routes/_protected/sets/$setlistId_.live.$itemId'
 import { Route as ProtectedSetsSetlistIdSongsItemIdRouteImport } from './routes/_protected/sets/$setlistId_.songs.$itemId'
 
@@ -425,6 +426,12 @@ const ProtectedLibrarySongVersionIdArrangementsArrangementIdRoute =
     path: '/library/$songVersionId/arrangements/$arrangementId',
     getParentRoute: () => ProtectedRoute,
   } as any)
+const ProtectedLibrarySongVersionIdSheetReviewAttachmentIdRoute =
+  ProtectedLibrarySongVersionIdSheetReviewAttachmentIdRouteImport.update({
+    id: '/library/$songVersionId_/sheet-review/$attachmentId',
+    path: '/library/$songVersionId/sheet-review/$attachmentId',
+    getParentRoute: () => ProtectedRoute,
+  } as any)
 const ProtectedSetsSetlistIdLiveItemIdRoute =
   ProtectedSetsSetlistIdLiveItemIdRouteImport.update({
     id: '/sets/$setlistId_/live/$itemId',
@@ -504,6 +511,7 @@ export interface FileRoutesByFullPath {
   '/review/suggestions/$suggestionId': typeof ProtectedReviewSuggestionsSuggestionIdRoute
   '/sets/$setlistId/operate': typeof ProtectedSetsSetlistIdOperateRoute
   '/library/$songVersionId/arrangements/$arrangementId': typeof ProtectedLibrarySongVersionIdArrangementsArrangementIdRoute
+  '/library/$songVersionId/sheet-review/$attachmentId': typeof ProtectedLibrarySongVersionIdSheetReviewAttachmentIdRoute
   '/sets/$setlistId/live/$itemId': typeof ProtectedSetsSetlistIdLiveItemIdRoute
   '/sets/$setlistId/songs/$itemId': typeof ProtectedSetsSetlistIdSongsItemIdRoute
 }
@@ -572,6 +580,7 @@ export interface FileRoutesByTo {
   '/review/suggestions/$suggestionId': typeof ProtectedReviewSuggestionsSuggestionIdRoute
   '/sets/$setlistId/operate': typeof ProtectedSetsSetlistIdOperateRoute
   '/library/$songVersionId/arrangements/$arrangementId': typeof ProtectedLibrarySongVersionIdArrangementsArrangementIdRoute
+  '/library/$songVersionId/sheet-review/$attachmentId': typeof ProtectedLibrarySongVersionIdSheetReviewAttachmentIdRoute
   '/sets/$setlistId/live/$itemId': typeof ProtectedSetsSetlistIdLiveItemIdRoute
   '/sets/$setlistId/songs/$itemId': typeof ProtectedSetsSetlistIdSongsItemIdRoute
 }
@@ -643,6 +652,7 @@ export interface FileRoutesById {
   '/_protected/review/suggestions/$suggestionId': typeof ProtectedReviewSuggestionsSuggestionIdRoute
   '/_protected/sets/$setlistId_/operate': typeof ProtectedSetsSetlistIdOperateRoute
   '/_protected/library/$songVersionId_/arrangements/$arrangementId': typeof ProtectedLibrarySongVersionIdArrangementsArrangementIdRoute
+  '/_protected/library/$songVersionId_/sheet-review/$attachmentId': typeof ProtectedLibrarySongVersionIdSheetReviewAttachmentIdRoute
   '/_protected/sets/$setlistId_/live/$itemId': typeof ProtectedSetsSetlistIdLiveItemIdRoute
   '/_protected/sets/$setlistId_/songs/$itemId': typeof ProtectedSetsSetlistIdSongsItemIdRoute
 }
@@ -714,6 +724,7 @@ export interface FileRouteTypes {
     | '/review/suggestions/$suggestionId'
     | '/sets/$setlistId/operate'
     | '/library/$songVersionId/arrangements/$arrangementId'
+    | '/library/$songVersionId/sheet-review/$attachmentId'
     | '/sets/$setlistId/live/$itemId'
     | '/sets/$setlistId/songs/$itemId'
   fileRoutesByTo: FileRoutesByTo
@@ -782,6 +793,7 @@ export interface FileRouteTypes {
     | '/review/suggestions/$suggestionId'
     | '/sets/$setlistId/operate'
     | '/library/$songVersionId/arrangements/$arrangementId'
+    | '/library/$songVersionId/sheet-review/$attachmentId'
     | '/sets/$setlistId/live/$itemId'
     | '/sets/$setlistId/songs/$itemId'
   id:
@@ -852,6 +864,7 @@ export interface FileRouteTypes {
     | '/_protected/review/suggestions/$suggestionId'
     | '/_protected/sets/$setlistId_/operate'
     | '/_protected/library/$songVersionId_/arrangements/$arrangementId'
+    | '/_protected/library/$songVersionId_/sheet-review/$attachmentId'
     | '/_protected/sets/$setlistId_/live/$itemId'
     | '/_protected/sets/$setlistId_/songs/$itemId'
   fileRoutesById: FileRoutesById
@@ -1338,6 +1351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedLibrarySongVersionIdArrangementsArrangementIdRouteImport
       parentRoute: typeof ProtectedRoute
     }
+    '/_protected/library/$songVersionId_/sheet-review/$attachmentId': {
+      id: '/_protected/library/$songVersionId_/sheet-review/$attachmentId'
+      path: '/library/$songVersionId/sheet-review/$attachmentId'
+      fullPath: '/library/$songVersionId/sheet-review/$attachmentId'
+      preLoaderRoute: typeof ProtectedLibrarySongVersionIdSheetReviewAttachmentIdRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
     '/_protected/sets/$setlistId_/live/$itemId': {
       id: '/_protected/sets/$setlistId_/live/$itemId'
       path: '/sets/$setlistId/live/$itemId'
@@ -1421,6 +1441,7 @@ interface ProtectedRouteChildren {
   ProtectedOrganizationsOrganizationIdEventsRoute: typeof ProtectedOrganizationsOrganizationIdEventsRoute
   ProtectedSetsSetlistIdOperateRoute: typeof ProtectedSetsSetlistIdOperateRoute
   ProtectedLibrarySongVersionIdArrangementsArrangementIdRoute: typeof ProtectedLibrarySongVersionIdArrangementsArrangementIdRoute
+  ProtectedLibrarySongVersionIdSheetReviewAttachmentIdRoute: typeof ProtectedLibrarySongVersionIdSheetReviewAttachmentIdRoute
   ProtectedSetsSetlistIdLiveItemIdRoute: typeof ProtectedSetsSetlistIdLiveItemIdRoute
   ProtectedSetsSetlistIdSongsItemIdRoute: typeof ProtectedSetsSetlistIdSongsItemIdRoute
 }
@@ -1479,6 +1500,8 @@ const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedSetsSetlistIdOperateRoute: ProtectedSetsSetlistIdOperateRoute,
   ProtectedLibrarySongVersionIdArrangementsArrangementIdRoute:
     ProtectedLibrarySongVersionIdArrangementsArrangementIdRoute,
+  ProtectedLibrarySongVersionIdSheetReviewAttachmentIdRoute:
+    ProtectedLibrarySongVersionIdSheetReviewAttachmentIdRoute,
   ProtectedSetsSetlistIdLiveItemIdRoute: ProtectedSetsSetlistIdLiveItemIdRoute,
   ProtectedSetsSetlistIdSongsItemIdRoute:
     ProtectedSetsSetlistIdSongsItemIdRoute,

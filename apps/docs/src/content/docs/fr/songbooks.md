@@ -132,3 +132,18 @@ Chaque fichier ChordPro devient la grille de son chant, et le fichier est gardé
 - une ligne `© …` avant la première section devient le copyright du chant, et la tonalité vient de `{key}`, si le chant ne les a pas encore ;
 - l'adresse du site et les commentaires « Changement de tonalité » sont ignorés ;
 - les accords écrits à la française sont lus aussi (`G7maj`, `C7M`, `F#d`, `A4`, `F9/6`).
+
+### Vérifier une partition convertie
+
+<div data-audience="admin">
+
+Touchez un chant dans **Partitions converties**, ou **Vérifier avec le PDF** sous la partition dans les **Fichiers** du chant. Le PDF est d'un côté et la partition de l'autre (un seul à la fois sur un téléphone). Les endroits à vérifier sont colorés des deux côtés, et le premier est choisi.
+
+- **C'est juste** ou **Ignorer** marque l'endroit et passe au suivant. **À revoir** enlève la marque.
+- Pour corriger, retapez une parole ou un accord, ou touchez une note pour changer sa hauteur, sa durée ou une barre de mesure. Un tiret à la fin d'une syllabe (`Sei-`) indique que son mot continue à la note suivante. Chaque mesure dit combien de temps elle a. **Enregistrer les corrections** les garde ; d'ici là, **Annuler** les enlève.
+- Toute mesure peut être corrigée, signalée ou non : touchez-la d'un côté ou de l'autre.
+- **Marquer le chant comme vérifié** une fois relu, puis **Chant suivant** continue dans le recueil.
+
+Une partition corrigée ou marquée comme vérifiée n'est jamais remplacée par une conversion plus récente. Pour un changement plus important, téléchargez le fichier, modifiez-le dans un éditeur comme MuseScore, puis ajoutez-le de nouveau au chant.
+
+</div>

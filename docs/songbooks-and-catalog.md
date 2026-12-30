@@ -241,6 +241,9 @@ background.
   wrote beside it (`<name>.review.json`, matched to its sheet by name, stored as
   a `SheetReport`). A newer conversion replaces the earlier one of the same file
   name, unless someone corrected or checked it (`attachments/sheet-reports.ts`).
+  What someone made of its places is kept in the report (`mark`), and a
+  correction makes a new file in the sheet's place (`sheet-review.service.ts`,
+  the corrections themselves in core's `sheet-music/edit.ts`, issue #1054).
 - **Bulk upload is also the second materialization path for lazy import**
   (§6): `SongbooksService.ensureEntryForCode()` - the same lazy-
   materialization logic the interactive "Start" button uses - resolves each

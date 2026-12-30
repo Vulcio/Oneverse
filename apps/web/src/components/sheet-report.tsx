@@ -7,11 +7,14 @@ import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { FieldError } from "@oneverse/ui/components/field";
 import { cn } from "@oneverse/ui/lib/utils";
+import { placeText } from "#/components/sheet-review/places";
 import { apiClient } from "#/lib/api-client";
+import { useSheetMusicOpen } from "#/lib/sheet-view";
 
 /** What the converter that made a sheet flagged in it (issue #1057), under the file: how many places, then which. */
 export function SheetReportLine({ songVersionId, attachment }: { songVersionId: string; attachment: Attachment }) {
   const { t } = useTranslation();
+  const sheetMusicOpen = useSheetMusicOpen();
   const [open, setOpen] = useState(false);
   const [report, setReport] = useState<SheetReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +38,11 @@ export function SheetReportLine({ songVersionId, attachment }: { songVersionId: 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
         <span className={cn(summary.toCheck > 0 && !summary.checked && "font-medium text-foreground")}>{said}</span>
         {summary.source === "digital" || summary.source === "picture" ? <span>{t(summary.source === "digital" ? "sheetReport.fromDigital" : "sheetReport.fromPicture")}</span> : null}
+        {sheetMusicOpen ? (
+          <Button variant="outline" size="sm" render={<Link to="/library/$songVersionId/sheet-review/$attachmentId" params={{ songVersionId, attachmentId: attachment.id }} search={{}} />} data-testid="sheet-review-open">
+            {t("sheetReview.open")}
+          </Button>
+        ) : null}
         {summary.toCheck > 0 ? (
           <Button type="button" variant="ghost" size="sm" aria-expanded={open} onClick={() => void toggle()}>
             {t("sheetReport.show")}
@@ -44,11 +52,10 @@ export function SheetReportLine({ songVersionId, attachment }: { songVersionId: 
       </div>
       {open && report ? (
         <ul className="flex flex-col gap-1">
-          {report.places.filter((place) => place.check).map((place, index) => (
-            // The converter's own words, in English whatever the language.
-            <li key={index} lang="en">
+          {report.places.filter((place) => place.check && !place.mark).map((place, index) => (
+            <li key={index}>
               {place.page ? <span className="text-muted-foreground">{t("sheetReport.page", { page: place.page })} </span> : null}
-              {place.message}
+              {placeText(t, place)}
             </li>
           ))}
         </ul>
@@ -91,7 +98,7 @@ export function SongbookSheetsCard({ songbookId }: { songbookId: string }) {
             {sheets.songs.map((song) => (
               <li key={song.attachmentId} className="flex items-center gap-3 py-2 text-sm" data-testid="songbook-sheet">
                 <span className="w-12 shrink-0 text-xs text-muted-foreground">{song.entryCode}</span>
-                <Link to="/library/$songVersionId" params={{ songVersionId: song.songVersionId }} className="min-w-0 flex-1 truncate hover:underline">
+                <Link to="/library/$songVersionId/sheet-review/$attachmentId" params={{ songVersionId: song.songVersionId, attachmentId: song.attachmentId }} search={{ songbook: songbookId }} className="min-w-0 flex-1 truncate hover:underline">
                   {song.title}
                 </Link>
                 <span className="text-xs whitespace-nowrap text-muted-foreground">{t("sheetReport.places", { count: song.places })}</span>

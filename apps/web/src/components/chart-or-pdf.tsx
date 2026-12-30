@@ -459,12 +459,13 @@ type PdfDocument = Awaited<ReturnType<Awaited<ReturnType<typeof loadPdfjs>>["get
  * rest follows in the background). Every page gets its place at once, the
  * first page's size, and is drawn as it comes near the screen.
  */
-export function PdfPages({ source, name, className }: { source: () => Promise<PdfSource>; name: string; className?: string }) {
+export function PdfPages({ source, name, className, over, onReady }: { source: () => Promise<PdfSource>; name: string; className?: string; /** What's drawn over a page (from 1), as large as it is. */ over?: (page: number) => ReactNode; /** Its pages have their places, the first one drawn. */ onReady?: () => void }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [width, setWidth] = useState(0);
   const [pdf, setPdf] = useState<PdfDocument | null>(null);
+  const [covered, setCovered] = useState<HTMLElement[]>([]);
 
   useEffect(() => {
     const el = box.current;
@@ -533,10 +534,20 @@ export function PdfPages({ source, name, className }: { source: () => Promise<Pd
           canvas.dataset.page = String(index + 1);
           return canvas;
         });
-        el.replaceChildren(...canvases);
+        if (over) {
+          const pages = canvases.map((canvas) => {
+            const page = document.createElement("div");
+            page.className = "relative";
+            page.append(canvas);
+            return page;
+          });
+          el.replaceChildren(...pages);
+          setCovered(pages);
+        } else el.replaceChildren(...canvases);
         await draw(canvases[0]!, 1);
         if (cancelled) return;
         setState("ready");
+        onReady?.();
         // The rest as they come within a screen's height of being seen.
         // In Live it's the view that scrolls: the margin counts only from the box that does.
         const scroller = scrollerOf(el);
@@ -573,6 +584,7 @@ export function PdfPages({ source, name, className }: { source: () => Promise<Pd
       ) : null}
       {state === "failed" ? <p className="text-sm text-destructive">{t("chartView.failed", { name })}</p> : null}
       <div ref={box} className="flex flex-col gap-1 sm:gap-3" />
+      {covered.map((page, index) => createPortal(over?.(index + 1), page, String(index)))}
     </div>
   );
 }

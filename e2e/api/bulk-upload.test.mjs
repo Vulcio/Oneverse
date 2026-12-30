@@ -165,6 +165,12 @@ await sendSheets({ "0009-Sheet.musicxml": xml("one"), "0009-Sheet.review.json": 
 let now = await settled();
 check("the same file again isn't added twice; its report is the new one", sheetNamed(now, "0009-Sheet.musicxml").length === 1 && sheetNamed(now, "0009-Sheet.musicxml")[0].id === sheet.id && sheetNamed(now, "0009-Sheet.musicxml")[0].sheetReport.converterVersion === "14", JSON.stringify(sheetNamed(now, "0009-Sheet.musicxml").map((file) => file.sheetReport)));
 
+const marked = await api(me, "PATCH", `/song-versions/${sheetSong.id}/attachments/${sheet.id}/sheet-report`, { places: [{ place: 0, mark: "right" }] });
+check("a place marked as right is no longer to check", marked.places[0].mark === "right" && (await api(me, "GET", `/songbooks/${songbook.id}/sheets`)).toCheck === 0, JSON.stringify(marked.places));
+await sendSheets({ "0009-Sheet.musicxml": xml("one and a half"), "0009-Sheet.review.json": reportOf() });
+now = await settled();
+check("converted again: what was marked stays marked", sheetNamed(now, "0009-Sheet.musicxml")[0].id !== sheet.id && sheetNamed(now, "0009-Sheet.musicxml")[0].sheetReport.toCheck === 0, JSON.stringify(sheetNamed(now, "0009-Sheet.musicxml").map((file) => file.sheetReport)));
+
 await sendSheets({ "0009-Sheet.musicxml": xml("two"), "0009-Sheet.review.json": reportOf({ places: [], corrected: true }) });
 now = await settled();
 const [corrected] = sheetNamed(now, "0009-Sheet.musicxml");

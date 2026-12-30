@@ -2,3 +2,5 @@ export { sheetFollower, sheetSections, sheetStretches, type RecordingBeat, type 
 export { readSheetMusic, sheetMusicText, nearestKey, type SheetMusic, type SheetVoice } from "./read.js";
 export { sheetClock, sheetNotes, type SheetClock, type SheetNote } from "./play.js";
 export { SHEET_INSTRUMENTS, fitVoices, shownVoices, writeSheetMusic, type SheetChoice, type SheetInstrumentKey } from "./arrange.js";
+export { NOTE_LENGTHS, SheetEditError, SheetEditSchema, correctSheet, sheetBar, type BarsMoved, type EditableNote, type EditableVoice, type NoteLength, type SheetEdit, type SheetEditProblem } from "./edit.js";
+export { writeXml, type XmlElement } from "./xml.js";
