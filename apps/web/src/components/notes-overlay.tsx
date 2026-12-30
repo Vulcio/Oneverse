@@ -1,5 +1,5 @@
 import { useScale } from "@oneverse/ui/components/scaled";
-import type { NoteAnchor, NotePlacement } from "@oneverse/core";
+import { NOTE_MARGIN_GAP, NOTE_MARGIN_WIDTH, noteMarginWidth, placeInRows, rowsRoom, stackInMargin, type NoteAnchor, type NotePlacement, type NoteRow } from "@oneverse/core";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 /**
@@ -36,14 +36,6 @@ export interface OverlayLayout {
   margin: number;
 }
 
-/** The margin's width when there's room, and the narrowest it gets. */
-const MARGIN_WIDTH = 256;
-const MARGIN_MIN = 180;
-/** Between the chart and the margin. */
-const MARGIN_GAP = 40;
-/** The chart keeps at least this much beside the margin; with less, notes meant for it go beside what they're on. */
-const MARGIN_MIN_CHART = 340;
-
 /** The charts whose margin doesn't fit right now, for the Display panel to say so. */
 const crowded = new Set<symbol>();
 const crowdedListeners = new Set<() => void>();
@@ -64,8 +56,6 @@ export function useMarginCrowded(): boolean {
     () => false,
   );
 }
-/** Between two notes side by side under a line: enough that two plain ones don't read as one. */
-const GAP = 12;
 /** A margin note's number, on it and on what it's on. */
 const BADGE = 15;
 
@@ -109,138 +99,23 @@ export function NotesOverlay({
   useLayoutEffect(() => {
     const root = ref.current?.parentElement;
     if (!root) return;
-    const rootRect = root.getBoundingClientRect();
-    // Worked out at the usual size, whatever the text size (Practice's and Live's): measured divided by it, placed times it.
-    const local = (rect: DOMRect) => ({
-      x: (rect.left - rootRect.left) / scale,
-      y: (rect.top - rootRect.top) / scale,
-      width: rect.width / scale,
-      height: rect.height / scale,
-    });
-    const width = root.offsetWidth / scale;
-    // As wide as it can be up to MARGIN_WIDTH, leaving the chart its room; too narrow, and the notes go beside what they're on.
-    const marginWidth = Math.min(MARGIN_WIDTH, width - MARGIN_GAP - MARGIN_MIN_CHART);
-    const marginFits = placement === "margin" && marginWidth >= MARGIN_MIN;
-    setCrowded(crowdedId, placement === "margin" && !marginFits);
-    const next: Record<string, Placed> = {};
-    const room: Record<string, number> = {};
-    // Beside: under each line, rows of notes that don't overlap.
-    const rows = new Map<string, { right: number; height: number }[]>();
-    const marginQueue: { id: string; y: number; from: { x: number; y: number }; target: Placed["target"] }[] = [];
-
-    for (const note of notes) {
-      const element = noteRefs.current.get(note.id);
-      if (!element) continue;
-      const size = { width: element.offsetWidth / scale, height: element.offsetHeight / scale };
-      const pass = root.querySelector<HTMLElement>(`[data-pass="${CSS.escape(note.passId)}"]`);
-      if (!pass) continue;
-      const anchor = note.anchor;
-      const lineEl = "lineId" in anchor ? pass.querySelector<HTMLElement>(`[data-line-id="${CSS.escape(anchor.lineId)}"]`) : null;
-      const target = targetRect(pass, lineEl, anchor);
-      if (!target) continue;
-      const box = local(target);
-      if (marginFits) {
-        // From the end of the line's text (nothing crossed), level with what it's on.
-        const end = lineEl ? lineEnd(lineEl) : null;
-        // A section's: after all of its heading (its name, "changed", a key change), nothing crossed.
-        const heading = anchor.kind === "section" ? pass.querySelector<HTMLElement>("[data-pass-heading] p") : null;
-        const endBox = end ? local(end.getBoundingClientRect()) : heading ? local(contentRect(heading)) : null;
-        const fromX = endBox ? endBox.x + endBox.width + 6 : box.x + box.width + 6;
-        const midY = box.y + box.height / 2;
-        marginQueue.push({ id: note.id, y: midY - size.height / 2, from: { x: fromX, y: midY }, target: box });
-        continue;
-      }
-      if ((anchor.kind === "chord" || anchor.kind === "word") && lineEl) {
-        // Under the word or chord, in the room under its line.
-        const line = local(lineEl.getBoundingClientRect());
-        const key = `${note.passId}|${anchor.lineId}`;
-        const lineRows = rows.get(key) ?? [];
-        const x = Math.max(0, Math.min(box.x, width - size.width));
-        let row = lineRows.findIndex((one) => one.right + GAP <= x);
-        if (row < 0) {
-          row = lineRows.length;
-          lineRows.push({ right: 0, height: size.height });
-        }
-        const top = lineRows.slice(0, row).reduce((sum, one) => sum + one.height + GAP, 0);
-        lineRows[row] = { right: x + size.width, height: Math.max(lineRows[row]!.height, size.height) };
-        rows.set(key, lineRows);
-        // The room asked for is under the line as drawn without it.
-        const lineBottom = line.y + line.height - (lastRoom.current[key] ?? 0);
-        next[note.id] = { x, y: lineBottom + 2 + top, target: box };
-      } else if (anchor.kind === "line" && lineEl) {
-        // At the end of the line, else under it.
-        const end = lineEnd(lineEl);
-        const at = end ? local(end.getBoundingClientRect()) : box;
-        const x = at.x + at.width + 8;
-        next[note.id] = x + size.width <= width ? { x, y: at.y + at.height - size.height, target: box } : { x: 0, y: box.y + box.height + 2, target: box };
-      } else if (anchor.kind === "section") {
-        const heading = pass.querySelector<HTMLElement>("[data-pass-heading] span") ?? pass;
-        const at = local(heading.getBoundingClientRect());
-        next[note.id] = { x: at.x + at.width + 8, y: at.y + (at.height - size.height) / 2, target: box };
-      } else {
-        next[note.id] = { x: 0, y: box.y + box.height + 2, target: box };
-      }
-    }
-    for (const [key, lineRows] of rows) room[key] = lineRows.reduce((sum, one) => sum + one.height + GAP, 0) + 2;
-
-    if (marginFits) {
-      // Level with what they're on, one under the other where they'd overlap.
-      let bottom = -Infinity;
-      let number = 0;
-      for (const item of marginQueue.sort((a, b) => a.y - b.y)) {
-        const height = (noteRefs.current.get(item.id)?.offsetHeight ?? 0) / scale;
-        const y = Math.max(item.y, bottom + 6, 0);
-        bottom = y + height;
-        next[item.id] = { x: width - marginWidth + BADGE + 6, y, from: item.from, target: item.target, number: ++number };
-      }
-    }
-
-    setPlaced(next);
-    const margin = marginFits ? marginWidth : 0;
-    setMargin(margin);
-    const reported = { room: Object.fromEntries(Object.entries(room).map(([key, height]) => [key, height * scale])), margin: margin ? (margin + MARGIN_GAP) * scale : 0 };
+    const measured = measureNotes(root, notes, noteRefs.current, placement, scale, lastRoom.current);
+    setCrowded(crowdedId, placement === "margin" && measured.margin === 0);
+    setPlaced(measured.placed);
+    setMargin(measured.margin);
+    const reported = { room: Object.fromEntries(Object.entries(measured.room).map(([key, height]) => [key, height * scale])), margin: measured.margin ? (measured.margin + NOTE_MARGIN_GAP) * scale : 0 };
     const layout = JSON.stringify(reported);
     if (layout !== last.current) {
       last.current = layout;
-      lastRoom.current = room;
+      lastRoom.current = measured.room;
       onLayoutRef.current(reported);
     }
   }, [notes, placement, tick, crowdedId, scale]);
 
-  const hoveredPlace = hovered ? placed[hovered] : undefined;
   return (
     <div ref={ref} className="pointer-events-none absolute inset-0" data-notes-overlay={margin ? "margin" : "beside"} aria-hidden={false}>
-      <svg className="absolute inset-0 size-full overflow-visible" aria-hidden>
-        <g transform={`scale(${scale})`}>
-        {Object.entries(placed).map(([id, place]) =>
-          place.from ? (
-            <path
-              key={id}
-              d={connector(place.from, { x: place.x - BADGE - 8, y: place.y + 10 })}
-              fill="none"
-              stroke={color}
-              strokeWidth={hovered === id ? 2 : 1}
-              strokeOpacity={hovered === id ? 0.9 : 0.45}
-              strokeDasharray={hovered === id ? undefined : "3 3"}
-              data-note-connector={id}
-            />
-          ) : null,
-        )}
-        {/* What the note under the pointer is on. */}
-        {hoveredPlace?.target ? (
-          <rect x={hoveredPlace.target.x - 2} y={hoveredPlace.target.y - 1} width={hoveredPlace.target.width + 4} height={hoveredPlace.target.height + 2} rx={3} fill={color} fillOpacity={0.15} stroke={color} strokeOpacity={0.7} />
-        ) : null}
-        </g>
-      </svg>
-      {/* In the margin, each note's number: beside it, and on what it's on. */}
-      {Object.entries(placed).map(([id, place]) =>
-        place.number && place.target ? (
-          <span key={`${id}:numbers`}>
-            <Badge x={place.target.x + place.target.width - 3} y={place.target.y - BADGE / 2 - 1} color={color} number={place.number} hovered={hovered === id} testId={`note-number-target-${place.number}`} />
-            <Badge x={place.x - BADGE - 5} y={place.y + 10 - BADGE / 2} color={color} number={place.number} hovered={hovered === id} testId={`note-number-${place.number}`} />
-          </span>
-        ) : null,
-      )}
+      <Connectors placed={placed} hovered={hovered} color={color} />
+      <MarginNumbers placed={placed} hovered={hovered} color={color} />
       {notes.map((note) => {
         const place = placed[note.id];
         return (
@@ -255,7 +130,7 @@ export function NotesOverlay({
               left: (place?.x ?? 0) * scale,
               top: (place?.y ?? 0) * scale,
               visibility: place ? "visible" : "hidden",
-              maxWidth: (margin ? margin - BADGE - 6 : MARGIN_WIDTH) * scale,
+              maxWidth: (margin ? margin - BADGE - 6 : NOTE_MARGIN_WIDTH) * scale,
             }}
             onPointerEnter={() => setHovered(note.id)}
             onPointerLeave={() => setHovered((current) => (current === note.id ? null : current))}
@@ -269,6 +144,130 @@ export function NotesOverlay({
       })}
     </div>
   );
+}
+
+/** The lines from margin notes to what they're on, and what the note under the pointer is on. */
+function Connectors({ placed, hovered, color }: { placed: Record<string, Placed>; hovered: string | null; color: string }) {
+  const scale = useScale();
+  const hoveredPlace = hovered ? placed[hovered] : undefined;
+  return (
+    <svg className="absolute inset-0 size-full overflow-visible" aria-hidden>
+      <g transform={`scale(${scale})`}>
+        {Object.entries(placed).map(([id, place]) =>
+          place.from ? (
+            <path
+              key={id}
+              d={connector(place.from, { x: place.x - BADGE - 8, y: place.y + 10 })}
+              fill="none"
+              stroke={color}
+              strokeWidth={hovered === id ? 2 : 1}
+              strokeOpacity={hovered === id ? 0.9 : 0.45}
+              strokeDasharray={hovered === id ? undefined : "3 3"}
+              data-note-connector={id}
+            />
+          ) : null,
+        )}
+        {hoveredPlace?.target ? (
+          <rect x={hoveredPlace.target.x - 2} y={hoveredPlace.target.y - 1} width={hoveredPlace.target.width + 4} height={hoveredPlace.target.height + 2} rx={3} fill={color} fillOpacity={0.15} stroke={color} strokeOpacity={0.7} />
+        ) : null}
+      </g>
+    </svg>
+  );
+}
+
+/** In the margin, each note's number: beside it, and on what it's on. */
+function MarginNumbers({ placed, hovered, color }: { placed: Record<string, Placed>; hovered: string | null; color: string }) {
+  return Object.entries(placed).map(([id, place]) =>
+    place.number && place.target ? (
+      <span key={`${id}:numbers`}>
+        <Badge x={place.target.x + place.target.width - 3} y={place.target.y - BADGE / 2 - 1} color={color} number={place.number} hovered={hovered === id} testId={`note-number-target-${place.number}`} />
+        <Badge x={place.x - BADGE - 5} y={place.y + 10 - BADGE / 2} color={color} number={place.number} hovered={hovered === id} testId={`note-number-${place.number}`} />
+      </span>
+    ) : null,
+  );
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/**
+ * Where each note goes, measured on the page: in the margin when it fits
+ * (level with what it's on, a line from the end of its text), else beside
+ * what it's on. Worked out at the usual size, whatever the text size
+ * (Practice's and Live's): measured divided by `scale`, placed times it.
+ * `lastRoom` is the room under each line now, which measured lines include.
+ */
+function measureNotes(root: HTMLElement, notes: OverlayNote[], elements: Map<string, HTMLDivElement>, placement: Exclude<NotePlacement, "below">, scale: number, lastRoom: Record<string, number>): { placed: Record<string, Placed>; room: Record<string, number>; margin: number } {
+  const rootRect = root.getBoundingClientRect();
+  const local = (rect: DOMRect): Box => ({ x: (rect.left - rootRect.left) / scale, y: (rect.top - rootRect.top) / scale, width: rect.width / scale, height: rect.height / scale });
+  const width = root.offsetWidth / scale;
+  const marginWidth = placement === "margin" ? noteMarginWidth(width) : null;
+  const placed: Record<string, Placed> = {};
+  // Beside: under each line, rows of notes that don't overlap.
+  const rows = new Map<string, NoteRow[]>();
+  const inMargin: { id: string; y: number; height: number; from: { x: number; y: number }; target: Box }[] = [];
+  for (const note of notes) {
+    const element = elements.get(note.id);
+    const pass = element ? root.querySelector<HTMLElement>(`[data-pass="${CSS.escape(note.passId)}"]`) : null;
+    if (!element || !pass) continue;
+    const size = { width: element.offsetWidth / scale, height: element.offsetHeight / scale };
+    const anchor = note.anchor;
+    const lineEl = "lineId" in anchor ? pass.querySelector<HTMLElement>(`[data-line-id="${CSS.escape(anchor.lineId)}"]`) : null;
+    const target = targetRect(pass, lineEl, anchor);
+    if (!target) continue;
+    const box = local(target);
+    if (marginWidth !== null) {
+      const midY = box.y + box.height / 2;
+      inMargin.push({ id: note.id, y: midY - size.height / 2, height: size.height, from: { x: marginFrom(pass, lineEl, anchor, box, local), y: midY }, target: box });
+    } else placed[note.id] = { ...beside(pass, lineEl, anchor, box, size, width, local, (key) => rows.get(key) ?? rows.set(key, []).get(key)!, lastRoom), target: box };
+  }
+  const room: Record<string, number> = {};
+  for (const [key, lineRows] of rows) room[key] = rowsRoom(lineRows);
+  if (marginWidth !== null)
+    for (const item of stackInMargin(inMargin)) placed[item.id] = { x: width - marginWidth + BADGE + 6, y: item.top, from: item.from, target: item.target, number: item.number };
+  return { placed, room, margin: marginWidth ?? 0 };
+}
+
+/** Where a margin note's line starts: after the end of the line's text, or of a section's whole heading (its name, "changed", a key change) - nothing crossed. */
+function marginFrom(pass: HTMLElement, lineEl: HTMLElement | null, anchor: NoteAnchor, box: Box, local: (rect: DOMRect) => Box): number {
+  const end = lineEl ? lineEnd(lineEl) : null;
+  const heading = anchor.kind === "section" ? pass.querySelector<HTMLElement>("[data-pass-heading] p") : null;
+  const endBox = end ? local(end.getBoundingClientRect()) : heading ? local(contentRect(heading)) : null;
+  return endBox ? endBox.x + endBox.width + 6 : box.x + box.width + 6;
+}
+
+/** A note beside what it's on: under its word or chord (in the room under its line), at the end of its line, beside its section's name, else under what it's on. */
+function beside(
+  pass: HTMLElement,
+  lineEl: HTMLElement | null,
+  anchor: NoteAnchor,
+  box: Box,
+  size: { width: number; height: number },
+  width: number,
+  local: (rect: DOMRect) => Box,
+  rowsOf: (key: string) => NoteRow[],
+  lastRoom: Record<string, number>,
+): { x: number; y: number } {
+  if ((anchor.kind === "chord" || anchor.kind === "word") && lineEl) {
+    const line = local(lineEl.getBoundingClientRect());
+    const key = `${pass.dataset.pass}|${anchor.lineId}`;
+    const { x, top } = placeInRows(rowsOf(key), box.x, size, width);
+    // The room asked for is under the line as drawn without it.
+    const lineBottom = line.y + line.height - (lastRoom[key] ?? 0);
+    return { x, y: lineBottom + 2 + top };
+  }
+  if (anchor.kind === "line" && lineEl) {
+    // At the end of the line, else under it.
+    const end = lineEnd(lineEl);
+    const at = end ? local(end.getBoundingClientRect()) : box;
+    const x = at.x + at.width + 8;
+    return x + size.width <= width ? { x, y: at.y + at.height - size.height } : { x: 0, y: box.y + box.height + 2 };
+  }
+  if (anchor.kind === "section") {
+    const heading = pass.querySelector<HTMLElement>("[data-pass-heading] span") ?? pass;
+    const at = local(heading.getBoundingClientRect());
+    return { x: at.x + at.width + 8, y: at.y + (at.height - size.height) / 2 };
+  }
+  return { x: 0, y: box.y + box.height + 2 };
 }
 
 /** What a note is on, on the page: the chord, the word's first character to its last, the line, the section's name, the pass. */
