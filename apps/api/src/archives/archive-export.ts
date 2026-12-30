@@ -22,6 +22,7 @@ import {
   type ArchiveSong,
   type ArchiveSongbook,
 } from "./archive-format.js";
+import { sectionsOf } from "../songbooks/songbook-volumes.js";
 import { ArchiveWriter } from "./archive-zip.js";
 
 /** Whose archive: a person's, a team's, or an organisation's teams'. */
@@ -218,7 +219,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
   const songbookRows = await db.songbook.findMany({
     where: userId ? { ownerScope: "USER", ownerUserId: userId } : { ownerScope: "TEAM", ownerTeamId: { in: teamIds } },
     orderBy: { createdAt: "asc" },
-    include: { entries: { orderBy: { createdAt: "asc" }, include: { songVersion: { select: { title: true, deletedAt: true } } } } },
+    include: { sourceCatalog: { select: { sections: true } }, entries: { orderBy: { createdAt: "asc" }, include: { songVersion: { select: { title: true, deletedAt: true } } } } },
   });
   const songbooks: ArchiveSongbook[] = songbookRows.map((songbook) => ({
     id: songbook.id,
@@ -231,7 +232,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     kind: songbook.kind,
     color: songbook.color,
     avatarSha256: keep(songbook.avatarStorageKey, "image/jpeg"),
-    sections: songbook.sections ?? undefined,
+    sections: sectionsOf(songbook) ?? undefined,
     entries: songbook.entries.filter((entry) => !entry.songVersion.deletedAt).map((entry) => ({ songId: entry.songVersionId, songTitle: entry.songVersion.title, entryCode: entry.entryCode })),
   }));
 

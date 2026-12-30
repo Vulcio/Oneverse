@@ -23,7 +23,6 @@ import {
   type CatalogEntryData,
   type MetadataMatch,
   type MetadataSource,
-  type SongbookSection,
   type SongDefaultsV2,
   type SongDocumentV2,
   type SongSnapshot,
@@ -40,6 +39,7 @@ import {
   songbookMatches,
   songbookReferences,
 } from "@oneverse/core";
+import { SECTIONS_SELECT, sectionsOf } from "../songbooks/songbook-volumes.js";
 import type { ContributorRole, Prisma, VersionRelationshipType } from "@oneverse/db";
 import { recordingAsMatch } from "./metadata-match-backfill.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -721,7 +721,7 @@ export class SongVersionsService {
   async findSongbookMemberships(user: AuthenticatedUser, songVersionId: string) {
     const entries = await this.prisma.client.songbookEntry.findMany({
       where: { songVersionId, songbook: await this.access.songbooksVisibleTo(user) },
-      include: { songbook: true },
+      include: { songbook: { select: { name: true, abbreviation: true, ...SECTIONS_SELECT } } },
     });
 
     return entries
@@ -731,7 +731,7 @@ export class SongVersionsService {
           songbookName: entry.songbook.name,
           abbreviation: entry.songbook.abbreviation,
           entryCode: entry.entryCode,
-          sectionLabel: computeSectionLabel(entry.entryCode, entry.songbook.sections as SongbookSection[] | null),
+          sectionLabel: computeSectionLabel(entry.entryCode, sectionsOf(entry.songbook)),
         };
         // "JEM 855 · JEM3": to give someone without the app (issue #55).
         return { ...membership, reference: formatSongbookReference(membership) };

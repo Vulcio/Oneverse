@@ -2743,7 +2743,8 @@ model Songbook {
   // to group/filter entries by volume. Computed on read against an entry's
   // numeric entryCode - never persisted per-entry, so editing a range's
   // boundary takes effect everywhere immediately. See
-  // docs/songbooks-and-catalog.md §4.
+  // docs/songbooks-and-catalog.md §4. Null when it was started from a
+  // catalogue: that one's volumes, as they are now (issue #1069).
   sections Json?
 
   // Ownership - GLOBAL songbooks are an admin-curated catalog (published
@@ -2899,8 +2900,8 @@ model SongbookCatalog {
   // real content instead of blank stubs. Not used by anything yet.
   licensed      Boolean  @default(false)
   // The printed volumes' number ranges, as a songbook's sections (issue #55):
-  // [{ label: "JEM1", start: 1, end: 371 }, ...]. Copied into a songbook
-  // imported from the catalogue.
+  // [{ label: "JEM1", start: 1, end: 371 }, ...]. A songbook imported
+  // from the catalogue follows them until it has its own (issue #1069).
   sections      Json?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

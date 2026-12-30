@@ -77,7 +77,7 @@ An organisation that owns songs or songbooks can't be deleted until they're dele
 
 The **Songbook catalog** (**Browse catalog**) is a directory of known published songbooks: their numbers, titles, credits, keys and more - but no lyrics or chords.
 
-A catalog can list its printed volumes, the same way as a songbook's sections. Starting a songbook from it copies them; a songbook started before the catalog had them offers **Use the catalogue's volumes**.
+A catalog can list its printed volumes, the same way as a songbook's sections. A songbook started from it follows them: when the catalog's volumes change, so do the songbook's. Change them in the songbook and it keeps its own; **Use the catalogue's volumes** makes it follow the catalog again.
 
 Everyone can start a songbook from a catalog: in **Create songbook**, or on the catalog's page under **Import into Songverse**. Either way, choose who owns it: you, a team, or an organisation you're an admin of.
 

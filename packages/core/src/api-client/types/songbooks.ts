@@ -141,8 +141,10 @@ export interface SongInfoRefreshView {
 export interface SongbookDetail extends SongbookSummary {
   entries: SongbookEntry[];
   pendingEntries?: PendingSongbookEntry[];
-  /** Imported from a catalogue whose printed volumes differ from the songbook's: offered to use (issue #55). */
+  /** Imported from a catalogue whose printed volumes differ from the songbook's own: offered to use (issue #55). */
   catalogSections?: SongbookSection[] | null;
+  /** Its sections are its catalogue's, and follow them: it has none of its own (issue #1069). Left out by an older API. */
+  followsCatalogSections?: boolean;
   /** An organisation's songbook (issue #620): whose, and the teams whose admins edit it. Left out by an older API. */
   organization?: { id: string; name: string } | null;
   editorTeams?: { id: string; name: string }[];

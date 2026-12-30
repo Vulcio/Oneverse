@@ -136,8 +136,15 @@ export class SongbookCatalogService {
   }
 
   async remove(catalogId: string): Promise<void> {
-    await this.ensureExists(catalogId);
-    await this.prisma.client.songbookCatalog.delete({ where: { id: catalogId } });
+    const catalog = await this.prisma.client.songbookCatalog.findUnique({ where: { id: catalogId }, select: { sections: true } });
+    if (!catalog) throw new NotFoundException("Songbook catalog not found");
+    await this.prisma.client.$transaction(async (tx) => {
+      // The songbooks following its volumes keep them (issue #1069).
+      if (catalog.sections) {
+        await tx.songbook.updateMany({ where: { sourceCatalogId: catalogId, sections: { equals: Prisma.AnyNull } }, data: { sections: catalog.sections } });
+      }
+      await tx.songbookCatalog.delete({ where: { id: catalogId } });
+    });
   }
 
   async addEntry(catalogId: string, dto: CatalogEntryInputDto): Promise<CatalogEntryResponse> {

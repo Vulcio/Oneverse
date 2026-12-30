@@ -77,7 +77,7 @@ Une organisation qui possède des chants ou des recueils ne peut pas être suppr
 
 Le **Catalogue de recueils** (**Parcourir le catalogue**) est un annuaire de recueils publiés : numéros, titres, crédits, tonalités et plus - mais ni paroles ni accords.
 
-Un catalogue peut indiquer ses volumes imprimés, comme les sections d'un recueil. Commencer un recueil à partir de lui les copie ; un recueil commencé avant que le catalogue les ait propose **Utiliser les volumes du catalogue**.
+Un catalogue peut indiquer ses volumes imprimés, comme les sections d'un recueil. Un recueil commencé à partir de lui les suit : quand les volumes du catalogue changent, ceux du recueil aussi. Si vous les modifiez dans le recueil, il garde les siens ; **Utiliser les volumes du catalogue** lui fait suivre à nouveau le catalogue.
 
 Tout le monde peut commencer un recueil à partir d'un catalogue : dans **Créer un recueil**, ou sur la page du catalogue sous **Importer dans Songverse**. Dans les deux cas, choisissez à qui il appartient : vous, une équipe, ou une organisation dont vous êtes administrateur.
 

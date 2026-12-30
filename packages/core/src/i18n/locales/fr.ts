@@ -4255,6 +4255,7 @@ const fr: Messages = {
     entriesCount_one: "{{count}} entrée",
     entriesCount_other: "{{count}} entrées",
     catalogSections: "Les volumes du catalogue : {{sections}}.",
+    followsCatalogSections: "Les volumes du catalogue. Ils suivent ses changements tant que vous ne les modifiez pas ici.",
     useCatalogSections: "Utiliser les volumes du catalogue",
     title: "Recueils",
     browseCatalog: "Parcourir le catalogue",
@@ -4392,7 +4393,7 @@ const fr: Messages = {
     bulkUploadSkipped: "Ignorés (non associés) : {{files}}",
   },
   songbookCatalog: {
-    sectionsHint: "Les volumes imprimés et les numéros de chacun. Ils sont copiés dans les recueils importés de ce catalogue, et indiqués avec le numéro d'un chant : JEM 855 · JEM3.",
+    sectionsHint: "Les volumes imprimés et les numéros de chacun. Les recueils importés de ce catalogue les suivent, et ils sont indiqués avec le numéro d'un chant : JEM 855 · JEM3.",
     title: "Catalogue de recueils",
     description: "Un répertoire de recueils publiés connus - informations bibliographiques seulement, sans paroles ni accords.",
     createCatalog: "Ajouter un catalogue",
