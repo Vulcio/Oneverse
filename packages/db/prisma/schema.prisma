@@ -80,6 +80,7 @@ enum LiveView {
   PDF
   WORDS
   DRUMS
+  SHEET
 }
 
 enum MidiEventType {

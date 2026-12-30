@@ -147,6 +147,25 @@ If a song isn't yours to change (a global song, or a team song when you're not o
 
 **Drums**, beside **Words**, reads the song from behind a kit: the whole page behind it - the header and the song's title too, everything but the sidebar - is the metronome, one column per beat of the bar - four in 4/4, six in 6/8 - lit as each beat comes in its level's colour (accent orange, medium blue, small grey). Over it, the song's sections in the order they're played as big badges with their bars (a long song's wrap onto a second row), the one being played white with the bar you're on (**3/8**); its name with **Bar 3 of 8**; the tempo and time signature big with the beat counted; the line being sung and the next one; the band's notes on that part; the groove the drums play there (see [Drum grooves](/metronome/#drum-grooves)), its pattern lit beat by beat, and the next part's if it changes; and at the bottom **Next** with the next part, its bars and its first words. When the music plays - the song's stems or recording, the metronome, or the leader's in Sync play - it follows on its own; when it doesn't, **Next section**, the arrow beside it, a tap on a badge or a pedal's page keys (**Page down**, **Page up**) step through the parts. The words and the next part can be hidden in the [Display](/display/) panel's **Drums** section, and the columns' brightness is the **Metronome** section's. It's kept for the song like the other views, so Live shows it too, and **Songs read as** can make it your default (see [Chart display](/account/#chart-display)).
 
+<div data-audience="admin">
+
+### Sheet music
+
+(Until an admin opens **Sheet music** to everyone, only global admins see it, see [Admin](/admin/#features).)
+
+A song with a MusicXML file among its files (`.musicxml` or `.mxl`, as MuseScore and other programs export) has **Sheet music** beside **Drums**: the file's notes, words and chords, broken into lines for your screen, in Practice and in Live. It's in the key the song is played in: change the key and the notes, the chords and the key signature follow. **A−** and **A+** make it smaller or bigger.
+
+- **Voices shown**: a tap on a voice's name hides it, another brings it back. When you hide the voice that has the words, they go to the first one left.
+- **Options** > **Written for**: your instrument, for playing a voice such as the tenor on a clarinet. The notes are transposed, with your instrument's key signature and clef, and go up or down an octave when the voice doesn't fit what the instrument plays; a line above the sheet says so. You sound in the same key as everyone. Your instrument is kept on the device, for every song.
+- **Options** > **Staves**: four voices share two staves, as in a hymnal, or each has its own.
+- **Options** > **Verses**: all of them, one, or **The one being sung**.
+
+Start the metronome and the bar being played is lit, repeats and endings included: a repeat that doesn't say how many times is played once per verse. The metronome's first beat is the first full bar: notes before it fall in the count-in. It doesn't follow the song's recording or stems yet. A song with several MusicXML files has a list to pick from above the sheet.
+
+The view is kept for the song like the others, and **Songs read as** can make it your default (see [Chart display](/account/#chart-display)). The file is kept offline with the song.
+
+</div>
+
 ## Requests
 
 **Requests**, under **Library** in the sidebar, gathers the songs asked for your teams (those that use Songverse) and your organisations: the ones asked for in a set (see [Sets](/sets/#requesting-a-song)) and the ones asked for here. Its count, beside it, is how many wait for you.

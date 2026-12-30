@@ -19,6 +19,8 @@ import { ChordGrid } from "#/components/chord-grid";
 import { StructureBar, useCurrentPass } from "#/components/structure-bar";
 import { WordsView } from "#/components/words-view";
 import { ShowOnScreenLink } from "#/components/show-on-screen";
+import { SheetMusicView } from "#/components/sheet-music-view";
+import { useSheetOnScreen } from "#/lib/sheet-view";
 import { useWordsOnScreen } from "#/lib/words-view";
 import { useDrumsOnScreen, usePageBeat } from "#/lib/song-beat";
 import { DrumsView } from "#/components/drums-view";
@@ -431,6 +433,7 @@ export function LiveView({
   const wordsOnScreen = useWordsOnScreen();
   // Nor over the Drums view (issue #107), which has its own sections and beat.
   const drumsOnScreen = useDrumsOnScreen();
+  const sheetOnScreen = useSheetOnScreen();
   const pageBeat = !!usePageBeat();
   const steps = useMemo(() => (chart ? structureOf(chart) : []), [chart]);
   const columns = display.columns;
@@ -571,7 +574,7 @@ export function LiveView({
       </header>
 
       {/* The bars (issue #238): the chords in bars and beats, with the metronome, following the music. */}
-      {chart && !pdf && barsOpen && display.bars && !gridOnScreen && !wordsOnScreen && !drumsOnScreen ? <BarsRow songId={song.id} chart={chart} document={song.notes?.document} chordColors={display.chordColors} /> : null}
+      {chart && !pdf && barsOpen && display.bars && !gridOnScreen && !wordsOnScreen && !drumsOnScreen && !sheetOnScreen ? <BarsRow songId={song.id} chart={chart} document={song.notes?.document} chordColors={display.chordColors} /> : null}
       {/* The metronome's beat as the player chose (issue #443). */}
       {chart && !pdf ? <SongBeatDisplay songId={song.id} chart={chart} document={song.notes?.document} settings={display.metronome} /> : null}
       <SongGroove songId={song.id} chart={chart} document={song.notes?.document} />
@@ -747,6 +750,7 @@ function LiveSongSection({
 }) {
   const { t } = useTranslation();
   const pdf = song.reading?.shown ?? null;
+  const sheet = !!song.reading?.sheet && !!song.songVersionId;
   const transition = useMemo(() => (song.transition ? transposedTransition(song.transition, extraSteps, nextSteps) : null), [song.transition, extraSteps, nextSteps]);
   const details = [
     ...song.references,
@@ -759,8 +763,8 @@ function LiveSongSection({
   return (
     <section ref={ref} className="flex flex-col in-data-pdf-full-screen:data-full-screen-keep:p-4" data-full-screen-keep={pdf ? undefined : ""} data-testid="live-song" data-item={song.id} data-current={current ? "" : undefined}>
       {/* The text size takes the chart's own sizes (chords, headings, notes) with it. */}
-      {/* A PDF isn't scaled: its pages fit the width (on a phone, edge to edge). */}
-      <Scaled by={pdf ? 1 : display.textSize} className="flex flex-col gap-4">
+      {/* Sheet music is drawn at its size instead. A PDF isn't scaled: its pages fit the width (on a phone, edge to edge). */}
+      <Scaled by={pdf || sheet ? 1 : display.textSize} className="flex flex-col gap-4">
         {/* With a PDF on a phone, the PDF's own title does: the whole screen for its pages. */}
         <div className={cn("flex items-start justify-between gap-4", pdf && "max-sm:hidden")} data-testid={id("live-song-top")}>
           <div className="min-w-0">
@@ -793,6 +797,8 @@ function LiveSongSection({
         ) : null}
         {pdf && song.reading ? (
           <PdfPages key={pdf.id} source={() => song.reading!.source(pdf)} name={pdf.filename} className="max-sm:-mx-4" />
+        ) : sheet ? (
+          <SheetMusicView key={song.id} songVersionId={song.songVersionId!} songId={song.id} files={song.reading!.sheets} open={song.reading!.bytes} playedKey={chart?.key ?? null} steps={song.keyShift + extraSteps} size={display.textSize} />
         ) : chart && song.reading?.grid ? (
           // Its chords in bars (issue #238), following the music as the bars row does.
           <ChordGrid songId={song.id} chart={chart} document={song.notes?.document} chordColors={display.chordColors} barsPerRow={display.gridBarsPerRow} emptyText={t("sets.noChart")} />

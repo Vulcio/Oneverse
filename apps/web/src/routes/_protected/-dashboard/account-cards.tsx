@@ -10,6 +10,7 @@ import { TuningPicker } from "#/components/tuning-picker";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSheetMusicOpen } from "#/lib/sheet-view";
 import { useBarsOpen } from "#/lib/bars-open";
 import { apiClient } from "#/lib/api-client";
 import { formatBytes } from "@oneverse/ui/lib/format-bytes";
@@ -57,6 +58,7 @@ export function ChartDisplayCard({ profile }: { profile: Pick<UserProfile, "chor
   const router = useRouter();
   // The Grid view, only for those it's open to (Admin > Features).
   const gridShown = useBarsOpen();
+  const sheetShown = useSheetMusicOpen();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -218,6 +220,7 @@ export function ChartDisplayCard({ profile }: { profile: Pick<UserProfile, "chor
             {gridShown ? <option value="GRID">{t("dashboard.liveViewGrid")}</option> : null}
             <option value="WORDS">{t("dashboard.liveViewWords")}</option>
             <option value="DRUMS">{t("dashboard.liveViewDrums")}</option>
+            {sheetShown ? <option value="SHEET">{t("dashboard.liveViewSheet")}</option> : null}
             <option value="PDF">{t("dashboard.liveViewPdf")}</option>
           </NativeSelect>
           <p className="text-xs text-muted-foreground">{t("dashboard.liveViewHint")}</p>

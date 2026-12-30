@@ -147,6 +147,25 @@ Si un chant n'est pas à vous (un chant global, ou un chant d'équipe dont vous 
 
 **Batterie**, à côté de **Paroles**, lit le chant de derrière une batterie : toute la page derrière elle - l'en-tête et le titre du chant aussi, tout sauf la barre latérale - est le métronome, une colonne par temps de la mesure - quatre en 4/4, six en 6/8 - qui s'allume à chaque temps dans la couleur de son niveau (accent orange, moyen bleu, petit gris). Par-dessus, les parties du chant dans l'ordre où elles sont jouées, en grandes étiquettes avec leurs mesures (celles d'un long chant passent sur une deuxième ligne), celle qu'on joue en blanc avec la mesure où l'on est (**3/8**) ; son nom avec **Mesure 3 sur 8** ; le tempo et la mesure en grand, avec le temps compté ; la ligne chantée et la suivante ; les notes pour le groupe sur cette partie ; le rythme que la batterie y joue (voir [Rythmes de batterie](/fr/metronome/#rythmes-de-batterie)), son motif allumé temps par temps, et celui de la partie suivante s'il change ; et en bas **Ensuite** avec la partie suivante, ses mesures et ses premiers mots. Quand la musique joue - les pistes ou l'enregistrement du chant, le métronome, ou celui du meneur en lecture synchronisée - elle suit toute seule ; sinon, **Partie suivante**, la flèche à côté, une étiquette touchée ou les touches page d'un pédalier (**Page suivante**, **Page précédente**) font passer d'une partie à l'autre. Les paroles et la partie suivante se masquent dans la section **Batterie** du panneau [Affichage](/fr/display/), et la luminosité des colonnes est celle de la section **Métronome**. Elle est gardée pour le chant comme les autres vues, donc le Live l'affiche aussi, et **Lire les chants en** peut en faire votre choix par défaut (voir [Affichage des grilles](/fr/account/#affichage-des-grilles)).
 
+<div data-audience="admin">
+
+### La partition
+
+(Tant qu'un administrateur n'a pas ouvert **Partitions** à tout le monde, seuls les administrateurs globaux la voient, voir [Admin](/fr/admin/#fonctionnalités).)
+
+Un chant qui a un fichier MusicXML parmi ses fichiers (`.musicxml` ou `.mxl`, comme MuseScore et d'autres logiciels en exportent) a **Partition** à côté de **Batterie** : les notes, les paroles et les accords du fichier, mis en lignes pour votre écran, en Session et en Live. Elle est dans la tonalité où le chant est joué : changez la tonalité, et les notes, les accords et l'armure suivent. **A−** et **A+** la réduisent ou l'agrandissent.
+
+- **Voix affichées** : toucher le nom d'une voix la masque, le toucher encore la ramène. Quand vous masquez la voix qui porte les paroles, elles passent à la première qui reste.
+- **Options** > **Écrite pour** : votre instrument, pour jouer une voix comme le ténor à la clarinette. Les notes sont transposées, avec l'armure et la clé de votre instrument, et montent ou descendent d'une octave quand la voix sort de ce que l'instrument joue ; une ligne au-dessus de la partition le dit. Vous sonnez dans la même tonalité que tout le monde. Votre instrument est gardé sur l'appareil, pour tous les chants.
+- **Options** > **Portées** : quatre voix se partagent deux portées, comme dans un recueil, ou chacune a la sienne.
+- **Options** > **Couplets** : tous, un seul, ou **Celui qu'on chante**.
+
+Lancez le métronome et la mesure jouée s'éclaire, reprises et fins comprises : une reprise qui ne dit pas combien de fois est jouée une fois par couplet. Le premier temps du métronome est la première mesure complète : les notes d'avant tombent dans le décompte. Elle ne suit pas encore l'enregistrement ni les pistes du chant. Un chant qui a plusieurs fichiers MusicXML a une liste pour choisir, au-dessus de la partition.
+
+La vue est gardée pour le chant comme les autres, et **Lire les chants en** peut en faire votre choix par défaut (voir [Affichage des grilles](/fr/account/#affichage-des-grilles)). Le fichier est gardé hors ligne avec le chant.
+
+</div>
+
 ## Demandes
 
 **Demandes**, sous **Bibliothèque** dans la barre latérale, rassemble les chants demandés pour vos équipes (celles qui utilisent Songverse) et vos organisations : ceux demandés dans un déroulé (voir [Déroulés](/fr/sets/#demander-un-chant)) et ceux demandés ici. Le nombre à côté dit combien vous attendent.

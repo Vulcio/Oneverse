@@ -21,6 +21,7 @@ const NAMES: Record<FeatureKey, { name: TextKey; hint: TextKey }> = {
   setExport: { name: "admin.featureSetExport", hint: "admin.featureSetExportHint" },
   gridView: { name: "admin.featureGridView", hint: "admin.featureGridViewHint" },
   phones: { name: "admin.featurePhones", hint: "admin.featurePhonesHint" },
+  sheetMusic: { name: "admin.featureSheetMusic", hint: "admin.featureSheetMusicHint" },
   backingBand: { name: "admin.featureBackingBand", hint: "admin.featureBackingBandHint" },
 };
 

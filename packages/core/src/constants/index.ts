@@ -166,7 +166,7 @@ export type LiveControlValue = (typeof LIVE_CONTROLS)[number];
 export const CONTROLS_OPACITIES = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] as const;
 
 /** How a song reads (issue #155): its chart (chords and lyrics), its chords in bars (the chord grid, issue #238), its PDF, its words laid out for singers (issue #416), or what a drummer needs (issue #107): the sections, the beat and the words, big. */
-export const LIVE_VIEWS = ["CHART", "GRID", "PDF", "WORDS", "DRUMS"] as const;
+export const LIVE_VIEWS = ["CHART", "GRID", "PDF", "WORDS", "DRUMS", "SHEET"] as const;
 export type LiveViewValue = (typeof LIVE_VIEWS)[number];
 
 /**

@@ -25,6 +25,7 @@ import { ChartOrPdf, songViewStore } from "#/components/chart-or-pdf";
 import { ChordGrid } from "#/components/chord-grid";
 import { WordsView } from "#/components/words-view";
 import { StructureBar, usePagePass } from "#/components/structure-bar";
+import { useSheetOnScreen } from "#/lib/sheet-view";
 import { useWordsOnScreen } from "#/lib/words-view";
 import { useDrumsOnScreen } from "#/lib/song-beat";
 import { DrumsView } from "#/components/drums-view";
@@ -105,7 +106,9 @@ export function PracticeSongPage({
   // The Words view (issue #416): no bars row over it either, its words are all there is.
   const wordsOnScreen = useWordsOnScreen();
   const drumsOnScreen = useDrumsOnScreen();
-  const barsRow = barsOpen && display.bars && !gridOnScreen && !wordsOnScreen && !drumsOnScreen;
+  // Nor over the sheet music (issue #1043), which has its own bars.
+  const sheetOnScreen = useSheetOnScreen();
+  const barsRow = barsOpen && display.bars && !gridOnScreen && !wordsOnScreen && !drumsOnScreen && !sheetOnScreen;
   const player = useDiagramPlayer(accountPlayer);
   // Their own tempo for it, practising (issue #382): kept with their chart preferences, the song's own untouched.
   const [practiceTempo, setPracticeTempo] = useState<number | null>(null);
@@ -368,6 +371,7 @@ export function PracticeSongPage({
         }
         drums={<DrumsView songId={version.id} chart={chart} document={version.documentJson} settings={display} />}
         // Autoscroll, over the chart, the grid or the PDF; the tracks have their own playhead. Not over an intro being picked.
+        sheet={{ playedKey: chart.key, steps: practiceSteps, songId: version.id }}
         overlay={pickingIntro ? undefined : <PracticeAutoscroll key={version.id} songVersionId={version.id} chart={chart} document={version.documentJson} area={reading} songTempo={written.tempo} />}
         display={{ mode: "PRACTICE", settings: display }}
         // Its parts as lanes, as in a DAW (issue #374), when it has stems.

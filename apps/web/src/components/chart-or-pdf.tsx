@@ -1,5 +1,5 @@
 import type { AppModeValue, Attachment, ChartPreferences, EffectiveDisplaySettings, LiveViewValue } from "@oneverse/core";
-import { AArrowDown, AArrowUp, AudioLines, BookOpen, ChevronDown, Drum, Expand, FileText, LayoutGrid, MicVocal, MoveVertical, Music, Shrink, type LucideIcon } from "lucide-react";
+import { AArrowDown, AArrowUp, AudioLines, BookOpen, ListMusic, ChevronDown, Drum, Expand, FileText, LayoutGrid, MicVocal, MoveVertical, Music, Shrink, type LucideIcon } from "lucide-react";
 import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -9,6 +9,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { Button } from "@oneverse/ui/components/button";
 import { apiClient } from "#/lib/api-client";
 import { changeDisplaySettings, stepChartSizes } from "#/lib/display-settings";
+import { SheetMusicView } from "#/components/sheet-music-view";
+import { useSheetMusicOpen } from "#/lib/sheet-view";
 import { useBarsOpen } from "#/lib/bars-open";
 import { setPdfFullScreen, setPdfReading, usePdfFullScreen, usePdfFullScreenWhile, usePdfReading } from "#/lib/pdf-full-screen";
 import { loadPdfjs, pdfjsWasmUrl } from "#/lib/pdfjs";
@@ -47,7 +49,7 @@ export function songViewStore(songVersionId: string): ViewStore {
   };
 }
 
-/** How a player reads a song, chosen for it or else their default: its chart, its chord grid (issue #238), its words (issue #416), or one of its PDFs - the chart when it has none. */
+/** How a player reads a song, chosen for it or else their default: its chart, its chord grid (issue #238), its words (issue #416), its sheet music (issue #1043), or one of its PDFs - the chart when it has none. */
 export interface ReadingView {
   pdfs: Attachment[];
   /** The PDF shown; null: the chart or the grid. */
@@ -60,9 +62,15 @@ export interface ReadingView {
   words: boolean;
   /** What a drummer needs (issue #107): the sections, the beat and the words, big (never with a PDF). */
   drums: boolean;
+  /** Its MusicXML files (issue #1043), where the Sheet music view is open to this player: none otherwise. */
+  sheets: Attachment[];
+  /** Read as sheet music, rather than the chart (never with a PDF, nor without a file). */
+  sheet: boolean;
   choose: (view: LiveViewValue, pdfId?: string) => void;
   /** Where to read a PDF from: its signed address online (streamed by ranges), its bytes offline. */
   source: (file: Attachment) => Promise<PdfSource>;
+  /** A file's bytes, from the API or the device. */
+  bytes: (file: Attachment) => Promise<Uint8Array>;
 }
 
 /**
@@ -86,7 +94,10 @@ export function useReadingView(songVersionId: string, attachments: Attachment[] 
       cancelled = true;
     };
   }, [songVersionId, attachments]);
-  const pdfs = pdfsOf(attachments ?? listed?.attachments ?? []);
+  const files = attachments ?? listed?.attachments ?? [];
+  const pdfs = pdfsOf(files);
+  const sheetOpen = useSheetMusicOpen();
+  const sheets = sheetOpen ? files.filter((file) => file.type === "MUSICXML") : [];
   const offline = !attachments && !!listed?.offline;
 
   const gridOpen = useBarsOpen();
@@ -113,8 +124,9 @@ export function useReadingView(songVersionId: string, attachments: Attachment[] 
 
   const wanted = choice?.view ?? defaultView;
   // Not open to them (yet): the chart, their choice kept for when it is.
-  const view = wanted === "GRID" && !gridOpen ? "CHART" : wanted;
+  const view = (wanted === "GRID" && !gridOpen) || (wanted === "SHEET" && sheets.length === 0) ? "CHART" : wanted;
   const shown = view === "PDF" ? (pdfs.find((file) => file.id === choice?.pdfId) ?? pdfs[0] ?? null) : null;
+  const bytes = async (file: Attachment) => new Uint8Array(await (await fileLoader(songVersionId, offline)(file)).arrayBuffer());
   return {
     pdfs,
     shown,
@@ -122,6 +134,8 @@ export function useReadingView(songVersionId: string, attachments: Attachment[] 
     gridOpen,
     words: view === "WORDS",
     drums: view === "DRUMS",
+    sheets,
+    sheet: view === "SHEET",
     choose: (next, pdfId) => {
       chosen.current = true;
       const change: ViewChoice = next === "PDF" ? { view: next, ...(pdfId ? { pdfId } : {}) } : { view: next };
@@ -137,8 +151,9 @@ export function useReadingView(songVersionId: string, attachments: Attachment[] 
           // No link: the whole file, downloaded, below.
         }
       }
-      return { data: new Uint8Array(await (await fileLoader(songVersionId, offline)(file)).arrayBuffer()) };
+      return { data: await bytes(file) };
     },
+    bytes,
   };
 }
 
@@ -150,7 +165,7 @@ export function useReadingView(songVersionId: string, attachments: Attachment[] 
  */
 export type ViewSwitchLook = "tabs" | "icons" | "picker";
 
-/** The Chart / Grid / Words / Drums / PDF switch - PDF when the song has one - and which PDF when there are several. */
+/** The Chart / Grid / Words / Drums / Sheet music / PDF switch - the last two when the song has one - and which PDF when there are several. */
 export function ViewSwitch({
   reading,
   look = "tabs",
@@ -165,13 +180,14 @@ export function ViewSwitch({
   extra?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const { pdfs, shown, grid, gridOpen, words, drums, choose } = reading;
+  const { pdfs, shown, grid, gridOpen, words, drums, sheets, sheet, choose } = reading;
   const onTracks = !!tracks?.shown;
   const views: { key: string; label: string; icon: LucideIcon; on: boolean; pick: () => void }[] = [
-    { key: "chart", label: t("chartView.chart"), icon: Music, on: !shown && !grid && !words && !drums && !onTracks, pick: () => choose("CHART") },
+    { key: "chart", label: t("chartView.chart"), icon: Music, on: !shown && !grid && !words && !drums && !sheet && !onTracks, pick: () => choose("CHART") },
     ...(gridOpen ? [{ key: "grid", label: t("chartView.grid"), icon: LayoutGrid, on: grid && !onTracks, pick: () => choose("GRID") }] : []),
     { key: "words", label: t("chartView.words"), icon: MicVocal, on: words && !onTracks, pick: () => choose("WORDS") },
     { key: "drums", label: t("chartView.drums"), icon: Drum, on: drums && !onTracks, pick: () => choose("DRUMS") },
+    ...(sheets.length > 0 ? [{ key: "sheet", label: t("chartView.sheet"), icon: ListMusic, on: sheet && !onTracks, pick: () => choose("SHEET") }] : []),
     ...(pdfs.length > 0 ? [{ key: "pdf", label: t("chartView.pdf"), icon: FileText, on: !!shown && !onTracks, pick: () => choose("PDF", shown?.id ?? pdfs[0]!.id) }] : []),
     ...(tracks ? [{ key: "tracks", label: t("chartView.tracks"), icon: AudioLines, on: onTracks, pick: tracks.show }] : []),
   ];
@@ -224,7 +240,7 @@ export function ViewSwitch({
             type="button"
             aria-pressed={on}
             onClick={pick}
-            className={cn("flex items-center gap-1.5 rounded-sm py-1 text-sm [&_svg]:size-4", look === "icons" ? "px-2" : "px-2.5", on ? "bg-secondary font-medium" : "text-muted-foreground hover:text-foreground")}
+            className={cn("flex items-center gap-1.5 rounded-sm py-1 text-sm whitespace-nowrap [&_svg]:size-4", look === "icons" ? "px-2" : "px-2.5", on ? "bg-secondary font-medium" : "text-muted-foreground hover:text-foreground")}
             title={look === "icons" || !on ? label : undefined}
             data-testid={`chart-view-${key}`}
           >
@@ -263,6 +279,7 @@ export function ChartOrPdf({
   grid,
   words,
   drums,
+  sheet,
   structure,
   tracks,
   overlay,
@@ -279,6 +296,8 @@ export function ChartOrPdf({
   words?: ReactNode;
   /** What a drummer needs (issue #107): its own sections and beat, so no sections bar over it. */
   drums?: ReactNode;
+  /** Its sheet music (issue #1043): the key it's played in, or without one the semitones it's moved by, and what the metronome is started as. */
+  sheet: { playedKey: string | null; steps: number; songId: string };
   /** The sections bar (issue #416), over the chart, the grid and the words. */
   structure?: ReactNode;
   /** Its parts as lanes (issue #374), where the song has stems. */
@@ -323,6 +342,8 @@ export function ChartOrPdf({
         <ViewSwitchAside.Provider value={aside}>{tracks}</ViewSwitchAside.Provider>
       ) : shown ? (
         <PdfPages key={shown.id} source={() => reading.source(shown)} name={shown.filename} className="max-sm:-mx-(--gutter)" />
+      ) : reading.sheet ? (
+        <SheetMusicView key={songVersionId} songVersionId={songVersionId} files={reading.sheets} open={reading.bytes} size={display?.settings.textSize ?? 1} {...sheet} />
       ) : reading.grid && grid ? (
         <>
           {structure}

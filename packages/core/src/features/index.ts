@@ -17,6 +17,8 @@ export const FEATURES = {
   gridView: { audience: "admins" },
   /** The backing band (issue #741): a pad and a bass playing a song's chords with the metronome in Practice - for admins while it's built. */
   backingBand: { audience: "admins" },
+  /** Sheet music (issue #1043): a song's MusicXML file shown as a view in Practice and Live - for admins while it's built. */
+  sheetMusic: { audience: "admins" },
   /** Sets' public links (issues #818, #933): making one; whoever has a link opens it. */
   phones: { audience: "admins" },
 } as const satisfies Record<string, { audience: FeatureAudience }>;
