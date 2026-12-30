@@ -7,7 +7,7 @@ A **songbook** is a collection of songs. Yours are listed under **Songbooks**, i
 
 ## Creating a songbook
 
-Choose **Create songbook** and pick its **Type**:
+Choose **Create songbook**. For a published songbook your server has a catalog of, pick it under **Start from a catalog**: its name, numbers and volumes come from the catalog, and there's only its owner left to choose (see [From a published songbook's catalog](/songbooks/#from-a-published-songbooks-catalog)). Otherwise, pick its **Type**:
 
 - **Simple** - an unordered collection; songs have no number.
 - **Numbered** - songs are numbered to match a printed edition, and numbers must be unique.
@@ -55,7 +55,7 @@ When a songbook you started should be your team's, open **Share** and, under **G
 
 In an [organisation](/organizations/), a songbook can belong to the organisation itself: everyone in it, whatever their team, opens it (unless it's [kept to some teams](/songbooks/#only-some-teams-read-it)) and reads its songs, charts and words included, and its teams put them in their sets. It is marked with the organisation's name in your songbooks.
 
-- **Making one** - an admin of the organisation chooses it as the owner in **Create songbook**.
+- **Making one** - an admin of the organisation chooses it as the owner in **Create songbook**, with or without a catalog, or on a catalog's page.
 - **Teams that edit it** - its admins open **Share** and tick the teams under **Teams that edit it**. Those teams' admins add, remove and renumber its songs, change its details and edit the charts of the organisation's songs in it; they don't delete it or share it. Everyone else in the organisation reads it.
 - **Its songs** - songs given to the organisation are its own: its admins change, delete and share them, and the admins of a team that edits a songbook they're in edit their charts. They show as **Organisation** in the Library.
 
@@ -78,6 +78,8 @@ An organisation that owns songs or songbooks can't be deleted until they're dele
 The **Songbook catalog** (**Browse catalog**) is a directory of known published songbooks: their numbers, titles, credits, keys and more - but no lyrics or chords.
 
 A catalog can list its printed volumes, the same way as a songbook's sections. Starting a songbook from it copies them; a songbook started before the catalog had them offers **Use the catalogue's volumes**.
+
+Everyone can start a songbook from a catalog: in **Create songbook**, or on the catalog's page under **Import into Songverse**. Either way, choose who owns it: you, a team, or an organisation you're an admin of.
 
 Starting a songbook from a catalog gives you every entry at once. Entries whose song isn't in your library yet are listed under **Pending entries**: **Start** one to create the song with the catalog's details filled in, then add its words and chords.
 
