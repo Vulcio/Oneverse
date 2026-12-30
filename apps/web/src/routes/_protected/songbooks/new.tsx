@@ -80,7 +80,7 @@ function NewSongbook() {
               </NativeSelect>
               <p className="text-xs text-muted-foreground">{catalog ? t("songbooks.fromCatalogHint") : t("songbooks.noCatalogHint")}</p>
               {catalog ? (
-                <Link to="/songbook-catalogs/$catalogId" params={{ catalogId: catalog.id }} className="self-start text-sm text-primary hover:underline">
+                <Link to="/songbook-catalogs/$catalogId" params={{ catalogId: catalog.id }} className="self-start text-sm text-primary underline underline-offset-4">
                   {t("songbooks.seeCatalog")}
                 </Link>
               ) : null}
