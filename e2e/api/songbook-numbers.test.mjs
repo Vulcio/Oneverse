@@ -85,7 +85,27 @@ check("and a catalogue made from the file has them", copy.status === 201 && same
 const after = await api(admin, "POST", "/songbooks/import-from-catalog", { catalogId: catalog.id });
 r = await call(admin, "GET", `/songbooks/${after.id}`);
 check("a songbook imported from it gets its volumes", same(r.body.sections, volumes) && !r.body.catalogSections);
-r = await call(admin, "GET", `/songbooks/${before.id}`);
-check("one imported before is offered them, not changed", !r.body.sections && same(r.body.catalogSections, volumes));
+// --- a songbook follows its catalogue's volumes until it has its own (issue #1069)
+const readBook = async (id) => (await call(admin, "GET", `/songbooks/${id}`)).body;
+let follower = await readBook(before.id);
+check("one imported before the catalogue had them follows them too", same(follower.sections, volumes) && follower.followsCatalogSections && !follower.catalogSections, JSON.stringify(follower.sections));
+const mine = [{ label: `M${abbr}`, start: 1, end: 1000 }];
+await api(admin, "PATCH", `/songbooks/${before.id}`, { sections: mine });
+await api(admin, "PATCH", `/songbook-catalogs/${catalog.id}`, { sections: growing });
+follower = await readBook(before.id);
+check("one with its own keeps them, and is offered the catalogue's", same(follower.sections, mine) && !follower.followsCatalogSections && same(follower.catalogSections, growing));
+follower = await readBook(after.id);
+check("one without follows the catalogue's change", same(follower.sections, growing) && follower.followsCatalogSections);
+await api(admin, "PATCH", `/songbooks/${before.id}`, { sections: growing });
+await api(admin, "PATCH", `/songbook-catalogs/${catalog.id}`, { sections: volumes });
+follower = await readBook(before.id);
+check("taking the catalogue's follows them again", same(follower.sections, volumes) && follower.followsCatalogSections);
+await api(admin, "PATCH", `/songbooks/${before.id}`, { sections: mine });
+await api(admin, "PATCH", `/songbooks/${before.id}`, { sections: [] });
+follower = await readBook(before.id);
+check("so does removing all its own", same(follower.sections, volumes) && follower.followsCatalogSections);
+await api(admin, "PATCH", `/songbooks/${before.id}`, { sections: mine });
+await call(admin, "DELETE", `/songbook-catalogs/${catalog.id}`);
+check("a deleted catalogue leaves its volumes to who followed them", same((await readBook(after.id)).sections, volumes) && same((await readBook(before.id)).sections, mine));
 
 finish();

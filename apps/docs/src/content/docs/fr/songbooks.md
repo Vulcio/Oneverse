@@ -77,7 +77,7 @@ Une organisation qui possède des chants ou des recueils ne peut pas être suppr
 
 Le **Catalogue de recueils** (**Parcourir le catalogue**) est un annuaire de recueils publiés : numéros, titres, crédits, tonalités et plus - mais ni paroles ni accords.
 
-Un catalogue peut indiquer ses volumes imprimés, comme les sections d'un recueil. Commencer un recueil à partir de lui les copie ; un recueil commencé avant que le catalogue les ait propose **Utiliser les volumes du catalogue**.
+Un catalogue peut indiquer ses volumes imprimés, comme les sections d'un recueil. Un recueil commencé à partir de lui les suit : quand les volumes du catalogue changent, ceux du recueil aussi. Si vous les modifiez dans le recueil, il garde les siens ; **Utiliser les volumes du catalogue** lui fait suivre à nouveau le catalogue.
 
 Commencer un recueil à partir d'un catalogue vous donne toutes ses entrées d'un coup. Celles dont le chant n'est pas encore dans votre bibliothèque sont listées dans **Entrées en attente** : **Démarrer** l'une d'elles crée le chant avec les détails du catalogue, puis vous ajoutez paroles et accords.
 

@@ -4254,6 +4254,7 @@ const en = {
     entriesCount_one: "{{count}} entry",
     entriesCount_other: "{{count}} entries",
     catalogSections: "The catalogue's volumes: {{sections}}.",
+    followsCatalogSections: "The catalogue's volumes. They follow its changes until you change them here.",
     useCatalogSections: "Use the catalogue's volumes",
     title: "Songbooks",
     browseCatalog: "Browse catalog",
@@ -4386,7 +4387,7 @@ const en = {
     bulkUploadSkipped: "Skipped (not matched): {{files}}",
   },
   songbookCatalog: {
-    sectionsHint: "The printed volumes and the numbers in each. They're copied into songbooks imported from this catalogue, and shown with a song's number: JEM 855 · JEM3.",
+    sectionsHint: "The printed volumes and the numbers in each. Songbooks imported from this catalogue follow them, and shown with a song's number: JEM 855 · JEM3.",
     title: "Songbook catalog",
     description: "A directory of known published songbooks - bibliographic info only, no lyrics or chords.",
     createCatalog: "Add a catalog",

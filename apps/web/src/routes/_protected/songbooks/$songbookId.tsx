@@ -462,9 +462,14 @@ function SongbookDetail() {
             />
           ) : null}
           {isNumbered ? (
-            <SectionsEditor sections={sections} canEdit={canEdit} onSave={saveSections}>
+            <SectionsEditor
+              sections={sections}
+              canEdit={canEdit}
+              description={songbook.followsCatalogSections ? t("songbooks.followsCatalogSections") : undefined}
+              onSave={saveSections}
+            >
               {canEdit && songbook.catalogSections?.length ? (
-                // The catalogue's printed volumes differ: offered, never applied silently (issue #55).
+                // The catalogue's printed volumes differ: offered, as this songbook has its own (issue #55).
                 <div className="flex flex-wrap items-center gap-3 rounded-md bg-muted px-3 py-2 text-sm">
                   <span className="text-muted-foreground">
                     {t("songbooks.catalogSections", { sections: songbook.catalogSections.map((section) => `${section.label} (${sectionRange(section)})`).join(", ") })}
