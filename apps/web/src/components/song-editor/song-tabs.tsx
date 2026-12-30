@@ -4,6 +4,7 @@ import { Download, FileAudio, Lock, LockOpen, Mic, Trash2, Upload } from "lucide
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AttachmentThumbnail } from "#/components/attachment-thumbnail";
+import { SheetConversionLine, useSheetConversions } from "#/components/sheet-conversion";
 import { SheetReportLine } from "#/components/sheet-report";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
@@ -114,6 +115,8 @@ export function AttachmentsTab({
 
   // Splitting a recording into stems on the Demucs server (issue #63), for who's allowed to.
   const separation = useStemSeparations(songVersionId, kind === "audio");
+  // A PDF made into sheet music there (issue #1062).
+  const conversions = useSheetConversions(songVersionId, kind === "files" && attachments.some((attachment) => attachment.type === "PDF"));
   // The times Sonic was asked to listen again (issue #452) aren't separations: they're shown on their stems.
   const allSeparations = separation.state?.separations ?? [];
   const separations = allSeparations.filter((item) => !item.analysisOnly);
@@ -219,6 +222,7 @@ export function AttachmentsTab({
         </div>
       ) : null}
       {attachment.sheetReport ? <SheetReportLine songVersionId={songVersionId} attachment={attachment} /> : null}
+      {attachment.type === "PDF" ? <SheetConversionLine attachment={attachment} files={attachments} conversions={conversions} /> : null}
       {kind === "files" ? <PrintedFileFields attachment={attachment} songKey={songKey} busy={busyId !== null} onChange={(change) => void update([attachment], change)} /> : null}
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-testid="file-visibility">
         {attachment.canChangeVisibility ? (

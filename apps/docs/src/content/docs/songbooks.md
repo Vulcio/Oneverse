@@ -133,6 +133,16 @@ Each ChordPro file becomes its song's chart, and the file is kept with the song.
 - the site's address and "key change" comments are left out;
 - chords are read as French books spell them too (`G7maj`, `C7M`, `F#d`, `A4`, `F9/6`).
 
+### Making sheet music from a PDF
+
+<div data-audience="admin">
+
+When the Songverse Sonic server a song uses has the sheet music converter (see [Your own server](/sonic/#sheet-music-from-pdfs)), each PDF in the song's **Files** has **Make sheet music**, for whoever can edit the song and has [Sheet music](/library/#sheet-music). It reads the PDF's notes, words and chords, with the song's chart to help it spell them, and adds a MusicXML file with its places to check. You can leave the page meanwhile: it takes from a few seconds, for a PDF made by a music program, to a few minutes, for a scanned one.
+
+When it can't be converted, the reason is given, with **Try again**. When the converter has improved since a sheet was made, **Convert again** makes a new one in its place. A sheet you corrected or marked as checked is kept, and the new one is put beside it.
+
+</div>
+
 ### Checking a converted sheet
 
 <div data-audience="admin">

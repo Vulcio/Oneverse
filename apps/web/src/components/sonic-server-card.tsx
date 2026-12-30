@@ -69,7 +69,7 @@ export function SonicServerCard({ owner }: { owner: SonicServerOwnerRef }) {
 
   const testResult = (result: StemSeparationTest) =>
     result.ok
-      ? `${t("sonicServer.testOk", { service: typeof result.health.service === "string" ? result.health.service : "Sonic", version: result.version ?? "", models: result.models.models.join(", ") })}${result.beats === false ? ` ${t("sonicServer.noBeats")}` : ""}`
+      ? `${t("sonicServer.testOk", { service: typeof result.health.service === "string" ? result.health.service : "Sonic", version: result.version ?? "", models: result.models.models.join(", ") })}${result.beats === false ? ` ${t("sonicServer.noBeats")}` : ""}${result.converter ? `. ${t("admin.stemTestConverter", { version: result.converter })}` : ""}`
       : t("admin.stemTestFailed", { error: result.error });
 
   return (

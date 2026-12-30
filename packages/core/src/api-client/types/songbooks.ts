@@ -167,6 +167,12 @@ export interface SongbookSheets {
   songs: { songVersionId: string; entryCode: string | null; title: string; attachmentId: string; filename: string; places: number }[];
 }
 
+/** A song's PDFs made into sheet music by a Sonic server (issue #1062): its converter's version, null without one, and each PDF's last conversion. */
+export interface SheetConversions {
+  converterVersion: string | null;
+  conversions: { id: string; sourceAttachmentId: string; status: "QUEUED" | "SUBMITTED" | "COMPLETED" | "FAILED"; error: string | null }[];
+}
+
 export type UpdateSongbookInput = UpdateSongbookRequest;
 
 /** Every field of the catalogue file format (see songbook-catalog-format), plus where "Original song" points. */

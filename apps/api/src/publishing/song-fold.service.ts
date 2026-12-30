@@ -156,6 +156,8 @@ export class SongFoldService {
     await tx.songLink.updateMany({ where: { songVersionId: songId }, data: { songVersionId: target.id } });
     // Its stem separations follow the files they made: an HQ pass still to come lands in the song they're in now.
     await tx.stemSeparation.updateMany({ where: { songVersionId: songId }, data: { songVersionId: target.id } });
+    // And its PDFs being made into sheet music (issue #1062).
+    await tx.sheetConversion.updateMany({ where: { songVersionId: songId }, data: { songVersionId: target.id } });
   }
 
   /** Its image (#85) when the catalogue song has none, people's favorites, Quick selections and views (#81, #334), and its tags. */

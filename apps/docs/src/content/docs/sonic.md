@@ -18,15 +18,24 @@ docker run -d --name sonic --restart unless-stopped -p 8000:8000 \
   -e DEMUX_API_KEY="$(openssl rand -hex 32)" \
   -e DEMUX_PRELOAD_MODELS="htdemucs htdemucs_ft" \
   -v sonic-data:/var/lib/demucs-api \
-  ghcr.io/bricedupuy/songverse-sonic:latest
+  ghcr.io/vulcio/songverse-sonic:latest
 ```
 
 - **Its API key**, to paste into Songverse: `docker exec sonic printenv DEMUX_API_KEY`.
-- **With an NVIDIA graphics card:** the `ghcr.io/bricedupuy/songverse-sonic:cuda` image, with `--gpus all` (the NVIDIA container toolkit must be installed). Without a usable card, it says so in its log and uses the processor.
+- **With an NVIDIA graphics card:** the `ghcr.io/vulcio/songverse-sonic:cuda` image, with `--gpus all` (the NVIDIA container toolkit must be installed). Without a usable card, it says so in its log and uses the processor.
 - **Docker Compose:** the repository has a `docker-compose.yml` and a `.env.example` to copy.
 - **Updating:** `docker pull` the image and create the container again; the jobs and models stay in the `sonic-data` volume.
 
 Every setting is in the [Songverse Sonic repository](https://github.com/Vulcio/songverse-sonic).
+
+## Sheet music from PDFs
+
+Songverse Sonic (1.12 or newer) can also make sheet music from a song's PDF (see [Making sheet music from a PDF](/songbooks/#making-sheet-music-from-a-pdf)). The converter is a second program that runs beside it, and is off until you add it:
+
+- **With Docker Compose:** set `DEMUX_SCORES_URL=http://scores:8001` in `.env`, then `docker compose --profile cpu --profile scores up -d` (`gpu` instead of `cpu` with a graphics card).
+- **Otherwise:** run the `ghcr.io/vulcio/songverse-sonic-scores:latest` image where Songverse Sonic can reach it, and set `DEMUX_SCORES_URL` to its address, with the same long random key in `DEMUX_SCORES_KEY` and in the image's `SCORES_KEY`. Only Songverse Sonic needs to reach it: don't open it to the internet.
+
+It uses the processor, and converts one PDF at a time. **Test connection** then says its version: **Sheet music converter: version 14**.
 
 ## On Proxmox
 

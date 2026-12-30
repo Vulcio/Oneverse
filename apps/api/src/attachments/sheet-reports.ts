@@ -31,9 +31,10 @@ type StoredFile = { storageKey: string; storedInOrganizationId: string | null };
  * aren't added twice; a newer conversion takes the place of the one the
  * converter made before, unless someone corrected or checked that one. A file
  * that came without a report is someone's own: never replaced.
+ * `beside`: when it can't take that one's place, it's kept under this name instead (issue #1062).
  * Answers whether the file is on the song, and the stored files it may have left unused.
  */
-export async function keepSheet(client: PrismaClient, file: Prisma.AttachmentUncheckedCreateInput, report: SheetReport | null): Promise<{ kept: boolean; unused: StoredFile[] }> {
+export async function keepSheet(client: PrismaClient, file: Prisma.AttachmentUncheckedCreateInput, report: SheetReport | null, beside?: string): Promise<{ kept: boolean; unused: StoredFile[] }> {
   return client.$transaction(async (tx) => {
     const sheets = await tx.attachment.findMany({
       where: { songVersionId: file.songVersionId, type: "MUSICXML", OR: [{ storageKey: file.storageKey }, { filename: { equals: file.filename, mode: "insensitive" } }] },
@@ -51,7 +52,9 @@ export async function keepSheet(client: PrismaClient, file: Prisma.AttachmentUnc
     const earlier = report ? sheets.filter((sheet) => sheet.sheetReport) : [];
     const byHand = !!report && (report.corrected || report.checked);
     if (!byHand && earlier.some((sheet) => sheet.sheetReport!.corrected || sheet.sheetReport!.checked)) {
-      return { kept: false, unused: [{ storageKey: file.storageKey, storedInOrganizationId: null }] };
+      if (!beside || !report) return { kept: false, unused: [{ storageKey: file.storageKey, storedInOrganizationId: file.storedInOrganizationId ?? null }] };
+      await tx.attachment.create({ data: { ...file, filename: beside, sheetReport: { create: sheetReportData(report) } } satisfies Prisma.AttachmentUncheckedCreateInput });
+      return { kept: true, unused: [] };
     }
     const [last] = earlier;
     await tx.attachment.create({

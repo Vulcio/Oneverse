@@ -157,7 +157,7 @@ function AdminStemSeparationPage() {
             </Button>
             {test ? (
               <span className={test.ok ? "text-sm text-muted-foreground" : "text-sm text-destructive"} data-testid="stem-test-result">
-                {test.ok ? t("admin.stemTestOk", { models: test.models.models.join(", ") }) : t("admin.stemTestFailed", { error: test.error })}
+                {test.ok ? `${t("admin.stemTestOk", { models: test.models.models.join(", ") })}${test.converter ? `. ${t("admin.stemTestConverter", { version: test.converter })}` : ""}` : t("admin.stemTestFailed", { error: test.error })}
               </span>
             ) : null}
           </div>

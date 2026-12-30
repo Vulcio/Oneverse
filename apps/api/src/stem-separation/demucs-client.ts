@@ -208,7 +208,7 @@ export function getDemucsJob(settings: Configured, jobId: string): Promise<Demuc
 }
 
 /** A result file, from the configured address whatever origin its download_url names (behind a proxy, its public one). */
-export async function downloadDemucsFile(settings: Configured, file: DemucsFile): Promise<Buffer> {
+export async function downloadDemucsFile(settings: Configured, file: DemucsFile, folder: "jobs" | "scores" = "jobs", max = MAX_STEM_BYTES): Promise<Buffer> {
   const { apiUrl, apiKey } = configured(settings);
   let path: string;
   try {
@@ -216,10 +216,37 @@ export async function downloadDemucsFile(settings: Configured, file: DemucsFile)
   } catch {
     throw new DemucsError(`A file with an address that isn't one: ${file.download_url}`);
   }
-  if (!path.startsWith("/api/v1/jobs/")) throw new DemucsError(`A file somewhere unexpected: ${path}`);
+  if (!path.startsWith(`/api/v1/${folder}/`)) throw new DemucsError(`A file somewhere unexpected: ${path}`);
   const response = await send(settings, `${apiUrl}${path}`, { headers: { "X-API-Key": apiKey } }, TRANSFER_TIMEOUT_MS).catch((error: unknown) => {
     throw new DemucsError(`${file.name} couldn't be downloaded: ${error instanceof Error ? error.message : String(error)}`);
   });
   if (!response.ok || !response.body) throw new DemucsError(`${file.name} couldn't be downloaded: ${response.status}`, response.status);
-  return readBody(response, MAX_STEM_BYTES, file.name);
+  return readBody(response, max, file.name);
+}
+
+/** A PDF made into sheet music (API 1.12, issue #1062). */
+export interface SonicScore {
+  id: string;
+  status: "queued" | "processing" | "completed" | "failed" | string;
+  error?: string | null;
+  files?: DemucsFile[];
+}
+
+/** The version of the server's sheet music converter, from its health; null when it has none, or it doesn't answer. */
+export function converterVersion(health: Record<string, unknown>): string | null {
+  const scores = health.scores as { available?: unknown; converter?: { version?: unknown } | null } | undefined;
+  const version = scores?.available === true ? scores.converter?.version : null;
+  return typeof version === "number" || typeof version === "string" ? String(version) : null;
+}
+
+/** A PDF sent to be made into sheet music, with the song's ChordPro to correct what's read on a scanned one. */
+export function submitScore(settings: Configured, pdf: Buffer, filename: string, chordpro: string | null): Promise<SonicScore> {
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), filename);
+  if (chordpro) form.append("chordpro", chordpro);
+  return call<SonicScore>(settings, "/api/v1/scores", { method: "POST", body: form }, TRANSFER_TIMEOUT_MS);
+}
+
+export function getScore(settings: Configured, scoreId: string): Promise<SonicScore> {
+  return call<SonicScore>(settings, `/api/v1/scores/${encodeURIComponent(scoreId)}`);
 }

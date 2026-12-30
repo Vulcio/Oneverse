@@ -18,15 +18,24 @@ docker run -d --name sonic --restart unless-stopped -p 8000:8000 \
   -e DEMUX_API_KEY="$(openssl rand -hex 32)" \
   -e DEMUX_PRELOAD_MODELS="htdemucs htdemucs_ft" \
   -v sonic-data:/var/lib/demucs-api \
-  ghcr.io/bricedupuy/songverse-sonic:latest
+  ghcr.io/vulcio/songverse-sonic:latest
 ```
 
 - **Sa clé d'API**, à coller dans Songverse : `docker exec sonic printenv DEMUX_API_KEY`.
-- **Avec une carte graphique NVIDIA :** l'image `ghcr.io/bricedupuy/songverse-sonic:cuda`, avec `--gpus all` (le NVIDIA container toolkit doit être installé). Sans carte utilisable, il le dit dans son journal et utilise le processeur.
+- **Avec une carte graphique NVIDIA :** l'image `ghcr.io/vulcio/songverse-sonic:cuda`, avec `--gpus all` (le NVIDIA container toolkit doit être installé). Sans carte utilisable, il le dit dans son journal et utilise le processeur.
 - **Docker Compose :** le dépôt contient un `docker-compose.yml` et un `.env.example` à copier.
 - **Mettre à jour :** `docker pull` l'image et recréer le conteneur ; les tâches et les modèles restent dans le volume `sonic-data`.
 
 Tous les réglages sont dans le [dépôt de Songverse Sonic](https://github.com/Vulcio/songverse-sonic).
+
+## Des partitions à partir de PDF
+
+Songverse Sonic (1.12 ou plus récent) peut aussi créer une partition à partir du PDF d'un chant (voir [Créer une partition à partir d'un PDF](/fr/songbooks/#créer-une-partition-à-partir-dun-pdf)). Le convertisseur est un second programme, qui tourne à côté, et il est désactivé tant que vous ne l'ajoutez pas :
+
+- **Avec Docker Compose :** mettez `DEMUX_SCORES_URL=http://scores:8001` dans `.env`, puis `docker compose --profile cpu --profile scores up -d` (`gpu` au lieu de `cpu` avec une carte graphique).
+- **Autrement :** lancez l'image `ghcr.io/vulcio/songverse-sonic-scores:latest` là où Songverse Sonic peut la joindre, et mettez son adresse dans `DEMUX_SCORES_URL`, avec la même longue clé au hasard dans `DEMUX_SCORES_KEY` et dans `SCORES_KEY` de l'image. Seul Songverse Sonic doit la joindre : ne l'ouvrez pas à internet.
+
+Il utilise le processeur, et convertit un PDF à la fois. **Tester la connexion** donne ensuite sa version : **Convertisseur de partitions : version 14**.
 
 ## Sur Proxmox
 

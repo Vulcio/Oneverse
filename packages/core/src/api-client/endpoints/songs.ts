@@ -1,3 +1,4 @@
+import type { SheetConversions } from "../types/songbooks.js";
 import type { ArrangementDocumentV2, ChartPreferences } from "../../schemas/arrangement-document-v2.js";
 import type { WaveformWire } from "../../waveform/index.js";
 import type { MetadataMatch } from "../../schemas/metadata.js";
@@ -378,6 +379,9 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
     analyseRecording: (songVersionId: string, attachmentId: string, hints: AnalyseRecordingRequest) =>
       request<StemSeparation>(`/song-versions/${songVersionId}/attachments/${attachmentId}/analyse`, { method: "POST", body: JSON.stringify(hints) }),
     retryStemSeparation: (separationId: string) => request<void>(`/stem-separations/${separationId}/retry`, { method: "POST" }),
+    listSheetConversions: (songVersionId: string) => request<SheetConversions>(`/song-versions/${songVersionId}/sheet-conversions`),
+    makeSheetMusic: (songVersionId: string, attachmentId: string) =>
+      request<SheetConversions>(`/song-versions/${songVersionId}/attachments/${attachmentId}/sheet-conversion`, { method: "POST" }),
     /** The instruments an admin added (issue #166), for everyone's pickers and badges. */
     listCustomInstruments: () => request<CustomInstrument[]>("/instruments"),
     /** Find chords (issue #157): whether there's anywhere to look, the search, a chosen song's chart. */

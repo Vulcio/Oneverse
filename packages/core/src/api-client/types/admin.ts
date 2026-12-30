@@ -69,6 +69,8 @@ export type StemSeparationTest =
       /** Its API's version (Sonic 1.6 and later say it), and whether it finds beats and bars (1.5 and later); null when it doesn't say. */
       version: string | null;
       beats: boolean | null;
+      /** Its sheet music converter's version (issue #1062); null without one. */
+      converter: string | null;
     }
   | { ok: false; error: string };
 

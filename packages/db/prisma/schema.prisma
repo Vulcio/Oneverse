@@ -376,6 +376,7 @@ model User {
   midiConfigs               UserArrangementMidi[]
   ownedTags                 Tag[]
   stemSeparations           StemSeparation[]
+  sheetConversions          SheetConversion[]
   roleAssignments           RoleAssignment[]
   // Their own screens (issue #186), and those they put a set on (issue #222).
   screens                   Screen[]
@@ -391,7 +392,7 @@ model User {
   // The links they sent speakers to send files with (issue #526).
   speakerLinksSent          TeamEventUploadLink[]
   deckRevisions             DeckRevision[]
-  savedDecks                Deck[]                @relation("DeckSavedBy")
+  savedDecks                Deck[]                   @relation("DeckSavedBy")
   ownedQuizzes              Quiz[]                   @relation("QuizOwnerUser")
   quizRevisions             QuizRevision[]
   quizFiles                 QuizFile[]               @relation("QuizFileUploader")
@@ -1422,6 +1423,7 @@ model SongVersion {
   contributors      VersionContributor[]
   attachments       Attachment[]
   stemSeparations   StemSeparation[]
+  sheetConversions  SheetConversion[]
   arrangements      Arrangement[]
   chartPreferences  ChartPreference[]
   chordShapeChoices ChordShapeChoice[]
@@ -3719,9 +3721,10 @@ model SonicServer {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  team         Team?            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  organization Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  separations  StemSeparation[]
+  team             Team?             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  organization     Organization?     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  separations      StemSeparation[]
+  sheetConversions SheetConversion[]
 }
 
 enum StemSeparationStatus {
@@ -3780,6 +3783,40 @@ model StemSeparation {
   @@index([songVersionId])
   @@index([requestedByUserId, createdAt])
   @@index([jobId])
+  @@index([sonicServerId])
+}
+
+enum SheetConversionStatus {
+  QUEUED // waiting for the Worker to send it
+  SUBMITTED // at the Sonic server
+  COMPLETED
+  FAILED
+}
+
+// A song's PDF made into sheet music by a Sonic server (issue #1062): its
+// sheet, once in, is a file of the song with the converter's report.
+model SheetConversion {
+  id                 String                @id @default(cuid())
+  songVersionId      String
+  // The PDF (no foreign key: the sheet stays if it goes), and its name then.
+  sourceAttachmentId String
+  sourceFilename     String
+  requestedByUserId  String?
+  status             SheetConversionStatus @default(QUEUED)
+  // Its job at the server it went to; a team's or an organisation's own, else the instance's, as for StemSeparation.
+  jobId              String?
+  sonicServerId      String?
+  ownServer          Boolean               @default(false)
+  error              String?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  songVersion SongVersion  @relation(fields: [songVersionId], references: [id], onDelete: Cascade)
+  requestedBy User?        @relation(fields: [requestedByUserId], references: [id], onDelete: SetNull)
+  sonicServer SonicServer? @relation(fields: [sonicServerId], references: [id], onDelete: SetNull)
+
+  @@index([songVersionId, createdAt])
+  @@index([requestedByUserId])
   @@index([sonicServerId])
 }
 

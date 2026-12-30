@@ -11,7 +11,7 @@ import type { AuthenticatedUser } from "../common/types/authenticated-request.js
 import { zodDto } from "../common/zod-validation.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
-import { testDemucs } from "./demucs-client.js";
+import { converterVersion, testDemucs } from "./demucs-client.js";
 import { listSonicServers, ownServersPolicy, removeSonicServer, saveSonicServer, SonicServerInputError, sonicServerSummary, type SonicServerOwner } from "./sonic-servers.js";
 import { StemSeparationService } from "./stem-separation.service.js";
 import { clearStemSeparationSettings, getEffectiveStemSeparationSettings, getStemSeparationSummary, saveStemSeparationSettings } from "./stem-separation-settings.js";
@@ -21,13 +21,13 @@ class AnalyseRecordingDto extends zodDto(AnalyseRecordingSchema) {}
 class SaveStemSeparationSettingsDto extends zodDto(SaveStemSeparationSettingsSchema) {}
 class SaveSonicServerDto extends zodDto(SaveSonicServerSchema) {}
 
-/** Test connection: its health (what it is, its version), what it offers, with the key; whether it finds beats and bars (API 1.5, issue #299). */
+/** Test connection: its health (what it is, its version), what it offers, with the key; whether it finds beats and bars (API 1.5, issue #299), and its sheet music converter's version, if it has one (issue #1062). */
 async function testServer(settings: Parameters<typeof testDemucs>[0]) {
   try {
     const result = await testDemucs(settings);
     const version = typeof result.health.version === "string" ? result.health.version : null;
     const [major = 0, minor = 0] = (version ?? "").split(".").map(Number);
-    return { ok: true as const, ...result, version, beats: version ? major > 1 || (major === 1 && minor >= 5) : null };
+    return { ok: true as const, ...result, version, beats: version ? major > 1 || (major === 1 && minor >= 5) : null, converter: converterVersion(result.health) };
   } catch (error) {
     return { ok: false as const, error: error instanceof Error ? error.message : String(error) };
   }

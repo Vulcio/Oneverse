@@ -79,6 +79,8 @@ export async function startFakeDemucs({ port = FAKE_DEMUCS_PORT, key = FAKE_DEMU
   const analysis = { next: null };
   /** What its health says its analysis offers: a suite can turn hints off, as a server before 1.11 would. */
   const offers = { analysis_only: true, hints: true, alternatives: true };
+  /** Its sheet music converter (API 1.12, issue #1062): a suite gives its version (null: none), and what it makes of a PDF. */
+  const scores = { version: null, make: null, received: [], jobs: new Map() };
   let next = 1;
 
   const stage = (job, quality) => {
@@ -113,7 +115,7 @@ export async function startFakeDemucs({ port = FAKE_DEMUCS_PORT, key = FAKE_DEMU
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(body));
     };
-    if (url.pathname === "/api/v1/health") return json(200, { status: "ok", service: "songverse-sonic", version: "1.11.0", queue_depth: 0, default_model: "htdemucs", hq_default_model: "htdemucs_ft", allowed_devices: ["cpu"], analysis: { enabled: true, ...offers } });
+    if (url.pathname === "/api/v1/health") return json(200, { status: "ok", service: "songverse-sonic", version: "1.11.0", queue_depth: 0, default_model: "htdemucs", hq_default_model: "htdemucs_ft", allowed_devices: ["cpu"], analysis: { enabled: true, ...offers }, scores: { enabled: scores.version !== null, available: scores.version !== null, converter: scores.version === null ? null : { name: "jem2xml", version: scores.version } } });
     if (req.headers["x-api-key"] !== key) return json(401, { detail: "Invalid API key" });
     if (url.pathname === "/api/v1/models") return json(200, { models: Object.keys(STEMS), default: "htdemucs", hq_default: "htdemucs_ft", devices: ["cpu"], default_device: "cpu" });
     if (url.pathname === "/api/v1/jobs" && req.method === "POST") {
@@ -150,6 +152,29 @@ export async function startFakeDemucs({ port = FAKE_DEMUCS_PORT, key = FAKE_DEMU
       }, 300);
       return;
     }
+    if (url.pathname === "/api/v1/scores" && req.method === "POST") {
+      const form = await new Request(url, { method: "POST", headers: req.headers, body: req, duplex: "half" }).formData();
+      const id = `score-${next++}`;
+      const sent = { id, filename: form.get("file").name, pdf: Buffer.from(await form.get("file").arrayBuffer()), chordpro: form.get("chordpro") };
+      scores.received.push(sent);
+      const score = { id, status: "queued", error: null, files: {} };
+      scores.jobs.set(id, score);
+      json(202, { id, status: "queued", error: null, files: [] });
+      // Done in a moment: its files, or why there are none.
+      setTimeout(() => {
+        const made = scores.make(sent);
+        if (made.error) Object.assign(score, { status: "failed", error: made.error });
+        else Object.assign(score, { status: "completed", files: { "score.musicxml": made.musicxml, "review.json": JSON.stringify(made.review) } });
+      }, 1500);
+      return;
+    }
+    const scorePath = /^\/api\/v1\/scores\/([^/]+)(?:\/files\/([^/]+))?$/.exec(url.pathname);
+    if (scorePath) {
+      const score = scores.jobs.get(scorePath[1]);
+      if (!score || (scorePath[2] && !score.files[scorePath[2]])) return json(404, { detail: "Not found" });
+      if (scorePath[2]) return res.end(score.files[scorePath[2]]);
+      return json(200, { id: score.id, status: score.status, error: score.error, files: Object.keys(score.files).map((name) => ({ name, download_url: `${PUBLIC_ORIGIN}/api/v1/scores/${score.id}/files/${name}` })) });
+    }
     const files = /^\/api\/v1\/jobs\/([^/]+)\/files\/(fast|hq)\/([^/]+)\.wav$/.exec(url.pathname);
     if (files) {
       const job = jobs.get(files[1]);
@@ -174,6 +199,7 @@ export async function startFakeDemucs({ port = FAKE_DEMUCS_PORT, key = FAKE_DEMU
     webhooks,
     analysis,
     offers,
+    scores,
     /** The HQ pass done, as the night would. */
     async completeHq(jobId, { fail = false } = {}) {
       const job = jobs.get(jobId);
