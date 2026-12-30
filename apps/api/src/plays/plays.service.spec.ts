@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { foldText, songbookNumber } from "./plays.service.js";
+import { foldText, songbookNumber } from "./play-rows.js";
 
 describe("foldText (issue #1028): an imported title matched as the person wrote it", () => {
   it("ignores accents, case and punctuation", () => {
