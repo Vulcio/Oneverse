@@ -22,6 +22,7 @@
     "song-provider-api": "tsc -p tsconfig.json && node scripts/song-provider-api.mjs"
   },
   "dependencies": {
+    "fflate": "0.8.4",
     "libphonenumber-js": "^1.13.19",
     "nanoid": "^5.1.16",
     "postcode-validator": "^3.15.1",

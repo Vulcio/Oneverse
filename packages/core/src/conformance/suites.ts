@@ -37,6 +37,9 @@ import { formatTimer, orderScreenSets, pickDaySet, timerColors, lyricSlides, lyr
 import { captionsAt, readCaptions } from "../slides/captions.js";
 import { playedAudio, type VideoTracks } from "../slides/video-tracks.js";
 import { deckColor, deckFileIds, deckListMarkers, deckSlideLines, deckSlideName, deckSlides, readDeckDocument, type DeckParagraph } from "../slides/index.js";
+import { readSheetMusic } from "../sheet-music/read.js";
+import { fitVoices, writeSheetMusic, type SheetChoice } from "../sheet-music/arrange.js";
+import { HYMN, TWO_VOICES, signs } from "./sheets.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
 import { findBibleBook } from "../scriptures/books.js";
@@ -4347,6 +4350,66 @@ export const CONFORMANCE: ConformanceArea[] = [
         cases: [
           { name: "a language and instruments", args: [{ locale: "fr", instruments: ["DRUMS", "HARP"] }] },
           { name: "a language that isn't offered", args: [{ locale: "de" }] },
+        ],
+      },
+    },
+  },
+  {
+    area: "sheet-music",
+    about: "MusicXML scores (issue #1042): the voices and bars in one, the order its bars are played in, and the score written again for what someone chose to read.",
+    functions: {
+      readSheetMusic: {
+        about: "What a file holds: its voices with their range as it sounds (MIDI), its bars in quarter notes, and the order played. null when it isn't a score.",
+        params: ["text"],
+        run: (text: string) => readSheetMusic(text)?.score ?? null,
+        cases: [
+          { name: "a hymn: once per verse, the pickup too", args: [HYMN] },
+          { name: "two voices on a staff", args: [TWO_VOICES] },
+          { name: "a page of the web", args: ["<html><body><p>Hello</p></body></html>"] },
+          { name: "cut short", args: [HYMN.slice(0, 900)] },
+          { name: "its own entities, never expanded", args: ['<!DOCTYPE x [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;">]><score-partwise><part-list><score-part id="P1"><part-name>&b;</part-name></score-part></part-list><part id="P1"><measure number="1"><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note></measure></part></score-partwise>'] },
+        ],
+      },
+      playedOrder: {
+        about: "The bars played, by place from 1, for scores whose bars hold only their signs.",
+        params: ["text"],
+        run: (text: string) => readSheetMusic(text)?.score.order.map(({ bar }) => bar + 1).join(" "),
+        cases: [
+          { name: "straight through", args: [signs("", "", "")] },
+          { name: "a repeat with no number of times", args: [signs("", "|:", "", ":|", "")] },
+          { name: "a repeat from the start, then another", args: [signs("", ":|", "", ":|")] },
+          { name: "two endings", args: [signs("|:", "", "1.", "2.", "")] },
+          { name: "three times, the first two alike", args: [signs("|:", "", "1-2.", "3.", "")] },
+          { name: "D.C. al Fine", args: [signs("", "fine", "", "D.C.")] },
+          { name: "D.S. al Coda", args: [signs("", "segno", "to coda", "", "D.S.", "coda", "")] },
+          { name: "D.C. without the repeat again, its last ending", args: [signs("|:", "1.", "2.", "", "D.C.")] },
+          { name: "D.S. from the second ending, on to the third", args: [signs("|:", "segno", "1.", "2. + D.S.", "3.", "")] },
+          { name: "a coda with a repeat of its own", args: [signs("segno", "to coda", "D.S.", "coda + |:", ":|")] },
+          { name: "D.S. without a segno goes on", args: [signs("", "D.S.", "")] },
+        ],
+      },
+      writeSheetMusic: {
+        about: "The score as MusicXML for the voices, staves, key, instrument and verse chosen.",
+        params: ["text", "choice"],
+        run: (text: string, choice: SheetChoice) => writeSheetMusic(readSheetMusic(text)!, choice),
+        cases: [
+          { name: "a hymn on two staves", args: [HYMN, {}] },
+          { name: "a staff each, up two semitones", args: [HYMN, { staves: "apart", steps: 2 }] },
+          { name: "the tenor for a clarinet: it takes the words", args: [HYMN, { voices: ["3"], instrument: "CLARINET" }] },
+          { name: "the bass alone, second verse", args: [HYMN, { voices: ["4"], verse: "2" }] },
+          { name: "the second voice alone sings with the first where it has nothing", args: [TWO_VOICES, { voices: ["1.2"] }] },
+          { name: "down a semitone: chords spelled in the new key", args: [TWO_VOICES, { steps: -1 }] },
+          { name: "each voice its staff", args: [TWO_VOICES, { staves: "apart" }] },
+        ],
+      },
+      fitVoices: {
+        about: "The octaves each voice moves by to fit an instrument; null when none fits.",
+        params: ["voices", "choice"],
+        run: fitVoices,
+        cases: [
+          { name: "a tenor and a bass for a flute", args: [[{ id: "3", name: "Ténor", part: 2, voice: null, low: 50, high: 63 }, { id: "4", name: "Basse", part: 3, voice: null, low: 41, high: 60 }], { instrument: "FLUTE" }] },
+          { name: "too wide for a horn in any octave", args: [[{ id: "1", name: "Piano", part: 0, voice: null, low: 36, high: 84 }], { instrument: "FRENCH_HORN" }] },
+          { name: "no instrument", args: [[{ id: "1", name: null, part: 0, voice: null, low: 36, high: 84 }], { steps: 3 }] },
         ],
       },
     },
