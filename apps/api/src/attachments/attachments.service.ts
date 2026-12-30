@@ -405,6 +405,12 @@ export class AttachmentsService {
     return { attachment, canChange: present(attachment, viewer, canEditSong).canChange };
   }
 
+  /** One of the song's files as the viewer gets it in the song's list. */
+  async presented(viewer: Viewer, songVersionId: string, attachmentId: string) {
+    const { attachment, canEditSong, scope } = await this.findVisible(viewer, songVersionId, attachmentId);
+    return present(attachment, viewer, canEditSong, scope);
+  }
+
   /** What the converter that made a sheet said of it (issue #1057), or 404. */
   async sheetReport(viewer: Viewer, songVersionId: string, attachmentId: string) {
     const { attachment } = await this.findVisible(viewer, songVersionId, attachmentId);

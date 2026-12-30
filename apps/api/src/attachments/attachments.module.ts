@@ -9,13 +9,14 @@ import { SongVersionsModule } from "../song-versions/song-versions.module.js";
 import { StorageModule } from "../storage/storage.module.js";
 import { AttachmentsController } from "./attachments.controller.js";
 import { AttachmentsService } from "./attachments.service.js";
+import { SheetReviewService } from "./sheet-review.service.js";
 import { FileLinksService } from "../files/file-links.service.js";
 import { FilesController } from "../files/files.controller.js";
 
 @Module({
   imports: [BullModule.registerQueue({ name: RECORDINGS_QUEUE }, { name: WAVEFORMS_QUEUE }), ImagesModule, StorageModule, SongVersionsModule],
   controllers: [AttachmentsController, FilesController],
-  providers: [AttachmentsService, FileLinksService, RecordingsProcessor, SetRecordingsScheduler, SetlistAccessService, WaveformsProcessor, WaveformsScheduler],
+  providers: [AttachmentsService, FileLinksService, RecordingsProcessor, SetRecordingsScheduler, SetlistAccessService, SheetReviewService, WaveformsProcessor, WaveformsScheduler],
   exports: [AttachmentsService],
 })
 export class AttachmentsModule {}

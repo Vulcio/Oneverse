@@ -5,6 +5,7 @@ import type { MusicBrainzWorkMatch } from "../../schemas/musicbrainz.js";
 import type { ChordContent, ChordSong } from "../../song-provider/find-chords.js";
 import type { StemPart } from "../../stems/index.js";
 import type { SectionProgression } from "../../chords/progressions.js";
+import type { CorrectSheetRequest, ReviewSheetRequest } from "../../requests/files.js";
 import type { SheetReport } from "../../sheet-report/index.js";
 import type { CuePoint } from "../../recording/cues.js";
 import type { CreateNoteRequest, UpdateNoteRequest } from "../../requests/notes.js";
@@ -130,6 +131,12 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
       request<void>(`/song-versions/${songVersionId}/attachments/${attachmentId}`, { method: "DELETE" }),
     /** What the converter that made a sheet said of it (issue #1057): 404 for a file without a report. */
     getSheetReport: (songVersionId: string, attachmentId: string) => request<SheetReport>(`/song-versions/${songVersionId}/attachments/${attachmentId}/sheet-report`),
+    /** Marks a converted sheet's places as looked at, or the whole song (issue #1054); answers its report. */
+    reviewSheet: (songVersionId: string, attachmentId: string, review: ReviewSheetRequest) =>
+      request<SheetReport>(`/song-versions/${songVersionId}/attachments/${attachmentId}/sheet-report`, { method: "PATCH", body: JSON.stringify(review) }),
+    /** Corrects a converted sheet; answers the corrected file, with an id of its own. SHEET_CHANGED (409) when someone else did meanwhile. */
+    correctSheet: (songVersionId: string, attachmentId: string, corrections: CorrectSheetRequest) =>
+      request<Attachment>(`/song-versions/${songVersionId}/attachments/${attachmentId}/sheet-corrections`, { method: "POST", body: JSON.stringify(corrections) }),
     /** The file; `onProgress` hears each chunk as it arrives (bytes so far, and the size if the server says). */
     downloadAttachment: async (
       songVersionId: string,

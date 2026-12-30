@@ -132,3 +132,18 @@ Each ChordPro file becomes its song's chart, and the file is kept with the song.
 - a `© …` line before the first section becomes the song's copyright, and the song's key comes from `{key}`, when the song doesn't have them yet;
 - the site's address and "key change" comments are left out;
 - chords are read as French books spell them too (`G7maj`, `C7M`, `F#d`, `A4`, `F9/6`).
+
+### Checking a converted sheet
+
+<div data-audience="admin">
+
+Press a song in **Converted sheet music**, or **Check against the PDF** under the sheet in the song's **Files**. The PDF is on one side and the sheet on the other (one at a time on a phone). The places to check are coloured on both, and the first one is picked.
+
+- **It's right** or **Ignore** marks the place and goes on to the next. **Check again** takes the mark back.
+- To correct it, type over a word or a chord, or press a note to change its pitch, its length or a bar line. A dash at the end of a syllable (`Sei-`) says its word goes on at the next note. Each bar says how many beats it has. **Save corrections** keeps them; until then, **Undo** takes them back.
+- Any bar can be corrected, flagged or not: press it on either side.
+- **Mark the song as checked** when you've looked it over, then **Next song** goes on with the songbook.
+
+A sheet you corrected or marked as checked is never replaced by a newer conversion. For anything bigger, download the file, change it in a music editor such as MuseScore, and add it to the song again.
+
+</div>

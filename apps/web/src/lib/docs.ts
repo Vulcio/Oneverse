@@ -5,6 +5,8 @@ const PAGES: [RegExp, string][] = [
   [/^\/library\/[^/]+\/arrangements\//, "versions"],
   // A song pulled up on its own in Live: Live is on the Sets page.
   [/^\/library\/[^/]+\/live/, "sets"],
+  // Going over a converted sheet (issue #1054), a songbook's one after the other.
+  [/^\/library\/[^/]+\/sheet-review\//, "songbooks"],
   [/^\/library\/new/, "library"],
   [/^\/library\/artists/, "library"],
   [/^\/library\/tags/, "library"],

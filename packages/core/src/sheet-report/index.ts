@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { BarsMoved } from "../sheet-music/edit.js";
 
 /**
  * The report a PDF to MusicXML converter writes beside each sheet it makes
@@ -15,6 +16,10 @@ const fraction = z.number().min(0).max(1);
 const box = z.tuple([fraction, fraction, fraction, fraction]);
 const count = z.number().int().min(0).max(100_000);
 const words = (max: number) => z.string().max(max);
+
+/** What someone made of a place to check: right as it is, left as it is, or put right (issue #1054). */
+export const PLACE_MARKS = ["right", "ignored", "corrected"] as const;
+export type PlaceMark = (typeof PLACE_MARKS)[number];
 
 const PlaceSchema = z.object({
   /** What kind of doubt it is ("bar-length", "syllables"…): an open list, the converter's. */
@@ -33,6 +38,8 @@ const PlaceSchema = z.object({
   /** The PDF's page, from 1, and where on it: left, top, width and height, as fractions of the page. */
   page: count.optional(),
   box: box.optional(),
+  /** Left out: nobody has looked at it yet. */
+  mark: z.enum(PLACE_MARKS).optional(),
 });
 
 const SheetReportSchema = z.object({
@@ -43,6 +50,8 @@ const SheetReportSchema = z.object({
   /** Someone corrected the sheet, or checked it, before it came in. */
   corrected: z.boolean().optional(),
   checked: z.boolean().optional(),
+  /** How many times the sheet was corrected in Songverse: a correction says which it was made on. */
+  revision: count.optional(),
   bars: z.array(z.object({ bar: count, page: count.optional(), box: box.optional() })).max(5000).default([]),
   places: z.array(PlaceSchema).max(2000).default([]),
 });
@@ -64,8 +73,56 @@ export function parseSheetReport(text: string): SheetReport | null {
   }
 }
 
-/** How many of its places someone should look at. */
-export const placesToCheck = (report: SheetReport): number => report.places.filter((place) => place.check).length;
+/** How many of its places someone should still look at. */
+export const placesToCheck = (report: SheetReport): number => report.places.filter((place) => place.check && !place.mark).length;
+
+/** The report with some of its places marked (or, with null, to check again), by their place in it. */
+export function markPlaces(report: SheetReport, marks: readonly { place: number; mark: PlaceMark | null }[]): SheetReport {
+  const given = new Map(marks.map(({ place, mark }) => [place, mark]));
+  return {
+    ...report,
+    places: report.places.map((place, index) => {
+      const { mark: before, ...rest } = place;
+      const mark = given.has(index) ? given.get(index) : before;
+      return mark ? { ...rest, mark } : rest;
+    }),
+  };
+}
+
+const samePlace = ({ kind, message, bar, bars, verse, page }: SheetReportPlace) => JSON.stringify([kind, message, bar, bars, verse, page]);
+
+/** A newer report of the same song, with what someone had marked in the one before: where it says the same thing of the same place. */
+export function keepMarks(before: SheetReport, report: SheetReport): SheetReport {
+  const marks = new Map(before.places.flatMap((place) => (place.mark ? [[samePlace(place), place.mark] as const] : [])));
+  return markPlaces(report, report.places.flatMap((place, index) => (!place.mark && marks.has(samePlace(place)) ? [{ place: index, mark: marks.get(samePlace(place))! }] : [])));
+}
+
+type Box = NonNullable<SheetReportPlace["box"]>;
+/** A box around both. */
+const around = (a: Box, b: Box): Box => {
+  const [left, top] = [Math.min(a[0], b[0]), Math.min(a[1], b[1])];
+  return [left, top, Math.max(a[0] + a[2], b[0] + b[2]) - left, Math.max(a[1] + a[3], b[1] + b[3]) - top];
+};
+/** On the same line of the page. */
+const sameLine = (a: Box, b: Box) => a[1] < b[1] + b[3] / 2 && b[1] < a[1] + a[3] / 2;
+
+/** The report after a bar line was put in or taken out: the bars after it are one further on, or back. */
+export function moveBars(report: SheetReport, { bar, at }: BarsMoved): SheetReport {
+  const first = (one: number) => (one > bar ? one + (at === null ? -1 : 1) : one);
+  const last = (one: number) => (at === null ? first(one) : one >= bar ? one + 1 : one);
+  const bars = report.bars.flatMap((one): SheetReport["bars"] => {
+    if (one.bar !== bar || at === null) return at === null && one.bar === bar + 1 ? [] : [{ ...one, bar: first(one.bar) }];
+    if (!one.box) return [one, { ...one, bar: bar + 1 }];
+    const [left, top, width, height] = one.box;
+    return [{ ...one, box: [left, top, width * at, height] }, { ...one, bar: bar + 1, box: [left + width * at, top, width * (1 - at), height] }];
+  });
+  const [kept, gone] = [bar, bar + 1].map((which) => report.bars.find((one) => one.bar === which));
+  return {
+    ...report,
+    bars: at === null && kept?.box && gone?.box && kept.page === gone.page && sameLine(kept.box, gone.box) ? bars.map((one) => (one.bar === bar ? { ...one, box: around(kept.box!, gone.box!) } : one)) : bars,
+    places: report.places.map((place) => ({ ...place, ...(place.bar !== undefined && { bar: first(place.bar) }), ...(place.bars && { bars: [first(place.bars[0]), last(place.bars[1])] as [number, number] }) })),
+  };
+}
 
 export const isSheetReport = (filename: string): boolean => filename.toLowerCase().endsWith(SHEET_REPORT_SUFFIX);
 
