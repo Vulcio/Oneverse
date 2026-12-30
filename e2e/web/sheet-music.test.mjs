@@ -157,7 +157,7 @@ try {
   /** The sheet's notes placed on the audio clock, and the clicks. */
   const probe = () => page.evaluate(() => ({ notes: window.songverseMetronome.band.filter((note) => note.voices), clicks: window.songverseMetronome.clicks }));
   const clear = () => page.evaluate(() => {
-    window.songverseMetronome.band.length = window.songverseMetronome.clicks.length = 0;
+    if (window.songverseMetronome) window.songverseMetronome.band.length = window.songverseMetronome.clicks.length = 0;
   });
   const near = (a, b) => Math.abs(a - b) < 0.002;
 
@@ -203,6 +203,41 @@ try {
     await page.keyboard.press("Escape");
   });
 
+  const lit = (bar, pass) => page.locator(`[data-testid="sheet-now"][data-bar="${bar}"]${pass ? `[data-pass="${pass}"]` : ""}:not([hidden])`).waitFor({ timeout: 8_000 });
+  // The middle of a bar's note on the sheet, by how far right it is: the last bar's, or one before it.
+  const noteFromRight = async (nth) => {
+    const notes = await sheet.locator(".vf-stavenote").evaluateAll((all) => all.map((note) => note.getBoundingClientRect()).map(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 })));
+    const across = [...new Set(notes.map(({ x }) => Math.round(x / 8)))].sort((a, b) => b - a);
+    return notes.find(({ x }) => Math.round(x / 8) === across[nth]);
+  };
+  const tap = async (nth) => {
+    const { x, y } = await noteFromRight(nth);
+    await page.mouse.click(x, y);
+  };
+
+  await step("Loop bars: the last bar goes round and round, its notes and the click with it, until told to go on", async () => {
+    await clear();
+    await page.getByTestId("sheet-loop").click();
+    await page.getByTestId("sheet-loop-bar").getByText("Tap the first bar to loop").waitFor();
+    await tap(0);
+    await page.getByTestId("sheet-loop-bar").getByText("now tap the last bar").waitFor();
+    await tap(0);
+    await page.getByTestId("sheet-loop-bar").getByText("Looping bars 2–2").waitFor();
+    await page.screenshot({ path: `${SP}/sheet-music-loop.png` });
+    await page.waitForFunction(() => window.songverseMetronome?.band.filter((note) => note.midi === 43).length >= 4, null, { timeout: 15_000 });
+    const { notes, clicks } = await probe();
+    const lows = notes.filter((note) => note.midi === 43);
+    if (lows.some((note, index) => index && Math.abs(note.position - lows[index - 1].position - 3) > 1e-6)) throw new Error(`not every three beats: ${lows.map((note) => note.position)}`);
+    if (notes.some((note) => note.bar !== 2)) throw new Error("another bar's notes");
+    if (lows.some((note) => !clicks.some((click) => click.beat === 0 && near(click.time, note.time)))) throw new Error("the click's first beat isn't the bar's");
+    await lit(3);
+    await page.getByTestId("sheet-loop-stop").click();
+    await page.getByTestId("sheet-loop-bar").waitFor({ state: "hidden" });
+    // On into the next verse, or to the end.
+    await page.waitForFunction(() => document.querySelector('[data-testid="sheet-now"]').dataset.bar !== "3" || document.querySelector('[data-testid="sheet-now"]').hidden, null, { timeout: 10_000 });
+    await page.getByTestId("sheet-play").filter({ hasText: "Play" }).waitFor({ timeout: 15_000 });
+  });
+
   await step("a bar tapped plays from there; another view stops it", async () => {
     const notes = await sheet.locator(".vf-stavenote").evaluateAll((all) => all.map((note) => note.getBoundingClientRect()).map(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 })));
     // The furthest right is the last bar's.
@@ -218,7 +253,6 @@ try {
   });
 
   const stems = () => page.getByTestId("stem-player");
-  const lit = (bar, pass) => page.locator(`[data-testid="sheet-now"][data-bar="${bar}"][data-pass="${pass}"]:not([hidden])`).waitFor({ timeout: 8_000 });
 
   await step("a recording whose sections aren't placed isn't followed, and the page says so", async () => {
     await page.goto(`${WEB}/library/${recorded.id}`);
@@ -261,6 +295,42 @@ try {
     await has("days");
     if (await page.getByTestId("sheet-play").count()) throw new Error("Live plays it");
     await page.screenshot({ path: `${SP}/sheet-music-live.png` });
+  });
+
+  await step("Loop bars with the recording: it goes over them", async () => {
+    await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
+    await page.goto(`${WEB}/library/${recorded.id}`);
+    await drawn();
+    await page.locator('[data-testid="stem-player"][data-state="ready"]').waitFor({ timeout: 20_000 });
+    await stems().getByRole("button", { name: "Play", exact: true }).click();
+    await lit(2, 2);
+    await page.getByTestId("sheet-loop").click();
+    await tap(0);
+    await tap(0);
+    await page.getByTestId("sheet-loop-bar").getByText("Looping bars 2–2").waitFor();
+    // Longer than the bar lasts, twice: still there.
+    await page.waitForTimeout(4_500);
+    await lit(3, 2);
+    await page.getByTestId("sheet-loop-stop").click();
+    await page.getByTestId("sheet-loop-bar").waitFor({ state: "hidden" });
+  });
+
+  await step("the bar lit is brought into view as the recording plays", async () => {
+    await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: size.width, height: 480 });
+    await page.goto(`${WEB}/library/${recorded.id}`);
+    await drawn();
+    await page.locator('[data-testid="stem-player"][data-state="ready"]').waitFor({ timeout: 20_000 });
+    // The page comes back to where it was left by the step before.
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForFunction(() => scrollY === 0);
+    await stems().getByRole("button", { name: "Play", exact: true }).click();
+    await page.waitForFunction(() => {
+      const lit = document.querySelector('[data-testid="sheet-now"]:not([hidden])')?.getBoundingClientRect();
+      return scrollY > 0 && lit && lit.top >= 0 && lit.top < innerHeight / 2;
+    }, null, { timeout: 8_000 });
+    await page.setViewportSize(size);
   });
 
   await step("the recording goes on into Live, the sheet with it", async () => {

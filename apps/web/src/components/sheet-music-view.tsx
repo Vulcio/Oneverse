@@ -1,5 +1,5 @@
 import { SHEET_INSTRUMENTS, fitVoices, nearestKey, parseKey, readSheetMusic, sheetMusicText, sheetClock, shownVoices, writeSheetMusic, type Attachment, type SheetInstrumentKey, type SheetMusic, type SheetVoice } from "@oneverse/core";
-import { Play, SlidersHorizontal, Square, Volume2, VolumeX } from "lucide-react";
+import { Play, Repeat, SlidersHorizontal, Square, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -13,10 +13,10 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { useBarsClock } from "#/lib/bars-clock";
 import { useFollowMusic } from "#/lib/follow-music";
 import { keepInView } from "#/lib/follow-view";
-import { updateMetronome, useMetronome } from "#/lib/metronome-engine";
+import { sheetBeat, updateMetronome, useMetronome } from "#/lib/metronome-engine";
 import { openSheetDrawing, type DrawnBar, type SheetDrawing } from "#/lib/sheet-drawing";
 import { useSheetRecording, type SheetChart, type SheetRecording } from "#/lib/sheet-recording";
-import { useSheetPlayer, type SheetTempo } from "#/lib/sheet-player";
+import { useSheetPlayer, type SheetRange, type SheetTempo } from "#/lib/sheet-player";
 import { changeSheetChoices, changeSongSheet, useRegisterSheetView, useSheetChoices } from "#/lib/sheet-view";
 
 /** Kept out of the component: an empty list new on each render would restart the clock. */
@@ -131,6 +131,25 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
   const player = useSheetPlayer({ songId, music, tempo: tempo ?? {}, steps, instrument, shown, volumes });
   const recording = useSheetRecording({ songId, music, chart, recordings });
   const { light, pass, place } = useFollowedBar(songId, music, bars, recording);
+  // The bars looped, or the first one tapped, waiting for the last. Kept when the piano stops, so Play goes over them again.
+  const [loop, setLoop] = useState<(SheetRange & { by: "piano" | "recording" }) | null>(null);
+  const [choosing, setChoosing] = useState<{ first: number | null; missing?: boolean } | null>(null);
+  const looped = loop && (loop.by === "piano" ? !recording.playing : recording.looping) ? loop : null;
+  const pianoLoop = looped?.by === "piano" ? looped : null;
+  // As printed; the notes before a first bar ("X1") as the bar they lead to.
+  const barNumber = (at: number) => score.bars.slice(score.order[at]!.bar).find(({ number }) => /^\d+$/.test(number))?.number ?? String(score.order[at]!.bar + 1);
+  const loopOver = (range: SheetRange) => {
+    if (recording.playing) {
+      if (!recording.loopOver(range)) return setChoosing({ first: null, missing: true });
+    } else player.playFrom(range.first, range);
+    setLoop({ ...range, by: recording.playing ? "recording" : "piano" });
+    setChoosing(null);
+  };
+  const endLoop = () => {
+    if (looped?.by === "recording") recording.endLoop();
+    else player.endLoop();
+    setLoop(null);
+  };
   const verseShown = verse === "sung" ? (score.verses[pass - 1] ?? score.verses[0]) : verse && score.verses.includes(verse) ? verse : null;
   const written = useMemo(() => writeSheetMusic(music, { voices: shown.map((voice) => voice.id), staves, steps, instrument, verse: verseShown }), [music, shown.map((voice) => voice.id).join(), staves, steps, instrument, verseShown]);
 
@@ -183,11 +202,14 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
       <div className="flex flex-wrap items-center gap-1.5">
         {tempo ? (
           <>
-            <Button type="button" size="sm" variant={player.playing ? "default" : "outline"} className="pointer-coarse:h-10" onClick={player.toggle} disabled={player.disabled} data-testid="sheet-play">
+            <Button type="button" size="sm" variant={player.playing ? "default" : "outline"} className="pointer-coarse:h-10" onClick={() => (player.playing ? player.stop() : player.playFrom(pianoLoop?.first ?? null, pianoLoop))} disabled={player.disabled} data-testid="sheet-play">
               {player.playing ? <Square /> : <Play />}
               {player.playing ? t("sheetMusic.stop") : t("sheetMusic.play")}
             </Button>
             <Volumes songVersionId={songVersionId} songId={songId} voices={score.voices} name={voiceName} volumes={volumes} />
+            <Button type="button" variant={looped || choosing ? "secondary" : "outline"} size="icon" className="size-8 pointer-coarse:size-10" aria-pressed={!!(looped || choosing)} aria-label={t("chordGrid.loop")} title={t("chordGrid.loop")} disabled={player.disabled} onClick={() => (looped ? endLoop() : setChoosing(choosing ? null : { first: null }))} data-testid="sheet-loop">
+              <Repeat />
+            </Button>
           </>
         ) : null}
         {score.voices.length > 1 ? (
@@ -270,6 +292,18 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
           {t("sheetMusic.unfollowed")}
         </p>
       ) : null}
+      {looped || choosing ? (
+        <div className="sticky top-(--grid-sticky-top,0px) z-20 flex items-center gap-2 rounded-md border border-amber-500/60 bg-card px-2 py-1.5 text-sm" data-testid="sheet-loop-bar">
+          <Repeat className="size-4 shrink-0 text-amber-500" aria-hidden />
+          <span className="mr-auto" role="status">
+            {choosing ? `${choosing.missing ? `${t("sheetMusic.loopMissing")} ` : ""}${choosing.first === null ? t("chordGrid.loopFirst") : t("chordGrid.loopLast", { n: barNumber(choosing.first) })}` : t("chordGrid.looping", { first: barNumber(looped!.first), last: barNumber(looped!.last) })}
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={() => (choosing ? setChoosing(null) : endLoop())} data-testid="sheet-loop-stop">
+            <X />
+            {choosing ? t("chordGrid.cancel") : t("chordGrid.stopLoop")}
+          </Button>
+        </div>
+      ) : null}
       {failed ? <p className="text-sm text-destructive">{t("sheetMusic.undrawn", { name })}</p> : bars.length === 0 ? <Opening name={name} /> : null}
       {/* To the screen's edges on a phone. Drawn in black: turned over in the dark. */}
       <div
@@ -284,11 +318,28 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
           const places = score.order.flatMap(({ bar }, index) => (bar === near.index ? [index] : []));
           const next = places.find((one) => one >= place.current) ?? places[0];
           if (next === undefined) return;
+          if (choosing) {
+            if (choosing.first === null) return setChoosing({ first: next });
+            // Tapped in either order; the last one as it next comes after the first.
+            const one = choosing.first;
+            const after = places.find((at) => at >= one);
+            const before = places.filter((at) => at < one).at(-1);
+            // Further back on the page: that bar is the first.
+            const backwards = near.index < score.order[one]!.bar && before !== undefined;
+            return loopOver(backwards || after === undefined ? { first: before!, last: one } : { first: one, last: after });
+          }
           // The recording playing goes there; a bar it hasn't got leaves it where it is.
           if (recording.playing) recording.goTo(next);
-          else player.playFrom(next);
+          else {
+            // Outside the loop: no longer looping, as with the recording.
+            const kept = pianoLoop ? places.find((at) => at >= pianoLoop.first && at <= pianoLoop.last) : undefined;
+            if (pianoLoop && kept === undefined) setLoop(null);
+            player.playFrom(kept ?? next, kept === undefined ? null : pianoLoop);
+          }
         }}
         data-testid="sheet-page" data-state={bars.length ? "drawn" : "drawing"} data-bars={bars.length}>
+        {(looped || (choosing && choosing.first !== null)) &&
+          [...new Set(score.order.slice(looped?.first ?? choosing!.first!, (looped?.last ?? choosing!.first!) + 1).map(({ bar }) => bar))].map((bar) => bars[bar] && <div key={bar} className="absolute border-b-3 border-amber-500 bg-amber-500/10" style={{ left: bars[bar].left, top: bars[bar].top - 12, width: bars[bar].width, height: bars[bar].height + 24 }} data-testid="sheet-looped" data-bar={bar + 1} />)}
         {light}
         <div ref={host} className="relative dark:invert" role="img" aria-label={t("sheetMusic.label", { name })} />
       </div>
@@ -366,8 +417,8 @@ function useFollowedBar(songId: string, { score }: SheetMusic, bars: DrawnBar[],
   const following = useMemo(() => {
     if (!follow) return null;
     if (recorded || source === "stems") return positionNow;
-    return position ? () => from + (position() * 4) / denominator : null;
-  }, [follow, recorded, source, positionNow, position, from, denominator]);
+    return position ? () => from + (sheetBeat(sheet, position()) * 4) / denominator : null;
+  }, [follow, recorded, source, positionNow, position, from, denominator, sheet]);
   useEffect(() => {
     const [lit, needle] = [box.current!, line.current!];
     if (!following) {

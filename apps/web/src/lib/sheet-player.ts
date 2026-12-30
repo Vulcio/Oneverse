@@ -1,6 +1,6 @@
-import { fitVoices, metronomeForSong, sheetClock, sheetNotes, type BeatLevel, type SheetInstrumentKey, type SheetMusic, type SheetVoice, type TempoUnit } from "@oneverse/core";
+import { fitVoices, metronomeForSong, sheetClock, sheetLoop, sheetNotes, type BeatLevel, type SheetInstrumentKey, type SheetMusic, type SheetVoice, type TempoUnit } from "@oneverse/core";
 import { useEffect, useMemo } from "react";
-import { changeMetronomeSheet, getMetronomeState, startMetronome, stopMetronome, useMetronome, type MetronomeSheet } from "#/lib/metronome-engine";
+import { changeMetronomeSheet, endSheetLoop, getMetronomeState, startMetronome, stopMetronome, useMetronome, type MetronomeSheet } from "#/lib/metronome-engine";
 import { setSheetVolumes } from "#/lib/sheet-sound";
 import { pauseStems, useStems } from "#/lib/stem-engine";
 
@@ -10,6 +10,12 @@ export interface SheetTempo {
   tempoUnit?: TempoUnit | null;
   timeSignature?: { numerator: number; denominator: number } | null;
   metronomeBeats?: BeatLevel[] | null;
+}
+
+/** Bars from one to another, by their places in the order played. */
+export interface SheetRange {
+  first: number;
+  last: number;
 }
 
 const ALL_FULL: Record<string, number> = {};
@@ -44,18 +50,19 @@ export function useSheetPlayer({ songId, music, tempo, steps, instrument, shown,
   const sheet = metronome.playing && metronome.songId === songId ? metronome.sheet : null;
   const playing = !!sheet;
 
-  const playFrom = (place: number | null) => {
+  const playFrom = (place: number | null, loop: SheetRange | null = null) => {
     if (metronome.following) return;
     if (stems.playing) pauseStems();
     const { numerator, denominator } = score.time;
     const same = tempo.timeSignature?.numerator === numerator && tempo.timeSignature.denominator === denominator;
     const own = tempo.tempo ?? null;
     const settings = metronomeForSong(metronome.settings, { tempo: own ?? score.tempo, tempoUnit: own ? tempo.tempoUnit : score.tempo ? "1/4" : null, timeSignature: score.time, beats: same ? tempo.metronomeBeats : null });
-    const { zero, bars, perQuarter } = sheetClock(score, { denominator, withPickup: settings.countIn === 0 });
+    const clock = sheetClock(score, { denominator, withPickup: settings.countIn === 0 });
+    const { zero, bars, perQuarter } = clock;
     const last = score.order.at(-1)!;
     const end = (last.start + score.bars[last.bar]!.beats - zero) * perQuarter;
     const from = place === null ? 0 : settings.countIn * numerator + (score.order[place]!.start - zero) * perQuarter;
-    startMetronome(settings, songId, from, { songId, zero, bars, end, notes: notesFrom(zero, perQuarter) });
+    startMetronome(settings, songId, from, { songId, zero, bars, end, notes: notesFrom(zero, perQuarter), loop: loop && sheetLoop(score, clock, loop.first, loop.last) });
   };
 
   // Another key or instrument while it plays.
@@ -70,8 +77,10 @@ export function useSheetPlayer({ songId, music, tempo, steps, instrument, shown,
     playing,
     /** Following Sync play's leader: theirs to start. */
     disabled: !!metronome.following,
-    toggle: () => (playing ? stopMetronome() : playFrom(null)),
-    /** From a bar, by its place in the order played. */
+    stop: stopMetronome,
+    /** From a bar, by its place in the order played, or from the top; over and over these bars, when it's to loop. */
     playFrom,
+    /** Goes on past the loop. */
+    endLoop: () => endSheetLoop(songId),
   };
 }

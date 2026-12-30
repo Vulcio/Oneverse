@@ -1,7 +1,8 @@
 import { sheetFollower, sheetSections, sheetStretches, type Attachment, type RenderedChart, type SheetFollower, type SheetMusic } from "@oneverse/core";
 import { useMemo } from "react";
 import { deviceNow } from "#/lib/output-clock";
-import { playLoadedStems, useStems } from "#/lib/stem-engine";
+import type { SheetRange } from "#/lib/sheet-player";
+import { playLoadedStems, setStemLoop, useStems } from "#/lib/stem-engine";
 
 export type SheetChart = Pick<RenderedChart, "passes">;
 
@@ -14,6 +15,12 @@ export interface SheetRecording {
   positionNow: () => number | null;
   /** Plays from a bar, by its place in the order played; stays where it is when the recording hasn't got it. */
   goTo: (place: number) => void;
+  /** Goes over these bars again and again; false when it hasn't got them. */
+  loopOver: (range: SheetRange) => boolean;
+  /** Goes on past the loop. */
+  endLoop: () => void;
+  /** It's going over some bars (or a section, from its player). */
+  looping: boolean;
 }
 
 const nowhere = () => null;
@@ -26,7 +33,7 @@ const nowhere = () => null;
  * recording's own beats count the bars.
  */
 export function useSheetRecording({ songId, music, chart, recordings }: { songId: string; music: SheetMusic; chart: SheetChart | null; recordings: Attachment[] }): SheetRecording {
-  const { songVersionId, playing, anchor, beat, speed, tracks } = useStems();
+  const { songVersionId, playing, anchor, beat, speed, tracks, loop } = useStems();
   const here = songVersionId === songId;
   const cues = here ? recordings.find((file) => file.cuePoints?.length && tracks.some((track) => track.id === file.id))?.cuePoints : null;
   const sections = useMemo(() => (chart ? sheetSections(music, chart.passes) : {}), [music, chart]);
@@ -43,5 +50,13 @@ export function useSheetRecording({ songId, music, chart, recordings }: { songId
       const seconds = follower?.secondsAt(place) ?? null;
       if (seconds !== null) playLoadedStems(songId, seconds);
     },
+    loopOver: ({ first, last }) => {
+      const span = follower?.spanOf(first, last);
+      if (!span) return false;
+      setStemLoop(span);
+      return playLoadedStems(songId, span.start);
+    },
+    endLoop: () => setStemLoop(null),
+    looping: here && !!loop,
   };
 }

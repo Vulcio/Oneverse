@@ -100,3 +100,43 @@ export function sheetClock(score: SheetScore, { denominator, withPickup = false 
   });
   return { zero, bars, perQuarter };
 }
+
+/** Some bars played again and again, in a sheetClock()'s beats: `times`, or until told to go on. */
+export interface SheetLoop {
+  start: number;
+  end: number;
+  times?: number;
+}
+
+/**
+ * The loop from one bar to another, by their places in the order played: whole
+ * bars of the click, so its beats go on evenly from the end to the start.
+ */
+export function sheetLoop(score: SheetScore, { zero, bars, perQuarter }: SheetClock, first: number, last: number): SheetLoop {
+  const beat = (place: number) => (score.order[place]!.start - zero) * perQuarter + 1e-6;
+  const holding = (at: number) => bars.filter((bar) => bar.start <= at).at(-1) ?? bars[0]!;
+  const end = holding(beat(last));
+  const { start } = holding(beat(first));
+  return { start, end: start + Math.ceil(end.start + end.beats - start - 1e-6) };
+}
+
+/** How many times the loop has been round at a beat. */
+export function loopPass(loop: SheetLoop | null | undefined, beat: number): number {
+  return loop ? Math.max(0, Math.min((loop.times ?? Infinity) - 1, Math.floor((beat - loop.start) / (loop.end - loop.start) + 1e-9))) : 0;
+}
+
+/** The sheet's beats played from one beat to another: each time round, with how far on it is heard, and where the loop cuts it (Infinity when it goes on). */
+export function loopStretches(loop: SheetLoop | null | undefined, from: number, to: number): { pass: number; from: number; to: number; later: number; cut: number }[] {
+  if (!loop) return [{ pass: 0, from, to, later: 0, cut: Infinity }];
+  const length = loop.end - loop.start;
+  const stretches = [];
+  for (let at = from; at < to - 1e-9; ) {
+    const pass = loopPass(loop, at);
+    const later = pass * length;
+    const cut = pass + 1 < (loop.times ?? Infinity) ? loop.end : Infinity;
+    const until = Math.min(to, cut + later);
+    stretches.push({ pass, from: at - later, to: until - later, later, cut });
+    at = until;
+  }
+  return stretches;
+}

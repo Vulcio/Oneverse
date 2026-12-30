@@ -39,7 +39,7 @@ import { playedAudio, type VideoTracks } from "../slides/video-tracks.js";
 import { deckColor, deckFileIds, deckListMarkers, deckSlideLines, deckSlideName, deckSlides, readDeckDocument, type DeckParagraph } from "../slides/index.js";
 import { readSheetMusic } from "../sheet-music/read.js";
 import { sheetFollower, sheetSections, sheetStretches, type RecordingBeat } from "../sheet-music/follow.js";
-import { sheetClock, sheetNotes } from "../sheet-music/play.js";
+import { loopStretches, sheetClock, sheetLoop, sheetNotes, type SheetLoop } from "../sheet-music/play.js";
 import { fitVoices, writeSheetMusic, type SheetChoice } from "../sheet-music/arrange.js";
 import { HYMN, HYMN_PASSES, TIED, TWO_VOICES, pass, signs } from "./sheets.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
@@ -4423,13 +4423,13 @@ export const CONFORMANCE: ConformanceArea[] = [
         ],
       },
       sheetFollower: {
-        about: "Where a recording is on the sheet, in quarter notes from the start of what's played, at some seconds in it: from its cue points, by its own beats or its tempo. null where the sheet hasn't got what plays. Then where each bar played is first heard, in seconds.",
+        about: "Where a recording is on the sheet, in quarter notes from the start of what's played, at some seconds in it: from its cue points, by its own beats or its tempo. null where the sheet hasn't got what plays. Then where each bar played is first heard, in seconds, and from there to the end of the next bar.",
         params: ["text", "passes", "cues", "beat", "seconds"],
         run: (text: string, passes: Parameters<typeof sheetSections>[1], cues: Parameters<typeof sheetStretches>[2], beat: RecordingBeat, seconds: number[]) => {
           const music = readSheetMusic(text)!;
           const follower = sheetFollower(music.score, sheetStretches(music.score, sheetSections(music, passes), cues), beat);
           const rounded = (value: number | null) => (value === null ? null : Math.round(value * 1000) / 1000);
-          return { positions: seconds.map((at) => rounded(follower.positionAt(at))), bars: music.score.order.map((_, place) => rounded(follower.secondsAt(place))) };
+          return { positions: seconds.map((at) => rounded(follower.positionAt(at))), bars: music.score.order.map((_, place) => rounded(follower.secondsAt(place))), spans: music.score.order.slice(1).map((_, place) => { const span = follower.spanOf(place, place + 1); return span && [rounded(span.start), rounded(span.end)]; }) };
         },
         cases: [
           { name: "an intro, verse 2 before verse 1, by its tempo", args: [HYMN, HYMN_PASSES, [{ at: 4, sectionId: "v2" }, { at: 10, sectionId: "v1" }], { tempo: 120, timeSignature: { denominator: 4 }, map: null }, [2, 4, 5.5, 7.4, 8, 10, 11.5, 14]] },
@@ -4447,6 +4447,29 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "a pickup, without a count-in", args: [HYMN, { denominator: 4, withPickup: true }] },
           { name: "in eighths", args: [TWO_VOICES, { denominator: 8 }] },
           { name: "a last bar and the pickup of the next verse are one", args: [HYMN.replaceAll("<duration>6</duration>", "<duration>4</duration>"), { denominator: 4 }] },
+        ],
+      },
+      sheetLoop: {
+        about: "Bars played again and again, by their first and last places in the order played: whole bars of the click, in its beats.",
+        params: ["text", "options", "first", "last"],
+        run: (text: string, options: Parameters<typeof sheetClock>[1], first: number, last: number) => {
+          const { score } = readSheetMusic(text)!;
+          return sheetLoop(score, sheetClock(score, options), first, last);
+        },
+        cases: [
+          { name: "one bar", args: [HYMN, { denominator: 4 }, 1, 1] },
+          { name: "two bars, in the second verse", args: [HYMN, { denominator: 4 }, 3, 4] },
+          { name: "from the notes before the first bar, which are in the count-in", args: [HYMN, { denominator: 4 }, 0, 1] },
+        ],
+      },
+      loopStretches: {
+        about: "What a loop plays from one beat to another: the sheet's beats each time round, how much later they're heard, and where the loop cuts a note held over its end (null: nowhere).",
+        params: ["loop", "from", "to"],
+        run: (loop: SheetLoop | null, from: number, to: number) => loopStretches(loop, from, to).map((stretch) => ({ ...stretch, cut: Number.isFinite(stretch.cut) ? stretch.cut : null })),
+        cases: [
+          { name: "no loop", args: [null, 0, 8] },
+          { name: "from before it, twice round", args: [{ start: 3, end: 6 }, 1, 10] },
+          { name: "on past it after the second time", args: [{ start: 3, end: 6, times: 2 }, 5, 14] },
         ],
       },
       writeSheetMusic: {

@@ -1996,6 +1996,7 @@ const fr: Messages = {
     stop: "Arrêter",
     volumes: "Volume de chaque voix",
     unfollowed: "La partition ne peut pas suivre cet enregistrement : elle se repère au début de chaque section dedans, et à leurs paroles. Placez-les avec Sections, dans le lecteur.",
+    loopMissing: "L'enregistrement n'a pas ces mesures.",
     volumesHint: "Les voix masquées jouent aussi. Montez la vôtre pour l'apprendre, ou coupez-la pour la chanter vous-même.",
     mute: "Couper {{voice}}",
     click: "Clic",

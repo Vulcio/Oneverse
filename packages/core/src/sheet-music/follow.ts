@@ -195,6 +195,8 @@ export interface SheetFollower {
   positionAt: (seconds: number) => number | null;
   /** Where a bar is first heard, by its place in the order played; null when the recording hasn't got it. */
   secondsAt: (place: number) => number | null;
+  /** From the start of one bar to the end of another after it, as they're first heard; null when the recording hasn't got them. */
+  spanOf: (first: number, last: number) => { start: number; end: number } | null;
 }
 
 export function sheetFollower(score: SheetScore, stretches: readonly SheetStretch[], beat: RecordingBeat): SheetFollower {
@@ -204,6 +206,19 @@ export function sheetFollower(score: SheetScore, stretches: readonly SheetStretc
   const endOf = ({ to }: SheetStretch) => {
     const last = score.order[to - 1]!;
     return last.start + score.bars[last.bar]!.beats;
+  };
+  /** Each time a bar is heard: that place in the order played first, then the same bar at another. */
+  const heard = (place: number) => {
+    const bar = score.order[place]?.bar;
+    return [(at: number) => at === place, (at: number) => at !== place && score.order[at]!.bar === bar].flatMap((same) =>
+      stretches.flatMap((stretch, index) => {
+        const secondsOf = (quarters: number) => clock.secondsAt(clock.at(starts[index]!) + quarters - startOf(stretch.from));
+        return score.order.flatMap(({ start, bar: one }, at) => {
+          if (at < stretch.from || at >= stretch.to || !same(at) || secondsOf(start) >= stretch.until) return [];
+          return [{ start: Math.max(0, secondsOf(start)), end: Math.min(stretch.until, secondsOf(start + score.bars[one]!.beats)) }];
+        });
+      }),
+    );
   };
   return {
     positionAt: (seconds) => {
@@ -215,17 +230,11 @@ export function sheetFollower(score: SheetScore, stretches: readonly SheetStretc
       const position = startOf(stretch.from) + clock.at(seconds) - clock.at(starts[index]!);
       return position < endOf(stretch) - 1e-6 ? position : null;
     },
-    secondsAt: (place) => {
-      const bar = score.order[place]?.bar;
-      const holds = (stretch: SheetStretch, at: number) => at >= stretch.from && at < stretch.to;
-      for (const same of [(at: number) => at === place, (at: number) => score.order[at]!.bar === bar])
-        for (const [index, stretch] of stretches.entries()) {
-          const at = score.order.findIndex((_, one) => holds(stretch, one) && same(one));
-          if (at < 0) continue;
-          const seconds = clock.secondsAt(clock.at(starts[index]!) + startOf(at) - startOf(stretch.from));
-          if (seconds < stretch.until) return Math.max(0, seconds);
-        }
-      return null;
+    secondsAt: (place) => heard(place)[0]?.start ?? null,
+    spanOf: (first, last) => {
+      const start = heard(first)[0]?.start;
+      const end = start === undefined ? undefined : heard(last).find((one) => one.end > start && one.start >= start - 1e-6)?.end;
+      return start === undefined || end === undefined ? null : { start, end };
     },
   };
 }
