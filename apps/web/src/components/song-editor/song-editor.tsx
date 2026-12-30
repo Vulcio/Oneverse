@@ -634,6 +634,7 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
         {fromRequest ? (
           <div className="rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm" role="status" data-testid="song-from-request">
             {t("requests.fromRequest", { name: fromRequest.requestedBy?.displayName ?? fromRequest.for.name })}
+            {fromRequest.songbook ? ` ${t("requests.fromRequestSongbook", { songbook: fromRequest.songbook.name })}` : null}
           </div>
         ) : null}
         <BasicInfoCard form={form} setField={setField} errors={errors} />

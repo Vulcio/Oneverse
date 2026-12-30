@@ -3848,6 +3848,9 @@ const fr: Messages = {
       title: "Recueils",
       manageHint: "Qui lit chacun des recueils de l'organisation, et les équipes qui en demandent un. Seules les équipes à qui un recueil est donné le lisent, ainsi que ses chants qui ne sont dans aucun recueil lu par tous.",
       askHint: "Demandez un recueil pour une équipe que vous gérez, pour le lire ou pour le lire et le modifier.",
+      defaultLabel: "Recueil par défaut",
+      noDefault: "Aucun",
+      defaultHint: "Les nouveaux chants créés pour l'organisation, à partir de ses demandes par exemple, y sont ajoutés. Dans un recueil numéroté, chacun prend le numéro suivant. Toute l'organisation le lit ; un recueil créé depuis un catalogue ne peut pas être celui par défaut.",
       readersLabel: "Qui le lit",
       readers: { ORGANIZATION: "Tout le monde dans l'organisation", TEAMS: "Seulement les équipes à qui il est donné" },
       has: { edit: "{{team}} le modifie", read: "{{team}} le lit", none: "{{team}} ne l'a pas" },
@@ -6194,6 +6197,7 @@ const fr: Messages = {
     ask: "Demander",
     askByName: "Demander par son nom",
     fromRequest: "Pour la demande de {{name}} : à l'enregistrement, elle est trouvée.",
+    fromRequestSongbook: "Il ira dans {{songbook}}.",
     nav: "Demandes",
   },
   runningOrder: {

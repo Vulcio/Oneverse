@@ -19,7 +19,7 @@ const person = { select: { id: true, displayName: true } } as const;
 const ROW = {
   include: {
     team: { select: { id: true, name: true } },
-    organization: { select: { id: true, name: true } },
+    organization: { select: { id: true, name: true, defaultSongbook: { select: { id: true, name: true } } } },
     requestedBy: person,
     fulfilledBy: person,
     reviewedBy: person,
@@ -353,6 +353,7 @@ export class SongRequestLibraryService {
     return {
       id: row.id,
       for: row.team ? { kind: "team", id: row.team.id, name: row.team.name } : { kind: "organization", id: row.organization!.id, name: row.organization!.name },
+      songbook: row.organization?.defaultSongbook ?? null,
       title: row.title,
       artist: row.artist,
       match: match.success ? match.data : null,

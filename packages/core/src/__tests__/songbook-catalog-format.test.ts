@@ -4,6 +4,7 @@ import {
   detectCsvDelimiter,
   emptyCatalogEntry,
   formatDuration,
+  nextEntryCode,
   parseCatalogCsv,
   parseCatalogFile,
   parseCatalogJson,
@@ -179,6 +180,14 @@ describe("validateCatalogEntryPatch", () => {
   it("validates single-field edits the same way", () => {
     expect(validateCatalogEntryPatch({ tempo: "96", tags: "a;b", unknown: 1 })).toEqual({ data: { tempo: 96, tags: ["a", "b"] }, problems: [] });
     expect(validateCatalogEntryPatch({ title: " " }).problems).toEqual(["Title is required"]);
+  });
+});
+
+describe("nextEntryCode", () => {
+  it("is the number after the highest", () => {
+    expect(nextEntryCode([])).toBe("1");
+    expect(nextEntryCode(["9", "10", null])).toBe("11");
+    expect(nextEntryCode(["12a", "3", "A-17"])).toBe("13");
   });
 });
 

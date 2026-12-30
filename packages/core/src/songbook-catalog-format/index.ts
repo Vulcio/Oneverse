@@ -624,6 +624,13 @@ export function normalizeEntryCode(code: string): string {
   return /^\d+$/.test(trimmed) ? trimmed.replace(/^0+(?=\d)/, "") : trimmed;
 }
 
+/** The number after a songbook's highest (issue #1081): "12a" counts as 12, "A-17" doesn't count; 1 when none does. */
+export function nextEntryCode(codes: Iterable<string | null>): string {
+  let highest = 0;
+  for (const code of codes) highest = Math.max(highest, Number(/^\d{1,9}(?!\d)/.exec(code ?? "")?.[0] ?? 0));
+  return String(highest + 1);
+}
+
 /** Entry numbers in reading order: 2 before 10, "12a" after "12". */
 export function compareEntryCodes(a: string, b: string): number {
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });

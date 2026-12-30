@@ -130,7 +130,7 @@ _Avoid_: flow (in what people read), roadmap, structure
 
 **Songbook**:
 A collection of songs, numbered like a printed book or not. A person's, a team's, the catalogue's, or an
-organisation's (read by all its members, edited by the teams it names: its **editing teams**).
+organisation's (read by all its members, edited by the teams it names: its **editing teams**). An organisation's **default songbook** is the one songs made for it go in.
 _Avoid_: library (for a songbook)
 
 **Library**:

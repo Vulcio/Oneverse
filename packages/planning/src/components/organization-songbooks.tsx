@@ -19,7 +19,8 @@ type Request = Songbook["requests"][number];
 /**
  * An organisation's songbooks on its page (issue #665): its admins say who
  * reads each - everyone in it, or only the teams given it - and give or
- * decline what teams ask for; its teams' admins ask for one for a team they
+ * decline what teams ask for - and which one the songs made for it go in
+ * (its default, issue #1081); its teams' admins ask for one for a team they
  * run, to read it or to read and edit it. Hidden from everyone else, and
  * when it has no songbooks.
  */
@@ -58,6 +59,28 @@ export function OrganizationSongbooksCard({ organizationId }: { organizationId: 
         <CardDescription>{access.manages ? t("organizations.songbookAccess.manageHint") : t("organizations.songbookAccess.askHint")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
+        {access.manages ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="default-songbook">{t("organizations.songbookAccess.defaultLabel")}</Label>
+            <NativeSelect
+              id="default-songbook"
+              value={access.defaultSongbookId ?? ""}
+              disabled={busy === "default"}
+              onChange={(e) => void run("default", () => api.updateOrganization(organizationId, { defaultSongbookId: e.target.value || null }))}
+              data-testid="default-songbook"
+            >
+              <option value="">{t("organizations.songbookAccess.noDefault")}</option>
+              {access.songbooks
+                .filter((songbook) => songbook.readers === "ORGANIZATION" && !songbook.fromCatalog)
+                .map((songbook) => (
+                  <option key={songbook.id} value={songbook.id}>
+                    {songbook.name}
+                  </option>
+                ))}
+            </NativeSelect>
+            <p className="text-xs text-muted-foreground">{t("organizations.songbookAccess.defaultHint")}</p>
+          </div>
+        ) : null}
         <ul className="flex flex-col divide-y">
           {access.songbooks.map((songbook) => (
             <li key={songbook.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0" data-testid="organization-songbook" data-name={songbook.name} data-readers={songbook.readers}>
@@ -76,7 +99,7 @@ export function OrganizationSongbooksCard({ organizationId }: { organizationId: 
                       data-testid="songbook-readers"
                     >
                       <option value="ORGANIZATION">{t("organizations.songbookAccess.readers.ORGANIZATION")}</option>
-                      <option value="TEAMS">{t("organizations.songbookAccess.readers.TEAMS")}</option>
+                      <option value="TEAMS" disabled={songbook.id === access.defaultSongbookId}>{t("organizations.songbookAccess.readers.TEAMS")}</option>
                     </NativeSelect>
                   </div>
                 ) : null}

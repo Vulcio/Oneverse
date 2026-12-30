@@ -930,6 +930,8 @@ model Organization {
   // Songs its teams' sets may ask for (issue #621), all requests on one set
   // counted: null no limit, 0 none.
   songRequestsPerSet    Int?
+  // The songbook of its own that songs made for it go in (issue #1081); null: none.
+  defaultSongbookId     String?
   // What its media, its teams' and what's put in their sets and presentations
   // is kept as (issue #910): images' longest side in pixels (0: as uploaded),
   // the largest image and video in MB. Null: the server's.
@@ -971,6 +973,7 @@ model Organization {
   songGrants            AccessGrant[]
   // Its songbooks and their songs (issue #620), and songbooks shared with it.
   ownedSongbooks        Songbook[]               @relation("SongbookOwnerOrganization")
+  defaultSongbook       Songbook?                @relation("OrganizationDefaultSongbook", fields: [defaultSongbookId], references: [id], onDelete: SetNull)
   // Its decks of slides (issue #646).
   ownedDecks            Deck[]                   @relation("DeckOwnerOrganization")
   ownedMedia            MediaFile[]              @relation("MediaOwnerOrganization")
@@ -2768,6 +2771,8 @@ model Songbook {
   // An organisation's songbook (issue #665): read by everyone in it, or only by the teams given it.
   readers           SongbookReaders         @default(ORGANIZATION)
   accessRequests    SongbookAccessRequest[]
+  // The organisation whose new songs go in it (issue #1081).
+  defaultOf         Organization[]          @relation("OrganizationDefaultSongbook")
 
   // Set when this songbook was created via "import from catalog" - entries
   // are materialized lazily (see docs/songbooks-and-catalog.md §6), so a

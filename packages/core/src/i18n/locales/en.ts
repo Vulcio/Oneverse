@@ -3847,6 +3847,9 @@ const en = {
       title: "Songbooks",
       manageHint: "Who reads each of the organisation's songbooks, and teams asking for one. Only the teams given a songbook read it, and its songs that are in no songbook everyone reads.",
       askHint: "Ask for a songbook for a team you run, to read it or to read and edit it.",
+      defaultLabel: "Default songbook",
+      noDefault: "None",
+      defaultHint: "New songs made for the organisation, from its requests for example, go in it. In a numbered songbook, each takes the next number. Everyone in the organisation reads it; a songbook started from a catalog can't be the default.",
       readersLabel: "Who reads it",
       readers: { ORGANIZATION: "Everyone in the organisation", TEAMS: "Only the teams given it" },
       has: { edit: "{{team}} edits it", read: "{{team}} reads it", none: "{{team}} doesn't have it" },
@@ -6193,6 +6196,7 @@ const en = {
     ask: "Ask",
     askByName: "Ask by name",
     fromRequest: "For the request from {{name}}: when you save, it's found.",
+    fromRequestSongbook: "It goes in {{songbook}}.",
     nav: "Requests",
   },
   runningOrder: {

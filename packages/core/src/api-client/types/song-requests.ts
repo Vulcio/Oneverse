@@ -8,6 +8,8 @@ import type { MetadataMatch } from "../../schemas/metadata.js";
 export interface SongRequestView {
   id: string;
   for: { kind: "team" | "organization"; id: string; name: string };
+  /** Where a song made for it goes: its organisation's default songbook (issue #1081), if any. */
+  songbook: { id: string; name: string } | null;
   title: string;
   /** Null when who asked didn't know it (issue #796). */
   artist: string | null;

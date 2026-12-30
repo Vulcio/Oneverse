@@ -35,6 +35,7 @@ import {
   parseLyricsQuery,
   type LyricsMatch,
   matchTagIds as tagIdsNamed,
+  nextEntryCode,
   normalizeEntryCode,
   songbookMatches,
   songbookReferences,
@@ -92,6 +93,8 @@ type CreateExtras = {
   workId?: string;
   /** Derived from this version (e.g. a translation of it): joins its Work. */
   parent?: { id: string; workId: string; relationshipType: VersionRelationshipType };
+  /** Made for this organisation: it goes in its default songbook, if it has one (issue #1081). */
+  inDefaultSongbookOf?: string;
   /** Who made it, for its history. */
   authorUserId?: string;
 };
@@ -878,6 +881,7 @@ export class SongVersionsService {
           Object.entries(creditListsFrom(dto)).flatMap(([role, names]) => names.map((name) => [name, role as ContributorRole] as const)),
         ),
         tagIds: dto.tagIds ? [...new Set(dto.tagIds)] : [],
+        inDefaultSongbookOf: dto.organizationId,
         authorUserId: user.id,
       },
     );
@@ -1024,10 +1028,29 @@ export class SongVersionsService {
       if (!existingWorkId) {
         await tx.work.update({ where: { id: workId }, data: { preferredOriginalVersionId: created.id } });
       }
+      if (extras.inDefaultSongbookOf) await this.addToDefaultSongbook(tx, extras.inDefaultSongbookOf, created.id);
       await this.history.record(tx, created.id, { kind: "CREATED", authorUserId: extras.authorUserId ?? null });
       return tx.songVersion.findUniqueOrThrow({ where: { id: created.id }, select: LIST_SELECT });
     });
     return toListItem(version);
+  }
+
+  /**
+   * A song made for an organisation goes in its default songbook (issue
+   * #1081), whoever edits that one: its admins chose it for that. A numbered
+   * one gives it the number after its highest, one song at a time.
+   */
+  private async addToDefaultSongbook(tx: Prisma.TransactionClient, organizationId: string, songVersionId: string): Promise<void> {
+    const organization = await tx.organization.findUnique({ where: { id: organizationId }, select: { defaultSongbook: { select: { id: true, kind: true } } } });
+    const songbook = organization?.defaultSongbook;
+    if (!songbook) return;
+    let entryCode: string | null = null;
+    if (songbook.kind === "NUMBERED") {
+      await tx.$queryRaw`SELECT id FROM "Songbook" WHERE id = ${songbook.id} FOR UPDATE`;
+      const entries = await tx.songbookEntry.findMany({ where: { songbookId: songbook.id }, select: { entryCode: true } });
+      entryCode = nextEntryCode(entries.map((entry) => entry.entryCode));
+    }
+    await tx.songbookEntry.create({ data: { songbookId: songbook.id, songVersionId, entryCode } });
   }
 
   /**

@@ -58,6 +58,7 @@ In an [organisation](/organizations/), a songbook can belong to the organisation
 - **Making one** - an admin of the organisation chooses it as the owner in **Create songbook**, with or without a catalog, or on a catalog's page.
 - **Teams that edit it** - its admins open **Share** and tick the teams under **Teams that edit it**. Those teams' admins add, remove and renumber its songs, change its details and edit the charts of the organisation's songs in it; they don't delete it or share it. Everyone else in the organisation reads it.
 - **Its songs** - songs given to the organisation are its own: its admins change, delete and share them, and the admins of a team that edits a songbook they're in edit their charts. They show as **Organisation** in the Library.
+- **Its default songbook** - on the organisation's page, under **Songbooks**, its admins choose a **Default songbook**: the songs made for the organisation from then on, with **Create the song** on one of its [requests](/library/#requests) or by an AI app, go in it. In a numbered songbook, each takes the number after the highest. It's a songbook everyone in the organisation reads, and not one started from a catalog, whose numbers are the printed book's. A song that was already in the library stays where it is.
 
 ### Only some teams read it
 
