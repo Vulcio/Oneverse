@@ -162,7 +162,11 @@ Un chant qui a un fichier MusicXML parmi ses fichiers (`.musicxml` ou `.mxl`, co
 - **Options** > **Portées** : quatre voix se partagent deux portées, comme dans un recueil, ou chacune a la sienne.
 - **Options** > **Couplets** : tous, un seul, ou **Celui qu'on chante**.
 
-Pendant la lecture, ou avec le métronome seul, la mesure jouée s'éclaire, reprises et fins comprises : une reprise qui ne dit pas combien de fois est jouée une fois par couplet. Le premier temps du métronome est la première mesure complète : les notes d'avant tombent dans le décompte, ou dans une mesure à elles quand vous jouez les notes sans décompte. Elle ne suit pas encore l'enregistrement ni les pistes du chant. Un chant qui a plusieurs fichiers MusicXML a une liste pour choisir, au-dessus de la partition.
+Pendant la lecture, ou avec le métronome seul, la mesure jouée s'éclaire, reprises et fins comprises : une reprise qui ne dit pas combien de fois est jouée une fois par couplet. Le premier temps du métronome est la première mesure complète : les notes d'avant tombent dans le décompte, ou dans une mesure à elles quand vous jouez les notes sans décompte.
+
+La partition suit aussi l'enregistrement ou les pistes du chant, une fois les [sections](/fr/library/#pistes) de l'enregistrement placées (**Sections**, dans le lecteur). Elle retrouve chaque section par ses premières paroles : l'enregistrement peut donc avoir une intro plus longue, ou chanter un refrain de plus que la partition. Rien ne s'éclaire pendant qu'il joue ce que la partition n'a pas, comme un instrumental. En Session, touchez une mesure pour y amener l'enregistrement ; lancé en Session, il continue en Live et la partition le suit toujours. Quand les sections ne sont pas placées, ou que leurs paroles ne sont pas sur la partition, une ligne au-dessus dit qu'elle ne peut pas suivre.
+
+Un chant qui a plusieurs fichiers MusicXML a une liste pour choisir, au-dessus de la partition.
 
 La vue est gardée pour le chant comme les autres, et **Lire les chants en** peut en faire votre choix par défaut (voir [Affichage des grilles](/fr/account/#affichage-des-grilles)). Le fichier est gardé hors ligne avec le chant.
 

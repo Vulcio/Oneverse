@@ -371,7 +371,7 @@ export function PracticeSongPage({
         }
         drums={<DrumsView songId={version.id} chart={chart} document={version.documentJson} settings={display} />}
         // Autoscroll, over the chart, the grid or the PDF; the tracks have their own playhead. Not over an intro being picked.
-        sheet={{ playedKey: chart.key, steps: practiceSteps, songId: version.id, tempo: chart }}
+        sheet={{ playedKey: chart.key, steps: practiceSteps, songId: version.id, tempo: chart, chart }}
         overlay={pickingIntro ? undefined : <PracticeAutoscroll key={version.id} songVersionId={version.id} chart={chart} document={version.documentJson} area={reading} songTempo={written.tempo} />}
         display={{ mode: "PRACTICE", settings: display }}
         // Its parts as lanes, as in a DAW (issue #374), when it has stems.

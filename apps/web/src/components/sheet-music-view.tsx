@@ -15,6 +15,7 @@ import { useFollowMusic } from "#/lib/follow-music";
 import { keepInView } from "#/lib/follow-view";
 import { updateMetronome, useMetronome } from "#/lib/metronome-engine";
 import { openSheetDrawing, type DrawnBar, type SheetDrawing } from "#/lib/sheet-drawing";
+import { useSheetRecording, type SheetChart, type SheetRecording } from "#/lib/sheet-recording";
 import { useSheetPlayer, type SheetTempo } from "#/lib/sheet-player";
 import { changeSheetChoices, changeSongSheet, useRegisterSheetView, useSheetChoices } from "#/lib/sheet-view";
 
@@ -33,7 +34,7 @@ function stepsTo(playedKey: string | null, fifths: number): number | null {
  * A song's MusicXML file as sheet music (issue #1043): in the key it's played
  * in, broken into lines for the screen, for the voices and the instrument
  * someone chose. With the metronome, the bar being played is lit and kept in
- * view; in Practice, its notes are played with it.
+ * view, as with the song's recording; in Practice, its notes are played.
  */
 export function SheetMusicView({
   songVersionId,
@@ -44,6 +45,8 @@ export function SheetMusicView({
   steps,
   size,
   tempo,
+  chart,
+  recordings,
 }: {
   songVersionId: string;
   /** What the metronome is started as, in a set the item. */
@@ -58,6 +61,10 @@ export function SheetMusicView({
   size: number;
   /** Its notes can be played, at this tempo (Practice); left out, they're only shown (Live). */
   tempo?: SheetTempo;
+  /** The song's chart, whose sections say where a recording is. */
+  chart: SheetChart | null;
+  /** Its files: the ones playing say where each section starts. */
+  recordings: Attachment[];
 }) {
   const { t } = useTranslation();
   useRegisterSheetView();
@@ -93,7 +100,7 @@ export function SheetMusicView({
           ))}
         </NativeSelect>
       ) : null}
-      {music === undefined ? <Opening name={file.filename} /> : music && music.score.voices.length ? <Score key={file.id} songVersionId={songVersionId} songId={songId} music={music} name={file.filename} playedKey={playedKey} moved={steps} size={size} tempo={tempo} /> : <p className="text-sm text-destructive">{t("sheetMusic.unreadable", { name: file.filename })}</p>}
+      {music === undefined ? <Opening name={file.filename} /> : music && music.score.voices.length ? <Score key={file.id} songVersionId={songVersionId} songId={songId} music={music} name={file.filename} playedKey={playedKey} moved={steps} size={size} tempo={tempo} chart={chart} recordings={recordings} /> : <p className="text-sm text-destructive">{t("sheetMusic.unreadable", { name: file.filename })}</p>}
     </div>
   );
 }
@@ -108,7 +115,7 @@ function Opening({ name }: { name: string }) {
   );
 }
 
-function Score({ songVersionId, songId, music, name, playedKey, moved, size, tempo }: { songVersionId: string; songId: string; music: SheetMusic; name: string; playedKey: string | null; moved: number; size: number; tempo?: SheetTempo }) {
+function Score({ songVersionId, songId, music, name, playedKey, moved, size, tempo, chart, recordings }: { songVersionId: string; songId: string; music: SheetMusic; name: string; playedKey: string | null; moved: number; size: number; tempo?: SheetTempo; chart: SheetChart | null; recordings: Attachment[] }) {
   const { t } = useTranslation();
   const { instrument, staves, songs } = useSheetChoices();
   const { voices: chosen, verse, volumes } = songs[songVersionId] ?? {};
@@ -122,7 +129,8 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
   const [bars, setBars] = useState<DrawnBar[]>([]);
   const [failed, setFailed] = useState(false);
   const player = useSheetPlayer({ songId, music, tempo: tempo ?? {}, steps, instrument, shown, volumes });
-  const { light, pass, place } = useFollowedBar(songId, music, bars);
+  const recording = useSheetRecording({ songId, music, chart, recordings });
+  const { light, pass, place } = useFollowedBar(songId, music, bars, recording);
   const verseShown = verse === "sung" ? (score.verses[pass - 1] ?? score.verses[0]) : verse && score.verses.includes(verse) ? verse : null;
   const written = useMemo(() => writeSheetMusic(music, { voices: shown.map((voice) => voice.id), staves, steps, instrument, verse: verseShown }), [music, shown.map((voice) => voice.id).join(), staves, steps, instrument, verseShown]);
 
@@ -257,6 +265,11 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
           {notices.join(" ")}
         </p>
       ) : null}
+      {recording.playing && !recording.follower ? (
+        <p className="text-sm text-muted-foreground" role="status" data-testid="sheet-unfollowed">
+          {t("sheetMusic.unfollowed")}
+        </p>
+      ) : null}
       {failed ? <p className="text-sm text-destructive">{t("sheetMusic.undrawn", { name })}</p> : bars.length === 0 ? <Opening name={name} /> : null}
       {/* To the screen's edges on a phone. Drawn in black: turned over in the dark. */}
       <div
@@ -270,7 +283,10 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
           if (!near) return;
           const places = score.order.flatMap(({ bar }, index) => (bar === near.index ? [index] : []));
           const next = places.find((one) => one >= place.current) ?? places[0];
-          if (next !== undefined) player.playFrom(next);
+          if (next === undefined) return;
+          // The recording playing goes there; a bar it hasn't got leaves it where it is.
+          if (recording.playing) recording.goTo(next);
+          else player.playFrom(next);
         }}
         data-testid="sheet-page" data-state={bars.length ? "drawn" : "drawing"} data-bars={bars.length}>
         {light}
@@ -332,10 +348,10 @@ function Choice({ label, hint, children }: { label: string; hint?: string; child
 
 /**
  * The bar the metronome has reached, lit, with a line at its note, and the
- * time through its repeat (a hymn's verse). Not with a
- * recording, whose bars aren't matched to the sheet's yet (issue #1046).
+ * time through its repeat (a hymn's verse). With the song's recording (issue
+ * #1046), the bar it plays; nothing while it plays what the sheet hasn't got.
  */
-function useFollowedBar(songId: string, { score }: SheetMusic, bars: DrawnBar[]) {
+function useFollowedBar(songId: string, { score }: SheetMusic, bars: DrawnBar[], { playing: recorded, positionNow }: SheetRecording) {
   const { source, position } = useBarsClock(songId, NO_BARS);
   const follow = useFollowMusic();
   const { settings, sheet } = useMetronome();
@@ -346,7 +362,12 @@ function useFollowedBar(songId: string, { score }: SheetMusic, bars: DrawnBar[])
   /** The bar it has reached, by its place in the order played. */
   const place = useRef(0);
   const from = sheet && sheet.songId === songId ? sheet.zero : sheetClock(score, { denominator }).zero;
-  const following = follow && position && source !== "stems" ? position : null;
+  // Quarter notes from the start of what's played, or null where there's nothing to light.
+  const following = useMemo(() => {
+    if (!follow) return null;
+    if (recorded || source === "stems") return positionNow;
+    return position ? () => from + (position() * 4) / denominator : null;
+  }, [follow, recorded, source, positionNow, position, from, denominator]);
   useEffect(() => {
     const [lit, needle] = [box.current!, line.current!];
     if (!following) {
@@ -358,7 +379,7 @@ function useFollowedBar(songId: string, { score }: SheetMusic, bars: DrawnBar[])
     let last = -1;
     let frame = requestAnimationFrame(function tick() {
       frame = requestAnimationFrame(tick);
-      const at = from + (following() * 4) / denominator;
+      const at = following() ?? -Infinity;
       let index = score.order.findIndex(({ start }) => start > at + 1e-6);
       index = (index < 0 ? score.order.length : index) - 1;
       const played = score.order[index];
@@ -379,7 +400,7 @@ function useFollowedBar(songId: string, { score }: SheetMusic, bars: DrawnBar[])
       needle.style.left = `${(bar.notes.filter((note) => note.at <= at - played.start + 0.01).at(-1) ?? bar.notes[0])?.left ?? bar.left}px`;
     });
     return () => cancelAnimationFrame(frame);
-  }, [following, score, bars, from, denominator]);
+  }, [following, score, bars]);
   const light = (
     <>
       <div ref={box} hidden className="absolute rounded bg-primary/15" data-testid="sheet-now" />

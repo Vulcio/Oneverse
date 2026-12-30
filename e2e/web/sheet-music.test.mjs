@@ -6,6 +6,24 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { API, SP, WEB, api, chooseView, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
+/** Some seconds of silence, as a WAV (8 kHz, 16-bit, mono). */
+function wav(seconds, rate = 8000) {
+  const buffer = Buffer.alloc(44 + seconds * rate * 2);
+  buffer.write("RIFF", 0);
+  buffer.writeUInt32LE(36 + seconds * rate * 2, 4);
+  buffer.write("WAVEfmt ", 8);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(rate, 24);
+  buffer.writeUInt32LE(rate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write("data", 36);
+  buffer.writeUInt32LE(seconds * rate * 2, 40);
+  return buffer;
+}
+
 let page;
 const step = stepper(() => page);
 const cases = JSON.parse(readFileSync(new URL("../../packages/core/conformance/sheet-music.json", import.meta.url), "utf8")).functions;
@@ -25,6 +43,18 @@ const attach = async (songId, name, text) => {
 const song = await makeSong("Sheet hymn");
 await attach(song.id, "Hymn.musicxml", hymn);
 const plain = await makeSong("Sheet none");
+// A recording of it that isn't sung as written: two bars before, the second verse, a bar of nothing, the first verse. Three beats a bar of 0.6 s.
+const recorded = await api(me, "POST", "/song-versions", { title: `Sheet recorded ${stamp}`, language: "en", artists: ["Someone"], content: "{start_of_verse}\n[G]One happy day sung\n{end_of_verse}\n\n{start_of_verse}\n[G]Two days\n{end_of_verse}\n", contentFormat: "CHORDPRO", key: "G", tempo: 100, timeSignature: "3/4" });
+await attach(recorded.id, "Hymn.musicxml", hymn);
+const stem = new FormData();
+stem.append("type", "AUDIO");
+stem.append("stemPart", "DRUMS");
+stem.append("file", new Blob([wav(16)], { type: "audio/wav" }), "Drums.wav");
+const drums = await (await fetch(`${API}/song-versions/${recorded.id}/attachments`, { method: "POST", headers: { Authorization: `Bearer ${me.bearer}` }, body: stem })).json();
+await api(me, "PATCH", `/song-versions/${recorded.id}/attachments/${drums.id}`, { recordingTempo: 100, recordingFirstBeat: 0.6, recordingTimeSignature: "3/4" });
+const beats = Array.from({ length: 24 }, (_, index) => Math.round((0.6 + index * 0.6) * 10) / 10);
+sql(`update "Attachment" set "recordingBeats" = '{${beats.join(",")}}', "recordingDownbeats" = '{${beats.filter((_, index) => index % 3 === 0).join(",")}}' where id = '${drums.id}'`);
+const [first, second] = (await api(me, "GET", `/song-versions/${recorded.id}`)).documentJson.sections.map((section) => section.id);
 const broken = await makeSong("Sheet broken");
 await attach(broken.id, "Broken.musicxml", "<html>not a score</html>");
 
@@ -187,12 +217,63 @@ try {
     await drawn();
   });
 
+  const stems = () => page.getByTestId("stem-player");
+  const lit = (bar, pass) => page.locator(`[data-testid="sheet-now"][data-bar="${bar}"][data-pass="${pass}"]:not([hidden])`).waitFor({ timeout: 8_000 });
+
+  await step("a recording whose sections aren't placed isn't followed, and the page says so", async () => {
+    await page.goto(`${WEB}/library/${recorded.id}`);
+    await chooseView(page, "sheet");
+    await drawn();
+    await page.locator('[data-testid="stem-player"][data-state="ready"]').waitFor({ timeout: 20_000 });
+    await stems().getByRole("button", { name: "Play", exact: true }).click();
+    await page.getByTestId("sheet-unfollowed").waitFor();
+    if (await page.getByTestId("sheet-now").isVisible()) throw new Error("a bar is lit");
+  });
+
+  await step("with its sections placed, the sheet follows the order it's sung in", async () => {
+    await api(me, "PATCH", `/song-versions/${recorded.id}/attachments/${drums.id}`, { cuePoints: [{ at: 4.1, sectionId: second }, { at: 9.6, sectionId: first }] });
+    await page.reload();
+    await drawn();
+    await page.locator('[data-testid="stem-player"][data-state="ready"]').waitFor({ timeout: 20_000 });
+    await stems().getByRole("button", { name: "Play", exact: true }).click();
+    await page.waitForTimeout(1_500);
+    if (await page.getByTestId("sheet-now").isVisible()) throw new Error("a bar is lit before the first section");
+    await lit(2, 2);
+    await lit(3, 2);
+    await lit(2, 1);
+    if (await page.getByTestId("sheet-unfollowed").count()) throw new Error("it says it can't follow");
+    await page.screenshot({ path: `${SP}/sheet-music-recording.png` });
+  });
+
+  await step("a bar tapped takes the recording there", async () => {
+    const notes = await sheet.locator(".vf-stavenote").evaluateAll((all) => all.map((note) => note.getBoundingClientRect()).map(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 })));
+    const last = notes.sort((a, b) => b.x - a.x)[0];
+    await page.mouse.click(last.x, last.y);
+    await lit(3, 1);
+    await page.getByTestId("sheet-play").click();
+    await stems().getByRole("button", { name: "Play", exact: true }).waitFor();
+    await page.getByTestId("sheet-play").click();
+  });
+
   await step("Live shows it too", async () => {
     await page.goto(`${WEB}/library/${song.id}/live`);
     await drawn();
     await has("days");
     if (await page.getByTestId("sheet-play").count()) throw new Error("Live plays it");
     await page.screenshot({ path: `${SP}/sheet-music-live.png` });
+  });
+
+  await step("the recording goes on into Live, the sheet with it", async () => {
+    // Live, visited just before, is a mode of its own.
+    await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
+    await page.goto(`${WEB}/library/${recorded.id}`);
+    await drawn();
+    await page.locator('[data-testid="stem-player"][data-state="ready"]').waitFor({ timeout: 20_000 });
+    await stems().getByRole("button", { name: "Play", exact: true }).click();
+    await page.getByTestId("practice-more").click();
+    await page.getByTestId("practice-menu-live").click();
+    await page.getByTestId("live-view").waitFor();
+    await lit(2, 2);
   });
 
   await step("a file that isn't a score says so", async () => {
