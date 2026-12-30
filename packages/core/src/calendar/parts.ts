@@ -124,6 +124,19 @@ export function peopleOn(answers: readonly { userId: string; answer: Availabilit
   return on.size;
 }
 
+/**
+ * Who else is there on a date besides its line-up (issue #1079): those who
+ * joined without a place on it, and those who can be there if needed. Not
+ * someone who asked to join and waits to be confirmed (issue #788). With the
+ * line-up, these are the people peopleOn() counts, and the backups.
+ */
+export function peopleWithoutPlace(answers: readonly { userId: string; answer: AvailabilityAnswer | null; waiting?: boolean }[], lineup: readonly { userId: string | null; status: AssignmentStatus }[]): { joined: string[]; ifNeeded: string[] } {
+  const placed = new Set(lineup.filter((place) => place.status !== "DECLINED").map((place) => place.userId));
+  const off = answers.filter((one) => !one.waiting && !placed.has(one.userId));
+  const those = (answer: AvailabilityAnswer) => [...new Set(off.filter((one) => one.answer === answer).map((one) => one.userId))];
+  return { joined: those("AVAILABLE"), ifNeeded: those("IF_NEEDED") };
+}
+
 /** Whether a team has all the people it takes on a date (issue #605): its max reached. Without a max, never. */
 export function teamFull(team: Pick<EventTeam, "peopleMax">, on: number): boolean {
   return team.peopleMax !== null && on >= team.peopleMax;

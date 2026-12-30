@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { eventDatePath, AVAILABILITY_ANSWERS, peopleOn, peopleShort, teamFull, type EventTeam, REHEARSAL_DAYS_BEFORE_MAX, addDays, missingRequired, volunteerOptions, callAt, wishOptions, coversPart, partCoverage, partKey, type EventPart, daysBetween, effectiveAnswer, eventDates, eventFallsOn, localDate, type AvailabilityAnswer, type AwayRange, type EventJoinRequest } from "@oneverse/core";
+import { eventDatePath, AVAILABILITY_ANSWERS, peopleOn, peopleShort, peopleWithoutPlace, teamFull, type EventTeam, REHEARSAL_DAYS_BEFORE_MAX, addDays, missingRequired, volunteerOptions, callAt, wishOptions, coversPart, partCoverage, partKey, type EventPart, daysBetween, effectiveAnswer, eventDates, eventFallsOn, localDate, type AvailabilityAnswer, type AwayRange, type EventJoinRequest } from "@oneverse/core";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { AnswerEventDateDto, CreateAwayDto } from "./dto/team-events.dto.js";
@@ -22,6 +22,14 @@ function withPeople<T extends EventTeam>(team: T | null | undefined, answers: Pa
   if (!team) return null;
   const on = peopleOn(answers, lineup);
   return { ...team, on, full: teamFull(team, on), short: peopleShort(team, on) };
+}
+
+/** Who else is there on a date besides its line-up (issue #1079), by name, in the order of the alphabet. */
+function othersOn(answers: readonly (Parameters<typeof peopleWithoutPlace>[0][number] & { user: { displayName: string } })[], lineup: Parameters<typeof peopleWithoutPlace>[1], viewerId: string) {
+  const { joined, ifNeeded } = peopleWithoutPlace(answers, lineup);
+  const nameOf = new Map(answers.map((one) => [one.userId, one.user.displayName]));
+  const named = (ids: string[]) => ids.map((userId) => ({ userId, displayName: nameOf.get(userId) ?? "", mine: userId === viewerId })).sort((a, b) => a.displayName.localeCompare(b.displayName));
+  return { joined: named(joined), ifNeeded: named(ifNeeded) };
 }
 
 /** The clashing team someone's on that day (issue #949), by name, while they aren't on this one too (an admin may have put them on both). */
@@ -83,12 +91,12 @@ export class AvailabilityService {
     const viewerTeams = await withGroupsAbove(this.prisma.client, (await this.prisma.client.teamMembership.findMany({ where: { userId: viewerId }, select: { teamId: true } })).map((m) => m.teamId));
     const members = isAdmin ? memberRows.map((m) => m.userId) : [viewerId];
     const userIds = members.includes(viewerId) ? members : [...members, viewerId];
-    const [answers, joinedRows, away, lineupRows] = await Promise.all([
+    const [answers, comingRows, away, lineupRows] = await Promise.all([
       this.prisma.client.teamEventAnswer.findMany({
         where: { eventId: { in: [...new Set(dates.map((d) => d.eventId))] }, date: { gte: day(from), lte: day(to) }, userId: { in: userIds } },
       }),
-      // Who joined (issue #605), for how many people each date has.
-      this.prisma.client.teamEventAnswer.findMany({ where: { eventId: { in: [...new Set(dates.map((d) => d.eventId))] }, date: { gte: day(from), lte: day(to) }, answer: "AVAILABLE" }, select: { eventId: true, date: true, userId: true, answer: true, waiting: true } }),
+      // Who joined (issue #605), for how many people each date has, and who can if needed (issue #1079).
+      this.prisma.client.teamEventAnswer.findMany({ where: { eventId: { in: [...new Set(dates.map((d) => d.eventId))] }, date: { gte: day(from), lte: day(to) }, answer: { in: ["AVAILABLE", "IF_NEEDED"] } }, select: { eventId: true, date: true, userId: true, answer: true, waiting: true, user: { select: { displayName: true } } } }),
       this.awayOf(userIds, from, to),
       this.prisma.client.teamEventAssignment.findMany({
         where: { eventId: { in: [...new Set(dates.map((d) => d.eventId))] }, date: { gte: day(from), lte: day(to) } },
@@ -126,6 +134,7 @@ export class AvailabilityService {
       const mine = given.find((answer) => answer.userId === viewerId);
       const myAnswer = { ...effectiveAnswer(mine?.answer ?? null, away.get(viewerId) ?? [], date.date), note: mine?.note ?? null, byAdmin: !!mine?.answeredByUserId, wishes: mine?.wishes ?? [], waiting: !!mine?.waiting };
       const placed = lineupRows.filter((row) => row.eventId === date.eventId && dateText(row.date) === date.date);
+      const onDate = comingRows.filter((one) => one.eventId === date.eventId && dateText(one.date) === date.date);
       const clash = clashWhenOff(clashOf(date.eventId, date.date, viewerId), myAnswer, placed, viewerId);
       let counts: AnswerCounts | null = null;
       let coverage: ReturnType<typeof partCoverage> | null = null;
@@ -189,13 +198,15 @@ export class AvailabilityService {
         counts,
         coverage,
         lineup,
+        // Who else is there, for everyone in the team as the line-up is (issue #1079).
+        ...(!date.rehearsalFor && { others: othersOn(onDate, placed, viewerId) }),
         asking: asking.get(key(date.eventId, date.date)) ?? [],
         wishOptions: viewer ? wishOptions(date.parts ?? [], viewer, positions) : [],
         missing: missingRequired(date.parts ?? [], placed),
         // Only the places they cover (issue #605); the team's admins name anyone.
         volunteerOptions: coming && !clash && !date.rehearsalFor ? volunteerOptions(date.parts ?? [], placed, viewerId, viewerTeams, viewer ?? undefined) : [],
         clash,
-        team: withPeople(date.team, joinedRows.filter((one) => one.eventId === date.eventId && dateText(one.date) === date.date), placed),
+        team: withPeople(date.team, onDate, placed),
       };
     });
   }
@@ -429,10 +440,10 @@ export class AvailabilityService {
       where: { AND: [{ OR: [{ teamId: { in: [...memberTeams] } }, { id: { in: guestOn.map((row) => row.eventId) } }, { rehearsalForId: { in: guestOn.map((row) => row.eventId) } }] }, SHOWN_REHEARSALS] },
       include: { ...withDates, team: { select: { name: true, color: true, avatarUrl: true } } },
     });
-    const [answers, joinedRows, positions, away, lineupRows] = await Promise.all([
+    const [answers, comingRows, positions, away, lineupRows] = await Promise.all([
       this.prisma.client.teamEventAnswer.findMany({ where: { userId, eventId: { in: events.map((e) => e.id) }, date: { gte: day(from), lte: day(to) } } }),
-      // Who joined (issue #605), for how many people each date has.
-      this.prisma.client.teamEventAnswer.findMany({ where: { eventId: { in: events.map((e) => e.id) }, date: { gte: day(from), lte: day(to) }, answer: "AVAILABLE" }, select: { eventId: true, date: true, userId: true, answer: true, waiting: true } }),
+      // Who joined (issue #605), for how many people each date has, and who can if needed (issue #1079).
+      this.prisma.client.teamEventAnswer.findMany({ where: { eventId: { in: events.map((e) => e.id) }, date: { gte: day(from), lte: day(to) }, answer: { in: ["AVAILABLE", "IF_NEEDED"] } }, select: { eventId: true, date: true, userId: true, answer: true, waiting: true, user: { select: { displayName: true } } } }),
       // Their teams' positions, by name (issue #605): what they may wish to play.
       this.prisma.client.teamPosition.findMany({ where: { teamId: { in: [...memberTeams] } }, select: { id: true, name: true } }),
       this.awayOf([userId], from, to),
@@ -506,6 +517,7 @@ export class AvailabilityService {
           const row = rows.get(date.date);
           const dayLineup = lineupRows.filter((one) => one.eventId === event.id && dateText(one.date) === date.date);
           const myAnswer = { ...effectiveAnswer(mine?.answer ?? null, away.get(userId) ?? [], date.date), note: mine?.note ?? null, byAdmin: !!mine?.answeredByUserId, wishes: mine?.wishes ?? [], waiting: !!mine?.waiting };
+          const onDate = comingRows.filter((one) => one.eventId === event.id && dateText(one.date) === date.date);
           const clash = clashWhenOff(clashOf(event.id, date.date, userId), myAnswer, dayLineup, userId);
           return {
             ...date,
@@ -533,7 +545,7 @@ export class AvailabilityService {
             clash,
             parts: partsOf(event, date.date),
             // Its team's leaders and people that date (issue #605), and how many it has.
-            team: withPeople(teamOn(event, date.date), joinedRows.filter((one) => one.eventId === event.id && dateText(one.date) === date.date), dayLineup),
+            team: withPeople(teamOn(event, date.date), onDate, dayLineup),
             // What they may say they'd like to play (issue #520).
             wishOptions: wishOptions(partsOf(event, date.date), { instruments: me?.instruments ?? [], techRoles: me?.techRoles ?? [], positionIds: positionsIn.get(event.teamId) ?? [] }, positions),
             rehearsalFor: null as RehearsalOf | null,
@@ -541,6 +553,8 @@ export class AvailabilityService {
             missing: missingRequired(partsOf(event, date.date), dayLineup),
             volunteerOptions: !clash && date.date >= localDate(new Date(), event.timeZone) && me ? volunteerOptions(partsOf(event, date.date), dayLineup, userId, reach, { ...me, positionIds: positionsIn.get(event.teamId) ?? [] }) : [],
             asking: asking.get(key(event.id, date.date)) ?? [],
+            // Who else is there (issue #1079): for the team's own, not a guest.
+            ...(membership && { others: othersOn(onDate, dayLineup, userId) }),
             // Who's on which part; one's own place to accept or decline.
             lineup: dayLineup.map((row) => {
                 const part = partsOf(event, date.date).find((one) => partKey(one) === row.partKey);

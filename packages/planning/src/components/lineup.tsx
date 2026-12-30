@@ -1,4 +1,4 @@
-import { coversPart, isEventOnlyPart, isMembersOnlyPart, LEAD, partKey, TECH_ROLES, type CustomInstrument, type EventPart, type LineupPlace, type MemberEventAnswer, type Person } from "@oneverse/core";
+import { coversPart, isEventOnlyPart, isMembersOnlyPart, LEAD, partKey, TECH_ROLES, type CustomInstrument, type DateOthers, type EventPart, type LineupPlace, type MemberEventAnswer, type Person } from "@oneverse/core";
 import { AlertTriangle, ArrowLeftRight, Check, Clock, HandHelping, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -47,8 +47,9 @@ export function partOf(parts: EventPart[], key: string): EventPart {
 const STATUS_ICON = { PENDING: Clock, ACCEPTED: Check, DECLINED: X } as const;
 
 /**
- * Who's on which part for a date (issue #235, phase 7), for everyone; and
- * one's own place, to accept or decline.
+ * Who's on which part for a date (issue #235, phase 7), for everyone, then
+ * who joined without one and who can if needed (issue #1079); and one's own
+ * place, to accept or decline.
  */
 export function LineupLine({
   teamId,
@@ -62,6 +63,7 @@ export function LineupLine({
   volunteerOptions = [],
   inTeam = false,
   answered = false,
+  others,
 }: {
   teamId: string;
   eventId: string;
@@ -78,6 +80,8 @@ export function LineupLine({
   inTeam?: boolean;
   /** Joined on the team's line, which lists one's positions: they aren't said again here. */
   answered?: boolean;
+  /** Who else is there (issue #1079): joined without a place, or if needed. */
+  others?: DateOthers;
 }) {
   const { api } = usePlanning();
   const { t } = useTranslation();
@@ -92,7 +96,12 @@ export function LineupLine({
   const mine = lineup.filter((place) => place.mine);
   const offeredToMe = lineup.filter((place) => place.switch?.toMe);
   const takeable = lineup.filter((place) => place.canTake && !place.switch?.toMe);
-  if (lineup.length === 0 && missing.length === 0 && volunteerOptions.length === 0) return null;
+  // One's own answer is on the team's line already.
+  const without = [
+    { key: "JOINED", label: t("eventTeams.joined"), people: others?.joined ?? [] },
+    { key: "IF_NEEDED", label: t("teamCalendar.answerIfNeeded"), people: others?.ifNeeded ?? [] },
+  ].map((one) => ({ ...one, people: one.people.filter((person) => !(inTeam && person.mine)) })).filter((one) => one.people.length > 0);
+  if (lineup.length === 0 && without.length === 0 && missing.length === 0 && volunteerOptions.length === 0) return null;
   const run = (work: () => Promise<unknown>) => {
     setBusy(true);
     void work()
@@ -246,10 +255,10 @@ export function LineupLine({
           {place.swap?.note ? <span className="text-xs text-muted-foreground italic">"{place.swap.note}"</span> : null}
         </div>
       ))}
-      {shown.length > 0 || (inTeam && mine.some(saidAbove)) ? (
+      {shown.length > 0 || without.length > 0 || (inTeam && mine.some(saidAbove)) ? (
         // Under the team's line: who's on it, then what one can do with one's own place, at the row's end.
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground" aria-label={t("teamCalendar.lineup")}>
-          {shown.length === 0 ? <span>{t("eventTeams.nobodyElse")}</span> : null}
+          {shown.length === 0 && without.length === 0 ? <span>{t("eventTeams.nobodyElse")}</span> : null}
           {parts
             .map((part) => ({ part, people: shown.filter((place) => place.partKey === partKey(part)) }))
             .filter(({ people }) => people.length > 0)
@@ -259,6 +268,11 @@ export function LineupLine({
                 <span className="font-medium text-foreground">{part.part === LEAD ? t("eventTeams.leader") : partLabel(part)}</span> {people.map((place) => (inTeam && place.mine ? t("eventTeams.you") : place.displayName) + (place.volunteered && place.status === "PENDING" ? ` (${t("eventTeams.asked")})` : "")).join(", ")}
               </span>
             ))}
+          {without.map(({ key, label, people }) => (
+            <span key={key} data-others={key}>
+              <span className="font-medium text-foreground">{label}</span> {people.map((person) => person.displayName).join(", ")}
+            </span>
+          ))}
           {inTeam && mine.some(saidAbove) ? (
             <>
               <span className="flex-1" aria-hidden />

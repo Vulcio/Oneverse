@@ -72,6 +72,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 - Des types d'événements pour le calendrier d'une équipe et les groupes d'une organisation, des événements sans set, des parties requises et des places libres que chacun peut prendre.
 - Les groupes qui ne font que planifier peuvent aussi avoir des sets.
 - Dans **Mon calendrier** et sur l'accueil d'Oneverse, chaque date a son propre cadre avec son jour en haut : on voit bien à quel jour on répond.
+- Sous une date, chaque équipe nomme tous ceux qui viennent, pas seulement son responsable et ses postes : qui s'est **inscrit**, et qui peut venir **si besoin** (voir [Disponibilités](/fr/teams/#disponibilités)).
 - Chaque date a sa propre page, la même dans Songverse, Plan et Oneverse, où mènent ses notifications (voir [La page d'une date](/fr/teams/#la-page-dune-date)) ; une date peut être déplacée à un autre jour avec ses réponses, son équipe du jour et son déroulé.
 - La date d'un événement a un déroulé, pour toutes les équipes dont il a besoin : les équipes qui le modifient le changent (leurs administrateurs et leurs membres dans l'équipe du jour), les autres le consultent et peuvent **Demander à modifier** (voir [Qui modifie le déroulé d'une date](/fr/sets/#qui-modifie-le-déroulé-dune-date)).
 - Oneverse a un accueil : connectez-vous-y et retrouvez vos applications, vos prochaines dates à répondre, les places libres, les nouvelles, vos équipes et les liens de votre organisation (voir [L'accueil d'Oneverse](/fr/getting-started/#laccueil-doneverse)).

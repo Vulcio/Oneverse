@@ -257,6 +257,8 @@ export interface TeamEventDateSummary extends EventDate {
   clash?: string | null;
   /** Who's on which part (issue #235, phase 7). */
   lineup: LineupPlace[];
+  /** Who else is there (issue #1079): joined without a place, or if needed. Left out by older servers, for a rehearsal, and for a guest. */
+  others?: DateOthers;
   /** Who asked to join and waits (issue #788), when the viewer may confirm them; left out by older servers. */
   asking?: EventJoinRequest[];
   /** The team that date (issue #605): its leaders and people; left out by older servers and for a rehearsal. */
@@ -293,6 +295,19 @@ export interface MyEventAnswer {
   wishes?: string[];
   /** Asked to join (issue #788): Available, but not on it until a team admin or one of the date's leaders confirms. */
   waiting?: boolean;
+}
+
+/** Someone who answered a date without a place on its line-up (issue #1079): their name only. */
+export interface DateOther {
+  userId: string;
+  displayName: string;
+  mine: boolean;
+}
+
+/** Who else is there on a date besides its line-up (issue #1079), by name: peopleWithoutPlace(). */
+export interface DateOthers {
+  joined: DateOther[];
+  ifNeeded: DateOther[];
 }
 
 /** Someone who asked to join a date (issue #788), as those who confirm it see them. */
@@ -418,6 +433,8 @@ export interface MyEventDate extends EventDate {
   /** The open places (issue #528) the viewer may take, by part key. */
   volunteerOptions?: string[];
   lineup: LineupPlace[];
+  /** Who else is there (issue #1079): joined without a place, or if needed. Left out by older servers, for a rehearsal, and for a guest. */
+  others?: DateOthers;
   /** Who asked to join and waits (issue #788), when the viewer may confirm them; left out by older servers. */
   asking?: EventJoinRequest[];
   /** The team that date (issue #605): its leaders and people; left out by older servers and for a rehearsal. */

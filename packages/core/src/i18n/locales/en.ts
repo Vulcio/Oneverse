@@ -3452,6 +3452,7 @@ const en = {
     youreIn: "You're in",
     youreInAs: "You're in · {{positions}}",
     nobodyElse: "Nobody else yet",
+    joined: "Joined",
     you: "You",
     needsLeader: "Needs a leader",
     peopleOnOf_one: "{{on}} of {{count}} person",

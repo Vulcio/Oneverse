@@ -3453,6 +3453,7 @@ const fr: Messages = {
     youreIn: "Vous y êtes",
     youreInAs: "Vous y êtes · {{positions}}",
     nobodyElse: "Personne d'autre pour l'instant",
+    joined: "Inscrits",
     you: "Vous",
     needsLeader: "Sans responsable",
     peopleOnOf_one: "{{on}} sur {{count}} personne",
