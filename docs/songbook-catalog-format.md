@@ -132,7 +132,8 @@ Number,Title,Lyricist,Composer,Key,Time,Tempo,Tags,Reference
 - `catalog` is optional; when importing into an existing catalogue it's
   ignored (edit details on the page instead).
 - `catalog.sections` are the printed volumes: number ranges with a label,
-  which may not overlap (issue #55). They're copied into songbooks
+  which may not overlap (issue #55). The one still growing has `"end": null`
+  (issue #1065); it ends just before the next one when there is one. They're copied into songbooks
   imported from the catalogue. CSV has nowhere to carry them.
 - A plain list of entries (`[ {...}, {...} ]`) is accepted too.
 - Keys follow the same loose matching as CSV columns. A key set to `null`

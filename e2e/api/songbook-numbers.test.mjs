@@ -69,6 +69,14 @@ check("a catalogue's volumes are saved", r.status === 200);
 r = await call(admin, "GET", `/songbook-catalogs/${catalog.id}`);
 check("and read back, with its entries in order, without leading zeros", same(r.body.sections, volumes) && r.body.entries.map((e) => e.entryCode).join() === "2,12,855", JSON.stringify({ s: r.body.sections, e: r.body.entries.map((e) => e.entryCode) }));
 
+// --- a volume with no end yet (issue #1065)
+const growing = [volumes[0], { label: `V${abbr}3`, start: 801, end: null }];
+r = await call(admin, "PATCH", `/songbook-catalogs/${catalog.id}`, { sections: [volumes[0], { label: `V${abbr}3`, start: 801 }] });
+check("a volume can have no end", r.status === 200 && same((await call(admin, "GET", `/songbook-catalogs/${catalog.id}`)).body.sections, growing), JSON.stringify(r.body).slice(0, 200));
+r = await call(admin, "PATCH", `/songbook-catalogs/${catalog.id}`, { sections: [...growing, { label: `V${abbr}4`, start: 901 }] });
+check("and ends before the next one", same((await call(admin, "GET", `/songbook-catalogs/${catalog.id}`)).body.sections, [...volumes, { label: `V${abbr}4`, start: 901, end: null }]));
+await api(admin, "PATCH", `/songbook-catalogs/${catalog.id}`, { sections: volumes });
+
 const exported = await (await fetch(`${process.env.E2E_API_URL ?? "http://localhost:3001"}/songbook-catalogs/${catalog.id}/export?format=json`, { headers: { Authorization: `Bearer ${admin.bearer}` } })).json();
 check("the JSON file carries them", same(exported.catalog.sections, volumes));
 const copy = await call(admin, "POST", "/songbook-catalogs/import", { content: JSON.stringify({ ...exported, catalog: { ...exported.catalog, name: `Volumes copy ${tag}`, abbreviation: `W${abbr}` } }), filename: "copy.json" });

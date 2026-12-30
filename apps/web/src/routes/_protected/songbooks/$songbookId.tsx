@@ -1,4 +1,4 @@
-import { ApiError, BULK_UPLOAD_EXTENSIONS, isNetworkError, isWorkingFile, isWorkingFolder, keptSongbook, onlineOrKept, type BulkUploadContentType, type BulkUploadFileMatch, type LanguageCode, type SongbookSection } from "@oneverse/core";
+import { ApiError, BULK_UPLOAD_EXTENSIONS, isNetworkError, isWorkingFile, isWorkingFolder, keptSongbook, onlineOrKept, sectionRange, type BulkUploadContentType, type BulkUploadFileMatch, type LanguageCode, type SongbookSection } from "@oneverse/core";
 import { cn } from "@oneverse/ui/lib/utils";
 import { droppedFiles } from "@oneverse/ui/lib/dropped-files";
 import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
@@ -289,6 +289,8 @@ function SongbookDetail() {
   async function saveSections(next: SongbookSection[]) {
     await apiClient.updateSongbook(songbook.id, { sections: next });
     setSections(next);
+    // Or coming back to the page shows, and saves over, the list from before.
+    await router.invalidate();
   }
 
   return (
@@ -466,9 +468,9 @@ function SongbookDetail() {
                 // The catalogue's printed volumes differ: offered, never applied silently (issue #55).
                 <div className="flex flex-wrap items-center gap-3 rounded-md bg-muted px-3 py-2 text-sm">
                   <span className="text-muted-foreground">
-                    {t("songbooks.catalogSections", { sections: songbook.catalogSections.map((section) => `${section.label} (${section.start}–${section.end})`).join(", ") })}
+                    {t("songbooks.catalogSections", { sections: songbook.catalogSections.map((section) => `${section.label} (${sectionRange(section)})`).join(", ") })}
                   </span>
-                  <Button variant="outline" size="sm" onClick={() => void saveSections(songbook.catalogSections!).then(() => router.invalidate())}>
+                  <Button variant="outline" size="sm" onClick={() => void saveSections(songbook.catalogSections!)}>
                     {t("songbooks.useCatalogSections")}
                   </Button>
                 </div>

@@ -4293,6 +4293,7 @@ const en = {
     sectionLabelPlaceholder: "Label, e.g. JEM1",
     sectionStartPlaceholder: "Start",
     sectionEndPlaceholder: "End",
+    sectionNoEndHint: "Leave the end empty for a volume that's still growing. It ends by itself when you add the next one.",
     allSections: "All sections",
     entries: "Entries",
     noEntriesYet: "No songs in this songbook yet.",

@@ -1,4 +1,4 @@
-import type { SongbookSection } from "@oneverse/core";
+import { sectionRange, validateSongbookSections, type SongbookSection } from "@oneverse/core";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -9,7 +9,7 @@ import { FieldError } from "@oneverse/ui/components/field";
 /**
  * A numbered book's printed volumes: number ranges with a label ("JEM1":
  * 1-371...), on a songbook (docs/songbooks-and-catalog.md §4) or a
- * catalogue (issue #55). Saved as a whole list; `onSave` throws with the
+ * catalogue (issue #55); the last one may have no end yet (issue #1065). Saved as a whole list; `onSave` throws with the
  * API's message (overlapping ranges, say).
  */
 export function SectionsEditor({
@@ -37,7 +37,8 @@ export function SectionsEditor({
     setSaving(true);
     setError(null);
     try {
-      await onSave(next);
+      // As the API stores it: a volume with no end stops where the next one starts.
+      await onSave(validateSongbookSections(next));
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -49,8 +50,8 @@ export function SectionsEditor({
 
   async function add() {
     const from = Number(start);
-    const to = Number(end);
-    if (!label.trim() || !Number.isInteger(from) || !Number.isInteger(to)) return;
+    const to = end.trim() ? Number(end) : null;
+    if (!label.trim() || !Number.isInteger(from) || (to !== null && !Number.isInteger(to))) return;
     if (await save([...sections, { label: label.trim(), start: from, end: to }])) {
       setLabel("");
       setStart("");
@@ -74,7 +75,7 @@ export function SectionsEditor({
                 <span>
                   <span className="font-medium">{section.label}</span>{" "}
                   <span className="text-muted-foreground">
-                    ({section.start}–{section.end})
+                    ({sectionRange(section)})
                   </span>
                 </span>
                 {canEdit ? (
@@ -92,9 +93,10 @@ export function SectionsEditor({
             <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t("songbooks.sectionLabelPlaceholder")} className="w-28" aria-label={t("songbooks.sectionLabelPlaceholder")} />
             <Input type="number" value={start} onChange={(e) => setStart(e.target.value)} placeholder={t("songbooks.sectionStartPlaceholder")} className="w-24" aria-label={t("songbooks.sectionStartPlaceholder")} />
             <Input type="number" value={end} onChange={(e) => setEnd(e.target.value)} placeholder={t("songbooks.sectionEndPlaceholder")} className="w-24" aria-label={t("songbooks.sectionEndPlaceholder")} />
-            <Button onClick={() => void add()} disabled={saving || !label.trim() || !start.trim() || !end.trim()}>
+            <Button onClick={() => void add()} disabled={saving || !label.trim() || !start.trim()}>
               {saving ? t("songbooks.saving") : t("songbooks.add")}
             </Button>
+            <p className="basis-full text-xs text-muted-foreground">{t("songbooks.sectionNoEndHint")}</p>
           </div>
         ) : null}
         {error ? <FieldError>{error}</FieldError> : null}

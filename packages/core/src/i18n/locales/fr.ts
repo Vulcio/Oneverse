@@ -4294,6 +4294,7 @@ const fr: Messages = {
     sectionLabelPlaceholder: "Étiquette, ex. JEM1",
     sectionStartPlaceholder: "Début",
     sectionEndPlaceholder: "Fin",
+    sectionNoEndHint: "Laissez la fin vide pour un volume qui grandit encore. Il se termine tout seul quand vous ajoutez le suivant.",
     allSections: "Toutes les sections",
     entries: "Chants",
     noEntriesYet: "Aucun chant dans ce recueil pour l'instant.",
