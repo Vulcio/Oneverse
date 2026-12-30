@@ -57,7 +57,7 @@ export class McpPlayTools {
           .boolean()
           .optional()
           .describe("With asSets: the sets are the team's organisation's (a church's services everyone in it reads), the team changing them, rather than the team's. For its admins and who has a role that manages its sets; a date the organisation already has a set on gets none"),
-        requestMissing: z.boolean().optional().describe("Ask for each song not found in Library > Requests (the team's, or its organisation's): ask the person first"),
+        requestMissing: z.boolean().optional().describe("Ask for each song not found in Library > Requests (the team's, or its organisation's, always the organisation's with organizationSets): ask the person first"),
         note: z.string().trim().max(200).optional().describe("Where these plays came from (the file's name), shown with the batch"),
       }),
       async ({ teamId, plays, dryRun, skipUnmatched, requestMissing, startFromCatalog, asSets, organizationSets, note }) =>
