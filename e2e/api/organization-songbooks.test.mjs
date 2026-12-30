@@ -53,6 +53,12 @@ r = await song(musician, "Musician's org song", { organizationId: org.id });
 check("…not one of its members", r.status === 403, JSON.stringify(r.body));
 r = await call(boss, "POST", `/songbooks/${book.id}/entries`, { songVersionId: orgSong.id, entryCode: "1" });
 check("its song goes in its songbook", r.status === 201, JSON.stringify(r.body));
+for (const [who, name] of [[boss, "its admin"], [host, "anyone in it"]]) {
+  r = await call(who, "GET", `/songbooks/${book.id}/songs`);
+  check(`…listed there for ${name} (issue #1082)`, r.status === 200 && r.body.songs.some((one) => one.id === orgSong.id), JSON.stringify(r.body).slice(0, 200));
+}
+r = await call(outsider, "GET", `/songbooks/${book.id}/songs`);
+check("…not outside", r.status === 403, JSON.stringify(r.body).slice(0, 200));
 
 const mine = (await song(lead, "Lead's own")).body;
 r = await call(lead, "POST", `/songbooks/${book.id}/entries`, { songVersionId: mine.id, entryCode: "2" });

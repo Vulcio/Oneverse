@@ -267,7 +267,7 @@ export class SongbooksService {
   async songs(user: AuthenticatedUser, songbookId: string) {
     const songbook = await this.prisma.client.songbook.findUnique({
       where: { id: songbookId },
-      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, entries: { where: { songVersion: { deletedAt: null } }, select: { songVersionId: true } } },
+      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, entries: { where: { songVersion: { deletedAt: null } }, select: { songVersionId: true } } },
     });
     if (!songbook) throw new NotFoundException("Songbook not found");
     await this.assertVisible(user, songbook);
@@ -315,7 +315,7 @@ export class SongbooksService {
 
   private async assertVisible(
     user: AuthenticatedUser,
-    songbook: { ownerScope: string; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId?: string | null },
+    songbook: { id: string; ownerScope: string; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId?: string | null },
   ): Promise<void> {
     if (!(await this.access.canSeeSongbook(user, songbook))) throw new ForbiddenException("Not visible to you");
   }
