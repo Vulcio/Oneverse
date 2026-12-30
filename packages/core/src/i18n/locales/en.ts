@@ -4387,7 +4387,7 @@ const en = {
     bulkUploadSkipped: "Skipped (not matched): {{files}}",
   },
   songbookCatalog: {
-    sectionsHint: "The printed volumes and the numbers in each. Songbooks imported from this catalogue follow them, and shown with a song's number: JEM 855 · JEM3.",
+    sectionsHint: "The printed volumes and the numbers in each. Songbooks imported from this catalogue follow them, and they're shown with a song's number: JEM 855 · JEM3.",
     title: "Songbook catalog",
     description: "A directory of known published songbooks - bibliographic info only, no lyrics or chords.",
     createCatalog: "Add a catalog",
