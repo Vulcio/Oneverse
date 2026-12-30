@@ -38,8 +38,9 @@ import { captionsAt, readCaptions } from "../slides/captions.js";
 import { playedAudio, type VideoTracks } from "../slides/video-tracks.js";
 import { deckColor, deckFileIds, deckListMarkers, deckSlideLines, deckSlideName, deckSlides, readDeckDocument, type DeckParagraph } from "../slides/index.js";
 import { readSheetMusic } from "../sheet-music/read.js";
+import { sheetClock, sheetNotes } from "../sheet-music/play.js";
 import { fitVoices, writeSheetMusic, type SheetChoice } from "../sheet-music/arrange.js";
-import { HYMN, TWO_VOICES, signs } from "./sheets.js";
+import { HYMN, TIED, TWO_VOICES, signs } from "./sheets.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
 import { findBibleBook } from "../scriptures/books.js";
@@ -4386,6 +4387,31 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "D.S. from the second ending, on to the third", args: [signs("|:", "segno", "1.", "2. + D.S.", "3.", "")] },
           { name: "a coda with a repeat of its own", args: [signs("segno", "to coda", "D.S.", "coda + |:", ":|")] },
           { name: "D.S. without a segno goes on", args: [signs("", "D.S.", "")] },
+          { name: "endings 1, 3 and 2, 4: twice more after a D.S.", args: [signs("|: + segno", "", "1, 3.", "2, 4.", "", "D.S. + fine")] },
+          { name: "D.S. from the 2nd and 3rd ending, on to a 4th further on", args: [signs("|: + segno", "", "1.", "2, 3.", "D.S.", "4.", "")] },
+          { name: "a 2nd ending after a D.C., further on", args: [signs("", "1.", "", "D.C.", "2.", "")].map((text) => text.replace('<repeat direction="backward"/>', "")) },
+          { name: "two codas and no to coda: the first is where it's left", args: [signs("segno", "coda", "", "D.S.", "coda", "")] },
+        ],
+      },
+      sheetNotes: {
+        about: "The notes as they sound (MIDI), in quarter notes from the start, in the order played: repeats written out, ties joined, a unison one note of both voices.",
+        params: ["text"],
+        run: (text: string) => sheetNotes(readSheetMusic(text)!).map(({ voices, midi, start, length }) => `${start}+${length} ${midi} ${voices.join("&")}`),
+        cases: [
+          { name: "a hymn's three verses", args: [HYMN] },
+          { name: "a tie over the bar line, a grace note left out, two voices on a note", args: [TIED] },
+          { name: "a second voice sings with the first where it has nothing", args: [TWO_VOICES] },
+        ],
+      },
+      sheetClock: {
+        about: "The quarter note a metronome's first beat falls on, and the bars it counts from there, in its beats: a pickup before the first bar, or in a bar of its own; a bar split by a repeat is one.",
+        params: ["text", "options"],
+        run: (text: string, options: Parameters<typeof sheetClock>[1]) => sheetClock(readSheetMusic(text)!.score, options),
+        cases: [
+          { name: "a pickup, in the count-in", args: [HYMN, { denominator: 4 }] },
+          { name: "a pickup, without a count-in", args: [HYMN, { denominator: 4, withPickup: true }] },
+          { name: "in eighths", args: [TWO_VOICES, { denominator: 8 }] },
+          { name: "a last bar and the pickup of the next verse are one", args: [HYMN.replaceAll("<duration>6</duration>", "<duration>4</duration>"), { denominator: 4 }] },
         ],
       },
       writeSheetMusic: {

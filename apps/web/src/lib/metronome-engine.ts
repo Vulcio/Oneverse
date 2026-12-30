@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { drumBuffer, drumGain, loadDrumSamples, makeDrumBuffers } from "#/lib/drum-kit";
 import { bandOptions, loadBandSounds, onBandOptions, playBandNote, type BandVoice } from "#/lib/backing-band";
 import { deviceNow, OutputClock } from "#/lib/output-clock";
+import { sheetOutput } from "#/lib/sheet-sound";
 import { refusedWhileRecording } from "#/lib/recording-lock";
 
 /**
@@ -39,6 +40,8 @@ export interface MetronomeState {
   following: string | null;
   /** Following, but the browser hasn't let it make a sound yet: a press will (unlockMetronomeAudio). */
   audioBlocked: boolean;
+  /** The sheet music it plays the notes of (issue #1044): it was started from its page, or null. */
+  sheet: MetronomeSheet | null;
   /**
    * Where the timeline is anchored, a new object at each change: beat
    * `position` at `time` on the audio clock, heard at `epoch` on the
@@ -47,7 +50,7 @@ export interface MetronomeState {
   anchor: { time: number; position: number; epoch: number } | null;
 }
 
-let state: MetronomeState = { settings: normalizeMetronome(null), playing: false, songId: null, following: null, audioBlocked: false, anchor: null };
+let state: MetronomeState = { settings: normalizeMetronome(null), playing: false, songId: null, following: null, audioBlocked: false, sheet: null, anchor: null };
 let loaded = false;
 const listeners = new Set<() => void>();
 
@@ -250,7 +253,7 @@ interface MetronomeProbe {
   /** The groove's hits (issue #105): which drum, where in the metronome's beats, in which bar of the song. */
   drums: { time: number; position: number; drum: GrooveDrum; velocity: number; bar: number }[];
   /** The backing band's notes (issue #738): which part, where in the metronome's beats, for how long. */
-  band: { time: number; position: number; length: number; part: BackingPart; midi: number; bar: number }[];
+  band: { time: number; position: number; length: number; part: BackingPart; midi: number; bar: number; voices?: string[] }[];
   now: () => number;
   /** When a time on the audio clock is heard, in ms since the epoch on this device's clock. */
   epoch: (time: number) => number;
@@ -286,6 +289,8 @@ export function audioTimeFromEpoch(epoch: number): number {
 function schedule() {
   const ctx = context;
   if (!ctx || !output || !buffers || !state.playing) return;
+  // The sheet's last note played: the end, the click with it.
+  if (state.sheet && !host && positionAt(ctx.currentTime) > countInBeats() + state.sheet.end + 1) return halt();
   const horizon = ctx.currentTime + LOOKAHEAD;
   if (host) return scheduleHosted(ctx, horizon);
   const until = positionAt(horizon);
@@ -383,6 +388,7 @@ export function releaseMetronomeBars(mine: MetronomeBars | null) {
 
 /** The bars the click counts now: the song's, when it plays for that song (or its stems, or the leader's); else plain bars. */
 function barsHere(): ClickBars | undefined {
+  if (state.sheet && !host) return state.sheet.bars;
   if (!songBars) return undefined;
   return host || state.following || state.songId === songBars.songId ? songBars.bars : undefined;
 }
@@ -464,7 +470,7 @@ export function useGrooveOptions(): GrooveOptions {
 /** The groove playing now: the song's the metronome plays (or the leader's song, followed), when grooves play. */
 function grooveHere(): MetronomeGroove | null {
   loadGrooveOptions();
-  if (!groove || !grooveOptions.play || host) return null;
+  if (!groove || !grooveOptions.play || host || state.sheet) return null;
   if (state.songId !== groove.songId && !state.following) return null;
   return groove.played.some(Boolean) ? groove : null;
 }
@@ -552,6 +558,7 @@ onBandOptions((options) => {
 
 /** The band playing now: the song's the metronome plays (or the leader's, followed), when this device plays it. */
 function bandHere(): MetronomeBand | null {
+  if (state.sheet && !host) return state.sheet;
   if (!band || host || !bandOptions().play || band.notes.length === 0) return null;
   if (state.songId !== band.songId && !state.following) return null;
   return band;
@@ -572,7 +579,9 @@ function bandGain(ctx: AudioContext): GainNode {
 function scheduleBand(ctx: AudioContext, playing: MetronomeBand, from: number, to: number) {
   const shift = countInBeats();
   const log = probe();
-  const output = bandGain(ctx);
+  const { sheet } = state;
+  const output = sheet ? null : bandGain(ctx);
+  if (sheet) void loadBandSounds(ctx);
   bandVoices = bandVoices.filter((one) => one.end > ctx.currentTime - 0.1);
   const sounding = new Set(bandVoices.map((one) => one.index));
   const { parts } = bandOptions();
@@ -580,25 +589,49 @@ function scheduleBand(ctx: AudioContext, playing: MetronomeBand, from: number, t
     const note = playing.notes[index]!;
     const position = note.start + shift;
     if (position >= to - 1e-9) break;
-    if (position + note.length <= from + 1e-9 || sounding.has(index) || !parts[note.part]) continue;
+    if (position + note.length <= from + 1e-9 || sounding.has(index) || !(sheet || parts[note.part])) continue;
     const begin = Math.max(position, from);
     const end = timeOf(position + note.length);
     if (end <= ctx.currentTime) continue;
     const time = Math.max(timeOf(begin), ctx.currentTime);
-    bandVoices.push({ index, voice: playBandNote(ctx, output, note, time, end), end });
-    log?.band.push({ time, position: begin, length: position + note.length - begin, part: note.part, midi: note.midi, bar: note.bar });
+    bandVoices.push({ index, voice: playBandNote(ctx, output ?? sheetOutput(ctx, sheet!.notes[index]!.voices), note, time, end), end });
+    log?.band.push({ time, position: begin, length: position + note.length - begin, part: note.part, midi: note.midi, bar: note.bar, ...(sheet && { voices: sheet.notes[index]!.voices }) });
   }
   if (log && log.band.length > 400) log.band.splice(0, log.band.length - 400);
 }
 
 /** Lets go of the band's notes sounding from `time` on (now at the earliest); what's to come is scheduled again. */
 function releaseBand(time: number) {
-  const now = bandOutput?.context.currentTime ?? 0;
+  const now = own?.context.currentTime ?? 0;
   bandVoices = bandVoices.filter((one) => {
     if (one.end <= Math.max(time, now)) return true;
     one.voice.release(Math.max(time, now));
     return false;
   });
+}
+
+// --- sheet music (issue #1044)
+
+/**
+ * A song's sheet music, played by the band's piano in place of the band and
+ * the drums, whose bars are the chart's: its notes and its own bars, in the
+ * metronome's beats.
+ */
+export interface MetronomeSheet extends MetronomeBand {
+  notes: readonly (BackingNote & { voices: string[] })[];
+  bars: ClickBars;
+  /** The quarter note of the sheet that beat 0 falls on. */
+  zero: number;
+  /** Where it ends, in beats. */
+  end: number;
+}
+
+/** Other notes for the sheet it's playing (another key, an instrument's octave), from the next beat on. */
+export function changeMetronomeSheet(next: MetronomeSheet) {
+  if (!state.sheet || state.sheet.songId !== next.songId) return;
+  emit({ sheet: next });
+  releaseBand(0);
+  if (state.playing) rescheduleFromNow();
 }
 
 // --- what pages call
@@ -607,9 +640,10 @@ function releaseBand(time: number) {
  * Starts from the top (count-in first), with these settings if given; from a
  * song's button, `songId` says which. `from` starts that many beats into the
  * timeline instead (the chord grid's bars, issue #238): a bar's start in the
- * song, so the count-in's beats are the ones before it.
+ * song, so the count-in's beats are the ones before it. With `sheet`, the
+ * notes of its sheet music are played too, until it's stopped or started again.
  */
-export function startMetronome(settings?: MetronomeSettings, songId: string | null = null, from = 0) {
+export function startMetronome(settings?: MetronomeSettings, songId: string | null = null, from = 0, sheet: MetronomeSheet | null = null) {
   // Nothing over a take being recorded (issue #501).
   if (refusedWhileRecording()) return;
   load();
@@ -629,7 +663,7 @@ export function startMetronome(settings?: MetronomeSettings, songId: string | nu
   anchorEpoch = epochFromAudioTime(anchorTime);
   anchorPosition = Math.max(0, from);
   scheduledUntil = anchorPosition;
-  emit({ settings: next, playing: true, songId, anchor: { time: anchorTime, position: anchorPosition, epoch: anchorEpoch } });
+  emit({ settings: next, playing: true, songId, sheet, anchor: { time: anchorTime, position: anchorPosition, epoch: anchorEpoch } });
   timer ??= setInterval(schedule, TICK_MS);
   schedule();
 }
@@ -646,7 +680,7 @@ function halt() {
   timer = null;
   cancelFrom(0);
   useHost(null);
-  if (state.playing) emit({ playing: false, anchor: null });
+  if (state.playing) emit({ playing: false, anchor: null, sheet: null });
 }
 
 /** New settings, kept; while it plays, from the next beat (or, for a new bar length, a new bar there). `songId`: the song it was started for, when they're that song's; else it's no song's any more. */
@@ -665,6 +699,8 @@ export function updateMetronome(change: Partial<MetronomeSettings>, songId: stri
   if (state.following || given) save(changeMetronome(ownMetronomeSettings(), change));
   else save(next);
   if (!state.playing || !context) return emit({ settings: next, songId: null });
+  // Another time signature: the sheet's beats aren't its beats any more.
+  if (state.sheet && next.denominator !== previous.denominator) emit({ sheet: null });
   output!.gain.value = next.volume;
   const timing = (["tempo", "tempoUnit", "numerator", "denominator", "beats", "subdivision", "countIn", "countInOnly", "sound"] as const).some(
     (key) => JSON.stringify(previous[key]) !== JSON.stringify(next[key]),
@@ -793,7 +829,7 @@ export function followMetronome(timeline: FollowedTimeline | null, leader: strin
   anchorEpoch = timeline.anchorEpoch;
   anchorPosition = timeline.anchorPosition;
   scheduledUntil = Math.max(0, positionAt(now));
-  emit({ playing: true, following: leader, songId: null, audioBlocked: ctx.state !== "running", anchor: { time: anchorTime, position: anchorPosition, epoch: anchorEpoch } });
+  emit({ playing: true, following: leader, songId: null, sheet: null, audioBlocked: ctx.state !== "running", anchor: { time: anchorTime, position: anchorPosition, epoch: anchorEpoch } });
   timer ??= setInterval(schedule, TICK_MS);
   schedule();
   // Just started (a new audio clock only runs a moment later), it doesn't say yet when its output is heard: placed again once it does.
@@ -872,7 +908,7 @@ export function playMetronomeWithRecording(timeline: FollowedTimeline, through: 
   adopted = timeline;
   placing = null;
   followed = null;
-  emit({ playing: true, following: null, songId: null, audioBlocked: false, anchor: { time: anchorTime, position: anchorPosition, epoch: anchorEpoch } });
+  emit({ playing: true, following: null, songId: null, sheet: null, audioBlocked: false, anchor: { time: anchorTime, position: anchorPosition, epoch: anchorEpoch } });
   timer ??= setInterval(schedule, TICK_MS);
   schedule();
 }

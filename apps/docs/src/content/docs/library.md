@@ -156,11 +156,13 @@ If a song isn't yours to change (a global song, or a team song when you're not o
 A song with a MusicXML file among its files (`.musicxml` or `.mxl`, as MuseScore and other programs export) has **Sheet music** beside **Drums**: the file's notes, words and chords, broken into lines for your screen, in Practice and in Live. It's in the key the song is played in: change the key and the notes, the chords and the key signature follow. **A−** and **A+** make it smaller or bigger.
 
 - **Voices shown**: a tap on a voice's name hides it, another brings it back. When you hide the voice that has the words, they go to the first one left.
+- **Play**, in Practice: a piano plays every voice, repeats and endings included, at the song's tempo here (or the file's, when the song has none) and in the key you practise in. It stops at the end. Tap a bar to play from there. The [metronome](/metronome/) keeps the time: its count-in comes first if you have one. The drums and the backing band wait while the sheet plays, and so do the song's stems.
+- **Volume of each voice**, the button beside **Play**: turn up the voice you're learning, or mute it to sing it yourself with the others. Hidden voices play too. **Click** is the metronome's volume. The volumes are kept on the device, for each song.
 - **Options** > **Written for**: your instrument, for playing a voice such as the tenor on a clarinet. The notes are transposed, with your instrument's key signature and clef, and go up or down an octave when the voice doesn't fit what the instrument plays; a line above the sheet says so. You sound in the same key as everyone. Your instrument is kept on the device, for every song.
 - **Options** > **Staves**: four voices share two staves, as in a hymnal, or each has its own.
 - **Options** > **Verses**: all of them, one, or **The one being sung**.
 
-Start the metronome and the bar being played is lit, repeats and endings included: a repeat that doesn't say how many times is played once per verse. The metronome's first beat is the first full bar: notes before it fall in the count-in. It doesn't follow the song's recording or stems yet. A song with several MusicXML files has a list to pick from above the sheet.
+As it plays, or with the metronome alone, the bar being played is lit, repeats and endings included: a repeat that doesn't say how many times is played once per verse. The metronome's first beat is the first full bar: notes before it fall in the count-in, or in a bar of their own when you play the notes without one. It doesn't follow the song's recording or stems yet. A song with several MusicXML files has a list to pick from above the sheet.
 
 The view is kept for the song like the others, and **Songs read as** can make it your default (see [Chart display](/account/#chart-display)). The file is kept offline with the song.
 

@@ -300,7 +300,7 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
           grid={
             <PlayerChart view={view} extraSteps={extraSteps} openNoteId={note} grid />
           }
-          sheet={{ playedKey: played?.key ?? null, steps: view.item.transposeSteps + extraSteps, songId: item.id }}
+          sheet={{ playedKey: played?.key ?? null, steps: view.item.transposeSteps + extraSteps, songId: item.id, tempo: played ?? {} }}
           words={
             <PlayerChart view={view} extraSteps={extraSteps} openNoteId={note} words />
           }

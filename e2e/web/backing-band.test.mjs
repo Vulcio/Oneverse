@@ -66,7 +66,7 @@ try {
     if (right.join() !== "2,7,11") throw new Error(`piano: ${right}`);
     if (!keys.some((note) => Math.abs(note.time - first) < 0.001 && note.midi === 43)) throw new Error(`piano's left hand: ${JSON.stringify(keys.slice(0, 6))}`);
     if (!keys.some((note) => Math.abs(note.time - first - 1) < 0.001)) throw new Error(`piano on 3: ${JSON.stringify(keys.slice(0, 8))}`);
-    if (piano.size !== 42) throw new Error(`${piano.size} piano samples fetched`);
+    if (piano.size !== 51) throw new Error(`${piano.size} piano samples fetched`);
     await page.getByTestId("practice-metronome").click();
   });
 

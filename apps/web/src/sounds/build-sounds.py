@@ -59,7 +59,7 @@ def bass(folder):
         ffmpeg("-i", os.path.join(finger, f"{name}.flac"), "-af", f"volume={gain:.2f}dB,atrim=0:2.6,afade=t=out:st=2.1:d=0.5", "-ac", "1", "-ar", str(RATE), "-b:a", "96k", os.path.join(out, f"finger-{28 + index}.mp3"))
 
 
-# ---------- piano: every third note from A2 (45) to C6 (84), at three of its sixteen velocity layers
+# ---------- piano: every third note from C2 (36) to C6 (84), at three of its sixteen velocity layers
 
 PIANO_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 # Soft, a hit, an accent: the layers keep the recording's own loudness (the project calibrated it).
@@ -69,7 +69,7 @@ PIANO_LAYERS = ["05", "09", "13"]
 def piano(folder):
     out = os.path.join(HERE, "piano")
     os.makedirs(out, exist_ok=True)
-    for midi in range(45, 85, 3):
+    for midi in range(36, 85, 3):
         name = f"{midi:03d}_{PIANO_NAMES[midi % 12]}{midi // 12 - 1}"
         for level, layer in enumerate(PIANO_LAYERS):
             source = os.path.join(folder, "48khz16bit", f"{name}v{layer}.flac")

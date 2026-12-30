@@ -1,6 +1,6 @@
 // The Sheet music view (issue #1043): a song's MusicXML file read by core and drawn on its page - four voices on two
 // staves, in the key it's played in, for the voices, the instrument and the verse someone chose - with the bar the
-// metronome has reached lit, once per verse. Live shows it too, and only where the feature is open. The score is the
+// metronome has reached lit, once per verse, and its notes played with it (issue #1044). Live shows it too, and only where the feature is open. The score is the
 // shared cases' home-made hymn (packages/core/conformance/sheet-music.json). Screenshots go to e2e/.artifacts.
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -124,10 +124,74 @@ try {
     await options(() => page.getByTestId("sheet-verse").selectOption(""));
   });
 
+  /** The sheet's notes placed on the audio clock, and the clicks. */
+  const probe = () => page.evaluate(() => ({ notes: window.songverseMetronome.band.filter((note) => note.voices), clicks: window.songverseMetronome.clicks }));
+  const clear = () => page.evaluate(() => {
+    window.songverseMetronome.band.length = window.songverseMetronome.clicks.length = 0;
+  });
+  const near = (a, b) => Math.abs(a - b) < 0.002;
+
+  await step("Play: every voice's notes, each on its beat of the click, the tied and the repeated ones too", async () => {
+    await clear();
+    await page.getByTestId("sheet-play").click();
+    await page.getByTestId("sheet-now").waitFor();
+    await page.waitForFunction(() => window.songverseMetronome.band.filter((note) => note.voices?.includes("4") && note.midi === 43).length === 2, null, { timeout: 15_000 });
+    const { notes, clicks } = await probe();
+    // Without a count-in, the note before the first bar has a bar of its own to be in.
+    const start = notes.find((note) => note.midi === 71);
+    const first = clicks.find((click) => click.beat === 0 && near(click.time, start.time));
+    if (!first) throw new Error("no click on the first bar's first beat");
+    const together = notes.filter((note) => near(note.time, first.time)).map((note) => note.midi).sort((a, b) => a - b);
+    if (together.join() !== "55,62,67,71") throw new Error(`on the first beat: ${together}`);
+    if (!notes.some((note) => note.midi === 74 && near(note.time, clicks.find((click) => click.position === first.position - 1).time))) throw new Error("the note before the first bar isn't on the beat before");
+    const stray = notes.filter((note) => Number.isInteger(note.position) && clicks.some((click) => click.position === note.position) && !clicks.some((click) => near(click.time, note.time)));
+    if (stray.length) throw new Error(`off the beat: ${JSON.stringify(stray)}`);
+  });
+
+  await step("another key as it plays: the notes follow", async () => {
+    await clear();
+    await page.getByTestId("practice-key-up").click();
+    await page.waitForFunction(() => window.songverseMetronome.band.some((note) => note.voices?.includes("4") && [44, 51, 56].includes(note.midi)), null, { timeout: 10_000 });
+    await page.getByTestId("practice-key-down").click();
+  });
+
+  await step("it stops at the end, the click with it", async () => {
+    await page.getByTestId("sheet-play").filter({ hasText: "Play" }).waitFor({ timeout: 15_000 });
+    await page.getByTestId("sheet-now").waitFor({ state: "hidden" });
+  });
+
+  await step("a voice made silent, kept for the next visit", async () => {
+    await page.getByTestId("sheet-volumes").click();
+    await page.getByRole("button", { name: "Mute Basse" }).click();
+    await page.screenshot({ path: `${SP}/sheet-music-volumes.png` });
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await drawn();
+    await page.getByTestId("sheet-volumes").click();
+    if ((await page.getByRole("slider", { name: "Basse" }).inputValue()) !== "0") throw new Error("the volume isn't kept");
+    if ((await page.getByRole("slider", { name: "Alto" }).inputValue()) !== "100") throw new Error("another voice changed");
+    await page.keyboard.press("Escape");
+  });
+
+  await step("a bar tapped plays from there; another view stops it", async () => {
+    const notes = await sheet.locator(".vf-stavenote").evaluateAll((all) => all.map((note) => note.getBoundingClientRect()).map(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 })));
+    // The furthest right is the last bar's.
+    const last = notes.sort((a, b) => b.x - a.x)[0];
+    await page.mouse.click(last.x, last.y);
+    await page.locator('[data-testid="sheet-now"][data-bar="3"][data-pass="1"]').waitFor({ timeout: 5_000 });
+    const [first] = (await probe()).notes;
+    if (![43, 59, 62, 67].includes(first.midi)) throw new Error(`starts on ${first.midi}`);
+    await chooseView(page, "chart");
+    await page.waitForFunction(() => document.querySelector('[data-testid="practice-metronome"]').getAttribute("aria-pressed") === "false");
+    await chooseView(page, "sheet");
+    await drawn();
+  });
+
   await step("Live shows it too", async () => {
     await page.goto(`${WEB}/library/${song.id}/live`);
     await drawn();
     await has("days");
+    if (await page.getByTestId("sheet-play").count()) throw new Error("Live plays it");
     await page.screenshot({ path: `${SP}/sheet-music-live.png` });
   });
 

@@ -148,7 +148,7 @@ function pad(ctx: BaseAudioContext, output: AudioNode, note: BackingNote, start:
  * the bass (FreePats' Finger Bass YR, CC0; `sounds/bass/README.md`), a note
  * per semitone from E1 to D#2 but two noisy ones, and the piano
  * (Accurate-Salamander, CC BY 3.0; `sounds/piano/README.md`), every third
- * note from A2 to C6 at three loudness levels. Each is decoded for an audio
+ * note from C2 to C6 at three loudness levels. Each is decoded for an audio
  * context the first time the band plays there; the synthesized sound plays
  * meanwhile.
  */

@@ -40,6 +40,10 @@ export interface PlayedSheetBar {
 
 /** What a MusicXML file holds, for a page to show and follow. */
 export interface SheetScore {
+  /** The time signature it starts in. */
+  time: { numerator: number; denominator: number };
+  /** Its first tempo, in quarter notes a minute; null when the file says none. */
+  tempo: number | null;
   voices: SheetVoice[];
   bars: SheetBar[];
   order: PlayedSheetBar[];
@@ -202,6 +206,7 @@ export function readSheetMusic(text: string): SheetMusic | null {
   const from = parts.map(soundsFrom);
   let fifths = 0;
   let full = 4;
+  let time: SheetScore["time"] | null = null;
   let ending: BarSigns["ending"];
   const signs: BarSigns[] = [];
   const bars = Array.from({ length: count }, (_, index): SheetBar => {
@@ -212,8 +217,12 @@ export function readSheetMusic(text: string): SheetMusic | null {
       if (!measure) return;
       for (const attributes of childrenOf(measure, "attributes")) {
         divisions[place] = numberOf(attributes, "divisions") || divisions[place]!;
-        const time = childOf(attributes, "time");
-        if (numberOf(time, "beats") && numberOf(time, "beat-type")) full = (numberOf(time, "beats")! * 4) / numberOf(time, "beat-type")!;
+        const signature = childOf(attributes, "time");
+        const [numerator, denominator] = [numberOf(signature, "beats"), numberOf(signature, "beat-type")];
+        if (numerator && denominator) {
+          full = (numerator * 4) / denominator;
+          time ??= { numerator, denominator };
+        }
         const key = numberOf(childOf(attributes, "key"), "fifths");
         if (key !== null && place === 0) fifths = from[0] ? nearestKey(key + 7 * from[0]) : key;
       }
@@ -236,7 +245,8 @@ export function readSheetMusic(text: string): SheetMusic | null {
     start += bars[bar]!.beats;
     return here;
   });
-  return { root, score: { voices: voicesOf(root, parts), bars, order, verses: inOrder(bars.flatMap((bar) => bar.verses)) } };
+  const tempo = measures.flatMap((part) => part.flatMap((measure) => within(measure, "sound"))).map(({ attributes }) => Number(attributes.tempo)).find((one) => one > 0) ?? null;
+  return { root, score: { time: time ?? { numerator: 4, denominator: 4 }, tempo, voices: voicesOf(root, parts), bars, order, verses: inOrder(bars.flatMap((bar) => bar.verses)) } };
 }
 
 /** The key signature with the fewest sharps or flats, of those that sound the same: 7 flats are 5 sharps. */

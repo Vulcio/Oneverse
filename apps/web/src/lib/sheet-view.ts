@@ -18,6 +18,8 @@ interface SongSheetChoice {
   /** One verse, or "sung": the one being sung, as the music plays. All of them when left out. */
   verse?: string;
   fileId?: string;
+  /** How loud each voice plays, 0 to 1 (0: silent); as loud as the others when left out. */
+  volumes?: Record<string, number>;
 }
 
 /** How this device's player reads sheet music: for their instrument in every song, and each song's voices and verse. */

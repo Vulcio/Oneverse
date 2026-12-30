@@ -36,12 +36,22 @@ export const TWO_VOICES = score([
   ],
 ]);
 
+/** A note tied over a bar line, a grace note, two voices on a note, and a fermata. */
+export const TIED = score([
+  ["Soprano", [`${start("G", 2)}${note("G4", 4)}${note("A4", 2, '<tie type="start"/>')}`, `${note("A4", 4, '<tie type="stop"/>')}<note><grace/><pitch><step>B</step><octave>4</octave></pitch><voice>1</voice></note>${note("G4", 2)}`]],
+  ["Alto", [`${start("G", 2)}${note("G4", 2)}${note("E4", 4)}`, note("D4", 6, '<notations><fermata/></notations>')]],
+]);
+
 /** A score of bars that hold only their signs. */
 export function signs(...bars: string[]): string {
   const written: Record<string, string> = {
     "|:": barline("left", '<repeat direction="forward"/>'),
     ":|": again,
     "1.": barline("left", '<ending number="1" type="start"/>') + barline("right", '<ending number="1" type="stop"/><repeat direction="backward"/>'),
+    "1, 3.": barline("left", '<ending number="1, 3" type="start"/>') + barline("right", '<ending number="1, 3" type="stop"/><repeat direction="backward"/>'),
+    "2, 4.": barline("left", '<ending number="2, 4" type="start"/>') + barline("right", '<ending number="2, 4" type="discontinue"/>'),
+    "2, 3.": barline("left", '<ending number="2, 3" type="start"/>') + barline("right", '<ending number="2, 3" type="discontinue"/>'),
+    "4.": barline("left", '<ending number="4" type="start"/>') + barline("right", '<ending number="4" type="discontinue"/>'),
     "1-2.": barline("left", '<ending number="1-2" type="start"/>') + barline("right", '<ending number="1-2" type="stop"/><repeat direction="backward"/>'),
     "2.": barline("left", '<ending number="2" type="start"/>') + barline("right", '<ending number="2" type="discontinue"/>'),
     "3.": barline("left", '<ending number="3" type="start"/>') + barline("right", '<ending number="3" type="discontinue"/>'),
