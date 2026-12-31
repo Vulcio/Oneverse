@@ -464,6 +464,469 @@
         }
       ]
     },
+    "sheetRows": {
+      "about": "The sheet's lines of music as drawn: from the chords over each to the words under it, in pixels from its top, and the line each bar is on. A bar that isn't drawn is where the one before is.",
+      "params": [
+        "bars",
+        "height"
+      ],
+      "cases": [
+        {
+          "name": "two bars, then one, then one not drawn",
+          "args": [
+            [
+              {
+                "top": 60,
+                "height": 100
+              },
+              {
+                "top": 60,
+                "height": 100
+              },
+              {
+                "top": 260,
+                "height": 100
+              },
+              {
+                "top": 0,
+                "height": 0
+              }
+            ],
+            420
+          ],
+          "expected": {
+            "rowOf": [
+              0,
+              0,
+              1,
+              1
+            ],
+            "rows": [
+              {
+                "top": 12,
+                "bottom": 220
+              },
+              {
+                "top": 220,
+                "bottom": 420
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "rowAhead": {
+      "about": "The line of music to put at the top of the screen as the music is about to go to another: null while that one is seen, and the one after it. The line still played stays when both fit.",
+      "params": [
+        "rows",
+        "view",
+        "now",
+        "coming"
+      ],
+      "cases": [
+        {
+          "name": "the next one and the one after are seen",
+          "args": [
+            [
+              {
+                "top": 0,
+                "bottom": 100
+              },
+              {
+                "top": 100,
+                "bottom": 200
+              },
+              {
+                "top": 200,
+                "bottom": 300
+              },
+              {
+                "top": 300,
+                "bottom": 400
+              }
+            ],
+            {
+              "top": 0,
+              "bottom": 300
+            },
+            0,
+            1
+          ],
+          "expected": null
+        },
+        {
+          "name": "the one after isn't: the line played goes to the top",
+          "args": [
+            [
+              {
+                "top": 0,
+                "bottom": 100
+              },
+              {
+                "top": 100,
+                "bottom": 200
+              },
+              {
+                "top": 200,
+                "bottom": 300
+              },
+              {
+                "top": 300,
+                "bottom": 400
+              }
+            ],
+            {
+              "top": 0,
+              "bottom": 250
+            },
+            0,
+            1
+          ],
+          "expected": 0
+        },
+        {
+          "name": "one line at a time",
+          "args": [
+            [
+              {
+                "top": 0,
+                "bottom": 100
+              },
+              {
+                "top": 100,
+                "bottom": 200
+              },
+              {
+                "top": 200,
+                "bottom": 300
+              },
+              {
+                "top": 300,
+                "bottom": 400
+              }
+            ],
+            {
+              "top": 0,
+              "bottom": 150
+            },
+            0,
+            1
+          ],
+          "expected": 1
+        },
+        {
+          "name": "back to the top for a repeat",
+          "args": [
+            [
+              {
+                "top": 0,
+                "bottom": 100
+              },
+              {
+                "top": 100,
+                "bottom": 200
+              },
+              {
+                "top": 200,
+                "bottom": 300
+              },
+              {
+                "top": 300,
+                "bottom": 400
+              }
+            ],
+            {
+              "top": 200,
+              "bottom": 450
+            },
+            3,
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "name": "the last line, seen",
+          "args": [
+            [
+              {
+                "top": 0,
+                "bottom": 100
+              },
+              {
+                "top": 100,
+                "bottom": 200
+              },
+              {
+                "top": 200,
+                "bottom": 300
+              },
+              {
+                "top": 300,
+                "bottom": 400
+              }
+            ],
+            {
+              "top": 200,
+              "bottom": 400
+            },
+            2,
+            3
+          ],
+          "expected": null
+        }
+      ]
+    },
+    "rowTurned": {
+      "about": "The line at the top of the next page (1) or the one before (-1): pages of whole lines. null at the sheet's ends, and where a line is taller than the screen, which scrolls instead.",
+      "params": [
+        "rows",
+        "view",
+        "by"
+      ],
+      "cases": [
+        {
+          "name": "on, from the line cut in half",
+          "args": [
+            [
+              {
+                "top": 0,
+                "bottom": 100
+              },
+              {
+                "top": 100,
+                "bottom": 200
+              },
+              {
+                "top": 200,
+                "bottom": 300
+              },
+              {
+                "top": 300,
+                "bottom": 400
+              }
+            ],
+            {
+              "top": 0,
+              "bottom": 250
+            },
+            1
+          ],
+          "expected": 2
+        },
+        {
+          "name": "on, at the end",
+          "args": [
+            [
+              {
+                "top": 0,
+                "bottom": 100
+              },
+              {
+                "top": 100,
+                "bottom": 200
+              },
+              {
+                "top": 200,
+                "bottom": 300
+              },
+              {
+                "top": 300,
+                "bottom": 400
+              }
+            ],
+            {
+              "top": 200,
+              "bottom": 450
+            },
+            1
+          ],
+          "expected": null
+        },
+        {
+          "name": "back a whole page",
+          "args": [
+            [
+              {
+                "top": 0,
+                "bottom": 100
+              },
+              {
+                "top": 100,
+                "bottom": 200
+              },
+              {
+                "top": 200,
+                "bottom": 300
+              },
+              {
+                "top": 300,
+                "bottom": 400
+              }
+            ],
+            {
+              "top": 300,
+              "bottom": 550
+            },
+            -1
+          ],
+          "expected": 1
+        },
+        {
+          "name": "back, at the top",
+          "args": [
+            [
+              {
+                "top": 0,
+                "bottom": 100
+              },
+              {
+                "top": 100,
+                "bottom": 200
+              },
+              {
+                "top": 200,
+                "bottom": 300
+              },
+              {
+                "top": 300,
+                "bottom": 400
+              }
+            ],
+            {
+              "top": 0,
+              "bottom": 250
+            },
+            -1
+          ],
+          "expected": null
+        },
+        {
+          "name": "a line taller than the screen",
+          "args": [
+            [
+              {
+                "top": 0,
+                "bottom": 100
+              },
+              {
+                "top": 100,
+                "bottom": 200
+              },
+              {
+                "top": 200,
+                "bottom": 300
+              },
+              {
+                "top": 300,
+                "bottom": 400
+              }
+            ],
+            {
+              "top": 0,
+              "bottom": 80
+            },
+            1
+          ],
+          "expected": null
+        }
+      ]
+    },
+    "lineAfter": {
+      "about": "The next line of music played after a bar (its place in the order played), and when it comes, in quarter notes from the start: repeats written out, a loop's bars going round. null when nothing comes on another line.",
+      "params": [
+        "text",
+        "rowOf",
+        "index",
+        "loop"
+      ],
+      "cases": [
+        {
+          "name": "on to the next line",
+          "args": [
+            "<?xml version=\"1.0\"?><!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\"><score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Soprano</part-name></score-part><score-part id=\"P2\"><part-name>Alto</part-name></score-part><score-part id=\"P3\"><part-name>Ténor</part-name></score-part><score-part id=\"P4\"><part-name>Basse</part-name></score-part></part-list><part id=\"P1\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>G</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P2\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>One</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>Two</text></lyric><lyric number=\"3\"><syllabic>single</syllabic><text>Three</text></lyric></note></measure><measure number=\"1\"><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>begin</syllabic><text>hap</text></lyric></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>end</syllabic><text>py</text></lyric></note><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>day</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>days</text></lyric></note></measure><measure number=\"2\"><note><pitch><step>D</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>sung</text></lyric></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P3\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef></attributes><note><pitch><step>B</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>B</step><octave>3</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P4\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>F</sign><line>4</line></clef></attributes><note><pitch><step>G</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><note><pitch><step>G</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>D</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>G</step><octave>2</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part></score-partwise>",
+            [
+              0,
+              0,
+              1
+            ],
+            0,
+            null
+          ],
+          "expected": {
+            "row": 1,
+            "at": 4
+          }
+        },
+        {
+          "name": "back for the second verse",
+          "args": [
+            "<?xml version=\"1.0\"?><!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\"><score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Soprano</part-name></score-part><score-part id=\"P2\"><part-name>Alto</part-name></score-part><score-part id=\"P3\"><part-name>Ténor</part-name></score-part><score-part id=\"P4\"><part-name>Basse</part-name></score-part></part-list><part id=\"P1\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>G</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P2\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>One</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>Two</text></lyric><lyric number=\"3\"><syllabic>single</syllabic><text>Three</text></lyric></note></measure><measure number=\"1\"><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>begin</syllabic><text>hap</text></lyric></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>end</syllabic><text>py</text></lyric></note><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>day</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>days</text></lyric></note></measure><measure number=\"2\"><note><pitch><step>D</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>sung</text></lyric></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P3\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef></attributes><note><pitch><step>B</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>B</step><octave>3</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P4\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>F</sign><line>4</line></clef></attributes><note><pitch><step>G</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><note><pitch><step>G</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>D</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>G</step><octave>2</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part></score-partwise>",
+            [
+              0,
+              0,
+              1
+            ],
+            2,
+            null
+          ],
+          "expected": {
+            "row": 0,
+            "at": 7
+          }
+        },
+        {
+          "name": "round a loop",
+          "args": [
+            "<?xml version=\"1.0\"?><!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\"><score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Soprano</part-name></score-part><score-part id=\"P2\"><part-name>Alto</part-name></score-part><score-part id=\"P3\"><part-name>Ténor</part-name></score-part><score-part id=\"P4\"><part-name>Basse</part-name></score-part></part-list><part id=\"P1\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>G</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P2\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>One</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>Two</text></lyric><lyric number=\"3\"><syllabic>single</syllabic><text>Three</text></lyric></note></measure><measure number=\"1\"><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>begin</syllabic><text>hap</text></lyric></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>end</syllabic><text>py</text></lyric></note><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>day</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>days</text></lyric></note></measure><measure number=\"2\"><note><pitch><step>D</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>sung</text></lyric></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P3\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef></attributes><note><pitch><step>B</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>B</step><octave>3</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P4\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>F</sign><line>4</line></clef></attributes><note><pitch><step>G</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><note><pitch><step>G</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>D</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>G</step><octave>2</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part></score-partwise>",
+            [
+              0,
+              0,
+              1
+            ],
+            2,
+            {
+              "first": 1,
+              "last": 2
+            }
+          ],
+          "expected": {
+            "row": 0,
+            "at": 7
+          }
+        },
+        {
+          "name": "a loop on one line",
+          "args": [
+            "<?xml version=\"1.0\"?><!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\"><score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Soprano</part-name></score-part><score-part id=\"P2\"><part-name>Alto</part-name></score-part><score-part id=\"P3\"><part-name>Ténor</part-name></score-part><score-part id=\"P4\"><part-name>Basse</part-name></score-part></part-list><part id=\"P1\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>G</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P2\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>One</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>Two</text></lyric><lyric number=\"3\"><syllabic>single</syllabic><text>Three</text></lyric></note></measure><measure number=\"1\"><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>begin</syllabic><text>hap</text></lyric></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>end</syllabic><text>py</text></lyric></note><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>day</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>days</text></lyric></note></measure><measure number=\"2\"><note><pitch><step>D</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>sung</text></lyric></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P3\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef></attributes><note><pitch><step>B</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>B</step><octave>3</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P4\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>F</sign><line>4</line></clef></attributes><note><pitch><step>G</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><note><pitch><step>G</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>D</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>G</step><octave>2</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part></score-partwise>",
+            [
+              0,
+              0,
+              1
+            ],
+            0,
+            {
+              "first": 0,
+              "last": 1
+            }
+          ],
+          "expected": null
+        },
+        {
+          "name": "the last line",
+          "args": [
+            "<?xml version=\"1.0\"?><!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\"><score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Soprano</part-name></score-part><score-part id=\"P2\"><part-name>Alto</part-name></score-part><score-part id=\"P3\"><part-name>Ténor</part-name></score-part><score-part id=\"P4\"><part-name>Basse</part-name></score-part></part-list><part id=\"P1\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>G</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P2\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>One</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>Two</text></lyric><lyric number=\"3\"><syllabic>single</syllabic><text>Three</text></lyric></note></measure><measure number=\"1\"><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>begin</syllabic><text>hap</text></lyric></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>end</syllabic><text>py</text></lyric></note><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>day</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>days</text></lyric></note></measure><measure number=\"2\"><note><pitch><step>D</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>sung</text></lyric></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P3\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef></attributes><note><pitch><step>B</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>B</step><octave>3</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part><part id=\"P4\"><measure number=\"X1\" implicit=\"yes\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>F</sign><line>4</line></clef></attributes><note><pitch><step>G</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"1\"><note><pitch><step>G</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>D</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>G</step><octave>2</octave></pitch><duration>6</duration><voice>1</voice></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part></score-partwise>",
+            [
+              0,
+              0,
+              1
+            ],
+            8,
+            null
+          ],
+          "expected": null
+        }
+      ]
+    },
     "sheetMusicChart": {
       "about": "A song's chart from its sheet music, as text a song is made from: whole words with the chords on their syllables, a verse for each time through, the words that come back as the chorus (its name alone when it comes back the same), \"[|]\" at the bar lines. In the song's key when it's given, else the sheet's. Empty without words or chords; what the sheet says of the song comes with it.",
       "params": [

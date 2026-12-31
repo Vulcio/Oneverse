@@ -12,11 +12,19 @@ let listening = false;
 function listen() {
   if (listening || typeof window === "undefined") return;
   listening = true;
-  const pause = () => {
-    pausedUntil = performance.now() + PAUSE_MS;
-  };
-  window.addEventListener("wheel", pause, { passive: true, capture: true });
-  window.addEventListener("touchmove", pause, { passive: true, capture: true });
+  window.addEventListener("wheel", pauseFollowing, { passive: true, capture: true });
+  window.addEventListener("touchmove", pauseFollowing, { passive: true, capture: true });
+}
+
+/** The reader moved the page: it's left there for a few seconds. */
+export function pauseFollowing(): void {
+  pausedUntil = performance.now() + PAUSE_MS;
+}
+
+/** Whether the page is still where its reader put it. */
+export function followingPaused(): boolean {
+  listen();
+  return performance.now() < pausedUntil;
 }
 
 /** The docked player's height (`--stem-dock-height`, set by the app shell). */
@@ -25,8 +33,7 @@ export function dockHeight(): number {
 }
 
 export function keepInView(element: HTMLElement): void {
-  listen();
-  if (performance.now() < pausedUntil) return;
+  if (followingPaused()) return;
   const dock = dockHeight();
   const visible = window.innerHeight - dock;
   const box = element.getBoundingClientRect();

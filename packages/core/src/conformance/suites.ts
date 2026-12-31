@@ -41,6 +41,7 @@ import { readSheetMusic } from "../sheet-music/read.js";
 import { sheetFollower, sheetSections, sheetStretches, type RecordingBeat } from "../sheet-music/follow.js";
 import { loopStretches, sheetClock, sheetLoop, sheetNotes, type SheetLoop } from "../sheet-music/play.js";
 import { fitVoices, sheetInstrumentOf, writeSheetMusic, type SheetChoice } from "../sheet-music/arrange.js";
+import { lineAfter, rowAhead, rowTurned, sheetRows } from "../sheet-music/pages.js";
 import { sheetMusicChart } from "../sheet-music/chart.js";
 import { HYMN, HYMN_PASSES, TIED, TWO_VOICES, VERSES_AND_CHORUS, pass, signs } from "./sheets.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
@@ -111,6 +112,9 @@ const PLAYBACK_STEMS: PlaybackFileCase[] = [
   { type: "AUDIO", stemPart: "BASS", filename: "Bass.opus", createdAt: "2026-01-02T00:00:00Z", origin: "SEPARATED" },
 ];
 const PLAYBACK_TAKE: PlaybackFileCase = { type: "AUDIO", stemPart: "VOCALS", filename: "Ana - Vocals.webm", createdAt: "2026-01-03T00:00:00Z", origin: "RECORDED" };
+
+/** Four lines of music, 100 pixels each. */
+const LINES = [0, 100, 200, 300].map((top) => ({ top, bottom: top + 100 }));
 
 // --- A deck (Oneverse Slides, issue #646).
 const DECK = {
@@ -4435,6 +4439,48 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "a hymn's three verses", args: [HYMN] },
           { name: "a tie over the bar line, a grace note left out, two voices on a note", args: [TIED] },
           { name: "a second voice sings with the first where it has nothing", args: [TWO_VOICES] },
+        ],
+      },
+      sheetRows: {
+        about: "The sheet's lines of music as drawn: from the chords over each to the words under it, in pixels from its top, and the line each bar is on. A bar that isn't drawn is where the one before is.",
+        params: ["bars", "height"],
+        run: sheetRows,
+        cases: [{ name: "two bars, then one, then one not drawn", args: [[{ top: 60, height: 100 }, { top: 60, height: 100 }, { top: 260, height: 100 }, { top: 0, height: 0 }], 420] }],
+      },
+      rowAhead: {
+        about: "The line of music to put at the top of the screen as the music is about to go to another: null while that one is seen, and the one after it. The line still played stays when both fit.",
+        params: ["rows", "view", "now", "coming"],
+        run: rowAhead,
+        cases: [
+          { name: "the next one and the one after are seen", args: [LINES, { top: 0, bottom: 300 }, 0, 1] },
+          { name: "the one after isn't: the line played goes to the top", args: [LINES, { top: 0, bottom: 250 }, 0, 1] },
+          { name: "one line at a time", args: [LINES, { top: 0, bottom: 150 }, 0, 1] },
+          { name: "back to the top for a repeat", args: [LINES, { top: 200, bottom: 450 }, 3, 0] },
+          { name: "the last line, seen", args: [LINES, { top: 200, bottom: 400 }, 2, 3] },
+        ],
+      },
+      rowTurned: {
+        about: "The line at the top of the next page (1) or the one before (-1): pages of whole lines. null at the sheet's ends, and where a line is taller than the screen, which scrolls instead.",
+        params: ["rows", "view", "by"],
+        run: rowTurned,
+        cases: [
+          { name: "on, from the line cut in half", args: [LINES, { top: 0, bottom: 250 }, 1] },
+          { name: "on, at the end", args: [LINES, { top: 200, bottom: 450 }, 1] },
+          { name: "back a whole page", args: [LINES, { top: 300, bottom: 550 }, -1] },
+          { name: "back, at the top", args: [LINES, { top: 0, bottom: 250 }, -1] },
+          { name: "a line taller than the screen", args: [LINES, { top: 0, bottom: 80 }, 1] },
+        ],
+      },
+      lineAfter: {
+        about: "The next line of music played after a bar (its place in the order played), and when it comes, in quarter notes from the start: repeats written out, a loop's bars going round. null when nothing comes on another line.",
+        params: ["text", "rowOf", "index", "loop"],
+        run: (text: string, rowOf: number[], index: number, loop: { first: number; last: number } | null) => lineAfter(readSheetMusic(text)!.score, rowOf, index, loop),
+        cases: [
+          { name: "on to the next line", args: [HYMN, [0, 0, 1], 0, null] },
+          { name: "back for the second verse", args: [HYMN, [0, 0, 1], 2, null] },
+          { name: "round a loop", args: [HYMN, [0, 0, 1], 2, { first: 1, last: 2 }] },
+          { name: "a loop on one line", args: [HYMN, [0, 0, 1], 0, { first: 0, last: 1 }] },
+          { name: "the last line", args: [HYMN, [0, 0, 1], 8, null] },
         ],
       },
       sheetMusicChart: {

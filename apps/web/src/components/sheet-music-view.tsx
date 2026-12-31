@@ -1,6 +1,6 @@
-import { SHEET_INSTRUMENTS, chartNotation, fitVoices, formatChord, formatKey, parseKey, readSheetMusic, sheetMusicText, sheetClock, sheetInstrumentOf, shownVoices, stepsToKey, writeSheetMusic, type Attachment, type ChordNotationValue, type DiagramPlayer, type SheetInstrumentKey, type SheetMusic, type SheetVoice } from "@oneverse/core";
+import { SHEET_INSTRUMENTS, chartNotation, fitVoices, formatChord, formatKey, parseKey, readSheetMusic, sheetMusicText, sheetClock, sheetInstrumentOf, shownVoices, stepsToKey, writeSheetMusic, type Attachment, type ChordNotationValue, type DiagramPlayer, type SheetInstrumentKey, type SheetMusic, type SheetRows, type SheetVoice } from "@oneverse/core";
 import { Play, Printer, Repeat, SlidersHorizontal, Square, Volume2, VolumeX, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Label } from "@oneverse/ui/components/label";
@@ -12,11 +12,11 @@ import { groupText } from "@oneverse/ui/lib/texts";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useBarsClock } from "#/lib/bars-clock";
 import { useFollowMusic } from "#/lib/follow-music";
-import { keepInView } from "#/lib/follow-view";
 import { sheetBeat, updateMetronome, useMetronome } from "#/lib/metronome-engine";
 import { SheetPrint } from "#/components/sheet-print";
 import { openSheetDrawing, type ChordName, type DrawnBar, type SheetDrawing } from "#/lib/sheet-drawing";
 import { useSheetRecording, type SheetChart, type SheetRecording } from "#/lib/sheet-recording";
+import { leadPages, pageFollower, useSheetRows } from "#/lib/sheet-pages";
 import { useSheetPlayer, type SheetRange, type SheetTempo } from "#/lib/sheet-player";
 import { changeSheetChoices, changeSongSheet, useRegisterSheetView, useSheetChoices } from "#/lib/sheet-view";
 
@@ -144,11 +144,15 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
   const [failed, setFailed] = useState(false);
   const player = useSheetPlayer({ songId, music, tempo: tempo ?? {}, steps, instrument, shown, volumes });
   const recording = useSheetRecording({ songId, music, chart, recordings });
-  const { light, pass, place } = useFollowedBar(songId, music, bars, recording);
+  const sheet = useRef<HTMLDivElement>(null);
+  const rows = useSheetRows(() => sheet.current, bars);
+  const loopedNow = useRef<SheetRange | null>(null);
+  const { light, pass, place } = useFollowedBar(songId, music, bars, recording, { sheet, rows, loop: loopedNow });
   // The bars looped, or the first one tapped, waiting for the last. Kept when the piano stops, so Play goes over them again.
   const [loop, setLoop] = useState<(SheetRange & { by: "piano" | "recording" }) | null>(null);
   const [choosing, setChoosing] = useState<{ first: number | null; missing?: boolean } | null>(null);
   const looped = loop && (loop.by === "piano" ? !recording.playing : recording.looping) ? loop : null;
+  loopedNow.current = looped;
   const pianoLoop = looped?.by === "piano" ? looped : null;
   // As printed; the notes before a first bar ("X1") as the bar they lead to.
   const barNumber = (at: number) => score.bars.slice(score.order[at]!.bar).find(({ number }) => /^\d+$/.test(number))?.number ?? String(score.order[at]!.bar + 1);
@@ -329,6 +333,7 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
       {failed ? <p className="text-sm text-destructive">{t("sheetMusic.undrawn", { name })}</p> : bars.length === 0 ? <Opening name={name} /> : null}
       {/* To the screen's edges on a phone. Drawn in black: turned over in the dark. */}
       <div
+        ref={sheet}
         className={cn("relative max-sm:-mx-(--gutter)", failed && "hidden", tempo && !player.disabled && "cursor-pointer")}
         // A bar tapped plays from there: the next time it comes, when it's played several times.
         onClick={(event) => {
@@ -439,7 +444,8 @@ function Choice({ label, hint, children }: { label: string; hint?: string; child
  * time through its repeat (a hymn's verse). With the song's recording (issue
  * #1046), the bar it plays; nothing while it plays what the sheet hasn't got.
  */
-function useFollowedBar(songId: string, { score }: SheetMusic, bars: DrawnBar[], { playing: recorded, positionNow }: SheetRecording) {
+function useFollowedBar(songId: string, music: SheetMusic, bars: DrawnBar[], { playing: recorded, positionNow }: SheetRecording, { sheet: page, rows, loop }: { sheet: RefObject<HTMLDivElement | null>; rows: SheetRows; loop: RefObject<SheetRange | null> }) {
+  const { score } = music;
   const { source, position } = useBarsClock(songId, NO_BARS);
   const follow = useFollowMusic();
   const { settings, sheet } = useMetronome();
@@ -464,6 +470,8 @@ function useFollowedBar(songId: string, { score }: SheetMusic, bars: DrawnBar[],
       setPass(1);
       return;
     }
+    const turnPages = pageFollower(page.current!, rows, music, () => loop.current);
+    let letGo: (() => void) | null = null;
     let last = -1;
     let frame = requestAnimationFrame(function tick() {
       frame = requestAnimationFrame(tick);
@@ -475,7 +483,12 @@ function useFollowedBar(songId: string, { score }: SheetMusic, bars: DrawnBar[],
       // Before its first note, or past its last.
       const off = !played || !bar || at >= played.start + score.bars[played.bar]!.beats;
       lit.hidden = needle.hidden = off;
-      if (off) return;
+      if (off) {
+        letGo?.();
+        letGo = null;
+        return;
+      }
+      letGo ??= leadPages();
       if (index !== last) {
         last = place.current = index;
         Object.assign(lit.style, { left: `${bar.left}px`, top: `${bar.top - 12}px`, width: `${bar.width}px`, height: `${bar.height + 24}px` });
@@ -483,12 +496,15 @@ function useFollowedBar(songId: string, { score }: SheetMusic, bars: DrawnBar[],
         lit.dataset.bar = String(played.bar + 1);
         lit.dataset.pass = String(played.pass);
         setPass(played.pass);
-        keepInView(lit);
       }
+      turnPages(at, index);
       needle.style.left = `${(bar.notes.filter((note) => note.at <= at - played.start + 0.01).at(-1) ?? bar.notes[0])?.left ?? bar.left}px`;
     });
-    return () => cancelAnimationFrame(frame);
-  }, [following, score, bars]);
+    return () => {
+      cancelAnimationFrame(frame);
+      letGo?.();
+    };
+  }, [following, music, bars, rows]);
   const light = (
     <>
       <div ref={box} hidden className="absolute rounded bg-primary/15" data-testid="sheet-now" />

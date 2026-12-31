@@ -452,6 +452,73 @@ try {
     await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
   });
 
+  /** Where a bar of the first line, then the lines after, are on the screen: from the lit bar's height, as each is reached. */
+  const reached = (lines) =>
+    page.evaluate(
+      (lines) =>
+        new Promise((done) => {
+          const seen = [];
+          let at = "";
+          requestAnimationFrame(function look() {
+            const lit = document.querySelector('[data-testid="sheet-now"]');
+            if (lit && !lit.hidden && lit.style.top !== at) {
+              at = lit.style.top;
+              const box = lit.getBoundingClientRect();
+              seen.push({ top: box.top, bottom: box.bottom });
+            }
+            if (seen.length < lines) requestAnimationFrame(look);
+            else done(seen);
+          });
+        }),
+      lines,
+    );
+  await step("a page pedal turns whole lines of music, and back", async () => {
+    await api(me, "PATCH", `/song-versions/${chartless.id}`, { tempo: 150 });
+    await page.setViewportSize({ width: 390, height: 520 });
+    await page.goto(`${WEB}/library/${chartless.id}`);
+    await chooseView(page, "sheet");
+    await drawn();
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForFunction(() => scrollY === 0);
+    /** The page at rest, somewhere past or before `from`. */
+    const settled = async (from, by) => {
+      await page.waitForFunction(([from, by]) => (by > 0 ? scrollY > from : scrollY < from), [from, by]);
+      return page.evaluate(() => new Promise((done) => {
+        let last = -1;
+        const timer = setInterval(() => {
+          if (scrollY === last) {
+            clearInterval(timer);
+            done(scrollY);
+          }
+          last = scrollY;
+        }, 150);
+      }));
+    };
+    await page.keyboard.press("PageDown");
+    const second = await settled(0, 1);
+    // A line of music starts just under the header, none cut.
+    const cut = await page.evaluate(() => [...document.querySelectorAll('[data-testid="sheet-page"] svg .vf-stave')].filter((stave) => {
+      const { top, bottom } = stave.getBoundingClientRect();
+      return top < 56 && bottom > 56;
+    }).length);
+    if (cut) throw new Error(`a line is cut in half at the top, at ${second}`);
+    await page.keyboard.press("PageUp");
+    await settled(second, -1);
+  });
+
+  await step("the pages turn ahead of the music: each line is on the screen as it's reached", async () => {
+    // The pedal has the page for a few seconds.
+    await page.waitForTimeout(4_100);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.getByTestId("sheet-play").click();
+    const lines = await reached(4);
+    const dock = await page.evaluate(() => innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--stem-dock-height")) || 0));
+    if (lines.some(({ top, bottom }, index) => index > 0 && (top < 50 || bottom > dock))) throw new Error(JSON.stringify({ lines, dock }));
+    if (!(await page.evaluate(() => scrollY))) throw new Error("the page never turned");
+    await page.getByTestId("sheet-play").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+
   await step("a file that isn't a score says so", async () => {
     await page.goto(`${WEB}/library/${broken.id}`);
     await chooseView(page, "sheet");

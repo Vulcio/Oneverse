@@ -1,5 +1,6 @@
 import { chartSeconds, formatDuration, positionAtSeconds, scrollPath, scrollStops, secondsAtPosition, type ChartBar, type PathPoint, type RenderedChart, type SongDocumentV2 } from "@oneverse/core";
 import { useEffect, useRef } from "react";
+import { sheetLeads } from "#/lib/sheet-pages";
 import { passSelector } from "@oneverse/screen/components/song-chart";
 
 /**
@@ -185,8 +186,8 @@ export function useAutoscroll(options: AutoscrollOptions): void {
       const following = music && songs[music.song] ? music : null;
       const beat = following ? following.position() : NaN;
       const played: Clock | null = following && Number.isFinite(beat) ? { song: following.song, beat: Math.max(0, beat) } : null;
-      // A hand on the page: leave it be.
-      if (dragging || now - handAt < SETTLE_MS) {
+      // A hand on the page, or a sheet turning its own pages with the music: leave it be.
+      if (dragging || now - handAt < SETTLE_MS || sheetLeads()) {
         position = scroller.scrollTop;
         handled = true;
         frame = requestAnimationFrame(step);
