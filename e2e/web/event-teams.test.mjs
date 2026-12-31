@@ -5,7 +5,8 @@
 // they're there with a position (asked, or an extra they play) or none,
 // If needed, and Can't, which asks before leaving one's places. Once
 // answered the line folds to the answer, with Change. A full team takes
-// nobody else. The same on a phone. When joining waits for confirmation
+// nobody else. The same on a phone. Under the line, everyone in the team sees
+// who joined without a position and who can if needed (issue #1079). When joining waits for confirmation
 // (issue #788), Join asks, and the date's leader confirms under the date.
 import { chromium, devices } from "playwright";
 import { PLANIVERSE, api, check, finish, pickDay, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
@@ -131,6 +132,26 @@ try {
     if (!buttons || buttons.width > 390) throw new Error(`the answer buttons overflow the phone: ${JSON.stringify(buttons)}`);
     await line.getByTestId("team-answer-if-needed").filter({ hasText: "Backup" }).click();
     await line.and(page.locator("[data-standing=IF_NEEDED]")).waitFor();
+  });
+
+  await step("everyone who's coming is named, for the whole team: joined without a position, and if needed (issue #1079)", async () => {
+    // One's own answer is on the line already, not listed under it.
+    const row = page.locator("[data-event-date]").filter({ hasText: `Sunday ${stamp}` });
+    await row.locator("[data-others=JOINED]").filter({ hasText: "Joined Event teams drummer" }).waitFor();
+    if (await row.locator("[data-others=IF_NEEDED]").count()) throw new Error("one's own answer listed again");
+    await page.close();
+    page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, timezoneId: "UTC" });
+    await signIn(page, leader);
+    await page.goto(`${PLANIVERSE}/calendar`);
+    const mine = page.locator("[data-event-date]").filter({ hasText: `Sunday ${stamp}` });
+    await mine.locator("[data-others=JOINED]").filter({ hasText: "Joined Event teams drummer" }).waitFor();
+    await mine.locator("[data-others=IF_NEEDED]").filter({ hasText: "If needed Event teams late" }).waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/others.png` });
+    const seen = await dateOf(leader);
+    check("names only", seen.others.joined.map((one) => one.userId).join() === drummer.id && Object.keys(seen.others.ifNeeded[0]).sort().join() === "displayName,mine,userId", JSON.stringify(seen.others));
+    // The date's page lists them in its line-up too.
+    await page.goto(`${PLANIVERSE}/events/${seen.eventId}/${date}`);
+    await page.getByTestId("event-date-lineup").locator("[data-others=IF_NEEDED]").filter({ hasText: "Event teams late" }).waitFor();
   });
   await step("joining waits: ticked in the dialog, Supervised with it", async () => {
     await page.close();

@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import { RecentPlaysLine } from "#/components/recent-plays";
-import { canEditSetItem, degreeChords, editableSegments, formatDuration, formatTimer, SET_TRANSITIONS, TRANSPOSE_STEP_OPTIONS, transposeKey, type SetlistDetail, type SetlistItem, type SetlistSongRef, type SetSegment, type FeatureKey, type UpdateSetlistItemRequest, type SetRow } from "@oneverse/core";
+import { NewSongBadge, SungLine } from "@oneverse/planning/components/sung-line";
+import { canEditSetItem, playedTooOften, degreeChords, editableSegments, formatDuration, formatTimer, SET_TRANSITIONS, TRANSPOSE_STEP_OPTIONS, transposeKey, type SetlistDetail, type SetlistItem, type SetlistSongRef, type SetSegment, type FeatureKey, type UpdateSetlistItemRequest, type SetRow } from "@oneverse/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BookOpen, Check, ChevronDown, ChevronRight, GripVertical, ListChecks, Pencil, Presentation, Text as TextIcon, Timer, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from "react";
@@ -352,10 +353,13 @@ function SongRow({
   const titleBlock = (
     <div className="flex min-w-0 flex-col gap-0.5">
       {song ? (
-        <Link to={toLink} params={{ setlistId, itemId: item.id }} className="font-medium hover:underline">
-          {song.title}
-          {song.versionName ? <span className="font-normal text-muted-foreground"> — {song.versionName}</span> : null}
-        </Link>
+        <span className="flex flex-wrap items-center gap-x-2">
+          <Link to={toLink} params={{ setlistId, itemId: item.id }} className="font-medium hover:underline">
+            {song.title}
+            {song.versionName ? <span className="font-normal text-muted-foreground"> — {song.versionName}</span> : null}
+          </Link>
+          <NewSongBadge sung={item.sung} />
+        </span>
       ) : text ? (
         <span className="flex items-center gap-1.5" data-testid="set-text-row">
           <TextIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -423,8 +427,8 @@ function SongRow({
           {item.songbookReferences.join(", ")}
         </span>
       ) : null}
-      {/* How often it was played in the team's sets lately (issue #335). */}
-      <RecentPlaysLine plays={item.recentPlays} />
+      {/* How often its team or organisation sang it (issue #1077); past the team's limit, the warning (issue #335). */}
+      {item.sung && !(item.recentPlays && playedTooOften(item.recentPlays)) ? item.sung.isNew ? null : <SungLine sung={item.sung} short /> : <RecentPlaysLine plays={item.recentPlays} />}
       <OwnershipLine item={item} ownership={ownership} />
       {error ? (
         <span className="text-xs text-destructive" role="alert">

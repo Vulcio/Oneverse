@@ -4,7 +4,9 @@ import type { MetadataMatch, MetadataProviderKey } from "../../schemas/metadata.
 import type { SongDocumentV2 } from "../../schemas/song-document-v2.js";
 import type { LyricsMatch } from "../../search-text/lyrics.js";
 import type { SongLinkService } from "../../streaming-links/reference.js";
+import type { SungFilter } from "../../requests/sung.js";
 import type { SharedBy } from "./song-sharing.js";
+import type { SongSung } from "./sung.js";
 
 /** A song's reference recording (issue #346): "Live 2019", a video or a track, from an optional start. */
 export interface SongLink {
@@ -127,6 +129,8 @@ export interface SongVersionSummary {
   isFavorite?: boolean;
   /** In a list, how many other owners' copies of the same catalogue number it stands for (issue #1039); left out when none. */
   otherCopies?: number;
+  /** In a set's Add songs (issue #1077): how often its team or organisation sang it; left out when it has no record. */
+  sung?: SongSung;
 }
 
 export interface ListSongVersionsQuery {
@@ -152,6 +156,8 @@ export interface ListSongVersionsQuery {
   references?: boolean;
   /** Only songs that can go in this set, which the viewer can change (issue #328: its Add songs). */
   addableTo?: string;
+  /** With addableTo: those its team or organisation sang most, not lately, or never (issue #1077). */
+  sung?: SungFilter;
 }
 
 /** What a smart list (issue #58) filters the library by: the library's own search. */

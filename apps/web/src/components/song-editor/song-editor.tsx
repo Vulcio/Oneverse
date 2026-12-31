@@ -65,6 +65,7 @@ import { AutoDetectCard, BasicInfoCard, LibraryMatchPanel, MoreDetailsCard, Song
 import { PublishCard } from "./publish-card";
 import { MySuggestionsCard, SuggestionsToReviewCard } from "./my-suggestions-card";
 import { CatalogCopiesCard } from "./catalog-copies-card";
+import { SungCard } from "./sung-card";
 import { LinkedSongsCard, relationKind } from "./linked-songs-card";
 import { ProgressionsCard } from "./progressions-card";
 import { Textarea } from "@oneverse/ui/components/textarea";
@@ -633,6 +634,7 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
         {fromRequest ? (
           <div className="rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm" role="status" data-testid="song-from-request">
             {t("requests.fromRequest", { name: fromRequest.requestedBy?.displayName ?? fromRequest.for.name })}
+            {fromRequest.songbook ? ` ${t("requests.fromRequestSongbook", { songbook: fromRequest.songbook.name })}` : null}
           </div>
         ) : null}
         <BasicInfoCard form={form} setField={setField} errors={errors} />
@@ -727,6 +729,8 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
           </fieldset>
         ) : null}
         {edit ? <SongbooksCard memberships={edit.songbookMemberships} title={edit.version.title} /> : null}
+        {/* How often one's teams and organisations sang it (issue #1077). */}
+        {edit ? <SungCard songVersionId={edit.version.id} /> : null}
         {/* The same catalogue number's other copies, other owners' (issue #1039). */}
         {edit ? <CatalogCopiesCard songVersionId={edit.version.id} /> : null}
         {edit ? <LinkedSongsCard version={edit.version} canEdit={canEdit} /> : null}

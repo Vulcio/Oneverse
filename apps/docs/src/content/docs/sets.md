@@ -33,7 +33,7 @@ A set made for a date of the team's calendar shows, to those who can change it, 
 ![A set](../../assets/screenshots/en/set.jpg)
 
 - **Add to the set**, under the songs, opens one search for everything a set can hold. **All** finds songs, Bible passages, presentations and quizzes at once; **Songs**, **Text**, **Bible**, **Photos**, **Video**, **Audio**, **Presentations** and **Quizzes** keep to one kind (presentations and quizzes when they're open to you). A click on a result adds it at the end of the set, and so do the arrow keys and **Enter**. The search stays open to add several: **Done** or **Esc** closes it. The [Oneverse app](#a-sets-running-order) has the same one.
-- **Songs** are found as the search box at the top finds them: by title, subtitle, version, artist, composer, lyricist, CCLI number or songbook number ("HY 42", "42"), and in their words, under **In the lyrics**. With nothing typed, it lists the songs edited last. A team set includes the team's own songs, songs [shared with the team](/people/#with-a-team) and approved global songs, so everyone in the team can open them. Your own personal songs are listed too: adding one asks you to **Share with** the team (it stays yours) or **Move to** the team (it becomes the team's song), then adds it.
+- **Songs** are found as the search box at the top finds them: by title, subtitle, version, artist, composer, lyricist, CCLI number or songbook number ("HY 42", "42"), and in their words, under **In the lyrics**. With nothing typed, it lists the songs [sung most](#how-often-songs-are-sung), or the songs edited last when nothing was sung yet. A team set includes the team's own songs, songs [shared with the team](/people/#with-a-team) and approved global songs, so everyone in the team can open them. Your own personal songs are listed too: adding one asks you to **Share with** the team (it stays yours) or **Move to** the team (it becomes the team's song), then adds it.
 - **Reorder** by dragging a song's handle, on the page or in the sidebar, in Edit, Practice or Live (or focus the handle and use Space and the arrow keys), or with **Move up** and **Move down** in its [right-click menu](/getting-started/#right-click-menus).
 - The songs are a running order: on a computer or tablet, a table with the columns **Song**, **Key**, **BPM**, **Version**, **Then**, **Timer** and **Length**, the set's total length under it. Each value reads as text: point at it (or tap it) to change it. On a phone, each song is one line - its key, tempo and version under its title, and what happens after it below - and **›** opens the song's settings. For each song, choose:
   - its **Translation**, when the song has [related songs](/library/#related-songs) (the same song in another language, say);
@@ -82,9 +82,19 @@ To gather songs before you know which set they go in - or to pick many from a bi
 
 Its page lists the songs, each with **×** to take it out, and **Empty**. **Add them all to a set** puts them at the end of one of your sets that isn't over, in the order you gathered them; those that went in leave the selection. One already in the set is skipped, and one that can't go in it (a team set and a song that isn't the team's) stays in the selection. **New set with these songs…** makes a new set with them in it.
 
+### How often songs are sung
+
+In a team's or an organisation's set, each song says how often it was sung lately: "4 times in 6 months · last 12 Oct", or "Last sung 8 Jun 2025 · 14 times in all". A song never sung is marked **New**. An organisation's set counts what the organisation's own sets sang, whichever team played; a team's set counts the team's. Any version of the song counts, and a date once. Your own sets say nothing.
+
+- **Add to the set**, with nothing typed, lists the **Most sung** songs of the last 12 months first. Under **Songs**, a second row narrows the list, with or without words typed: **Most sung**, **Not sung lately** (not in 6 months, those sung most before first) and **Never sung**.
+- On the set's page, the songs say it too, as of the set's date, with a line at the top for the set as a whole: "2 new songs · 1 not sung in 6 months".
+- **Add to set**, on a song, says it beside each set.
+
+A set counts once its date has passed, within a few hours. **New** goes by the record: point at it to see when that begins. While the record covers less than two months, nothing is marked **New** yet. See also the song's own [history](/library/#in-your-sets) and [Statistics](/library/#statistics).
+
 ### Songs played often
 
-In a team's sets, each song says how often it was in the team's sets lately - "Played 3 times in 6 weeks · last 12 Oct" - and so does **Add to set** beside each team set. When the team has a limit (see [Songs played often](/teams/#songs-played-often)), a song played that many times or more is flagged in amber. It's only a warning: the song can still be added.
+When a team has a limit (see [Songs played often](/teams/#songs-played-often)), a song played that many times or more in the team's sets is flagged in amber, in its sets and in **Add to set**: "Played 3 times in 6 weeks · last 12 Oct". It's only a warning: the song can still be added.
 
 ### Chords into the next song
 

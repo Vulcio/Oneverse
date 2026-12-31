@@ -1,4 +1,4 @@
-import { ApiError, editableSegments, keptSetDetail, onlineOrKept, type SetlistDetail, type TeamSummary } from "@oneverse/core";
+import { ApiError, editableSegments, keptSetDetail, onlineOrKept, type SetlistDetail, type SetlistItem, type TeamSummary } from "@oneverse/core";
 import { DatePicker } from "@oneverse/ui/components/date-picker";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { MonitorPlay, RotateCcw } from "lucide-react";
@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
 import { SyncControl } from "#/components/sync-control";
 import { Button } from "@oneverse/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
 import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
@@ -206,6 +206,7 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">{t("sets.songs")}</CardTitle>
+          <SungSummary items={set.items} />
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {set.items.length === 0 && !set.segments?.length ? (
@@ -565,4 +566,13 @@ function DetailsCard({
       </Dialog>
     </Card>
   );
+}
+
+/** How fresh a set is (issue #1077): its songs never sung, and those not sung in 6 months; nothing when there are none. */
+function SungSummary({ items }: { items: SetlistItem[] }) {
+  const { t } = useTranslation();
+  const fresh = items.filter((item) => item.sung?.isNew).length;
+  const notLately = items.filter((item) => item.sung?.last && item.sung.last6Months === 0).length;
+  const said = [fresh ? t("sung.set.new", { count: fresh }) : null, notLately ? t("sung.set.notLately", { count: notLately }) : null].filter(Boolean);
+  return said.length ? <CardDescription data-testid="set-sung-summary">{said.join(" · ")}</CardDescription> : null;
 }

@@ -41,6 +41,9 @@ export class SongbookAccessService {
   async setReaders(viewer: Viewer, songbookId: string, readers: SongbookReaders): Promise<void> {
     const songbook = await this.organizationSongbook(songbookId);
     await this.assertOrganizationAdmin(viewer, songbook.ownerOrganizationId);
+    // The songs made for the organisation go in it (issue #1081): limited, they'd be hidden from everyone else.
+    if (readers === "TEAMS" && (await this.prisma.client.organization.count({ where: { defaultSongbookId: songbookId } })) > 0)
+      throw new ConflictException("This is the organisation's default songbook, so everyone in it reads it: choose another default first");
     await this.prisma.client.songbook.update({ where: { id: songbookId }, data: { readers } });
   }
 
@@ -113,7 +116,7 @@ export class SongbookAccessService {
       select: { id: true, name: true, usesSongverse: true },
       orderBy: { name: "asc" },
     });
-    if (!manages && teams.length === 0) return { manages, songbooks: [] };
+    if (!manages && teams.length === 0) return { manages, defaultSongbookId: null, songbooks: [] };
     const teamIds = teams.map((team) => team.id);
     const books = await this.prisma.client.songbook.findMany({
       where: { ownerScope: "ORGANIZATION", ownerOrganizationId: organizationId },
@@ -121,6 +124,8 @@ export class SongbookAccessService {
         id: true,
         name: true,
         readers: true,
+        sourceCatalogId: true,
+        defaultOf: { where: { id: organizationId }, select: { id: true } },
         editorTeams: { where: { teamId: { in: teamIds } }, select: { teamId: true } },
         shares: { where: { teamId: { in: teamIds } }, select: { teamId: true, canEdit: true } },
         accessRequests: {
@@ -133,9 +138,11 @@ export class SongbookAccessService {
     });
     return {
       manages,
+      defaultSongbookId: books.find((book) => book.defaultOf.length > 0)?.id ?? null,
       songbooks: books.map((book) => ({
         id: book.id,
         name: book.name,
+        fromCatalog: book.sourceCatalogId !== null,
         readers: book.readers,
         teams: teams.map((team) => {
           const share = book.shares.find((one) => one.teamId === team.id);

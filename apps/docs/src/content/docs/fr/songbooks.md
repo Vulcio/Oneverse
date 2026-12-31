@@ -58,6 +58,7 @@ Dans une [organisation](/fr/organizations/), un recueil peut appartenir à l'org
 - **En créer un** - un administrateur de l'organisation la choisit comme propriétaire dans **Créer un recueil**, avec ou sans catalogue, ou sur la page d'un catalogue.
 - **Équipes qui le modifient** - ses administrateurs ouvrent **Partager** et cochent les équipes sous **Équipes qui le modifient**. Les administrateurs de ces équipes ajoutent, retirent et renumérotent ses chants, changent ses détails et modifient les grilles des chants de l'organisation qu'il contient ; ils ne le suppriment pas et ne le partagent pas. Les autres membres de l'organisation le lisent.
 - **Ses chants** - les chants donnés à l'organisation sont à elle : ses administrateurs les modifient, les suppriment et les partagent, et les administrateurs d'une équipe qui modifie un recueil où ils sont modifient leurs grilles. Ils apparaissent comme **Organisation** dans la Bibliothèque.
+- **Son recueil par défaut** - sur la page de l'organisation, sous **Recueils**, ses administrateurs choisissent un **Recueil par défaut** : les chants créés ensuite pour l'organisation, avec **Créer le chant** sur une de ses [demandes](/fr/library/#demandes) ou par une application d'IA, y sont ajoutés. Dans un recueil numéroté, chacun prend le numéro qui suit le plus grand. C'est un recueil que toute l'organisation lit, et qui n'est pas créé depuis un catalogue, dont les numéros sont ceux du livre imprimé. Un chant déjà dans la bibliothèque reste où il est.
 
 ### Seules certaines équipes le lisent
 

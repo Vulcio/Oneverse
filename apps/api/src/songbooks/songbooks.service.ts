@@ -24,6 +24,7 @@ import type { CreateSongbookDto } from "./dto/create-songbook.dto.js";
 import type { ImportSongbookFromCatalogDto } from "./dto/import-songbook-from-catalog.dto.js";
 import type { UpdateSongbookDto } from "./dto/update-songbook.dto.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
+import { SungService } from "../plays/sung.service.js";
 import { SongOwnershipService } from "../setlists/song-ownership.service.js";
 import { SectionImagesService } from "../section-images/section-images.service.js";
 import { SECTIONS_SELECT, sameSections, sectionsOf } from "./songbook-volumes.js";
@@ -89,6 +90,7 @@ export class SongbooksService {
     private readonly sets: SetlistAccessService,
     private readonly ownership: SongOwnershipService,
     private readonly sectionImages: SectionImagesService,
+    private readonly sung: SungService,
   ) {}
 
   /**
@@ -103,7 +105,8 @@ export class SongbooksService {
     const references = songbookReferences(query);
     if (references.length === 0) return [];
     // Only songs that can go in that set, for its Add songs (issue #328).
-    const songsWhere = async () => (addableTo ? this.sets.pickableWhere(user, await this.sets.findEditablePart(user, addableTo)) : this.access.songsVisibleTo(user));
+    const part = addableTo ? await this.sets.findEditablePart(user, addableTo) : null;
+    const songsWhere = () => (part ? this.sets.pickableWhere(user, part) : this.access.songsVisibleTo(user));
     const [books, songs] = await Promise.all([this.access.songbooksVisibleTo(user), songsWhere()]);
     // The numbers asked for, and (from two digits) the ones containing their digits (issue #213).
     const exact = references.flatMap((reference) => [...new Set([reference.code, normalizeEntryCode(reference.code)])].map((code) => ({ entryCode: { equals: code, mode: "insensitive" as const } })));
@@ -113,12 +116,15 @@ export class SongbooksService {
       select: {
         entryCode: true,
         songbook: { select: { id: true, name: true, abbreviation: true, ...SECTIONS_SELECT } },
-        songVersion: { select: { id: true, title: true } },
+        songVersion: { select: { id: true, title: true, workId: true } },
       },
       take: 2000,
     });
     const limits = more ? { exact: 50, prefix: 100, contains: 100 } : SONGBOOK_HIT_LIMITS;
-    return limitSongbookHits(rankSongbookHits(query, rows), limits).map((row) => ({
+    const hits = limitSongbookHits(rankSongbookHits(query, rows), limits);
+    // How often the set's team or organisation sang each (issue #1077).
+    const sung = part ? await this.sung.countsFor(this.sung.ownerOf(part.set), hits.map((row) => row.songVersion.workId)) : null;
+    return hits.map((row) => ({
       songbookId: row.songbook.id,
       songbookName: row.songbook.name,
       abbreviation: row.songbook.abbreviation,
@@ -127,6 +133,7 @@ export class SongbooksService {
       songVersionId: row.songVersion.id,
       title: row.songVersion.title,
       match: row.match,
+      ...(sung && { sung: sung(row.songVersion.workId) }),
     }));
   }
 
@@ -262,7 +269,7 @@ export class SongbooksService {
   async songs(user: AuthenticatedUser, songbookId: string) {
     const songbook = await this.prisma.client.songbook.findUnique({
       where: { id: songbookId },
-      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, entries: { where: { songVersion: { deletedAt: null } }, select: { songVersionId: true } } },
+      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, entries: { where: { songVersion: { deletedAt: null } }, select: { songVersionId: true } } },
     });
     if (!songbook) throw new NotFoundException("Songbook not found");
     await this.assertVisible(user, songbook);
@@ -310,7 +317,7 @@ export class SongbooksService {
 
   private async assertVisible(
     user: AuthenticatedUser,
-    songbook: { ownerScope: string; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId?: string | null },
+    songbook: { id: string; ownerScope: string; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId?: string | null },
   ): Promise<void> {
     if (!(await this.access.canSeeSongbook(user, songbook))) throw new ForbiddenException("Not visible to you");
   }

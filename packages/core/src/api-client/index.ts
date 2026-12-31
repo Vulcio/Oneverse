@@ -8,6 +8,7 @@ import { adminEndpoints } from "./endpoints/admin.js";
 import { setsEndpoints } from "./endpoints/sets.js";
 import { screensEndpoints } from "./endpoints/screens.js";
 import { songRequestsEndpoints } from "./endpoints/song-requests.js";
+import { sungEndpoints } from "./endpoints/sung.js";
 import { decksEndpoints } from "./endpoints/decks.js";
 import { mediaEndpoints } from "./endpoints/media.js";
 import { quizzesEndpoints } from "./endpoints/quizzes.js";
@@ -34,6 +35,7 @@ export * from "./types/series.js";
 export * from "./types/sets.js";
 export * from "./types/song-changes.js";
 export * from "./types/song-requests.js";
+export * from "./types/sung.js";
 export * from "./types/song-sharing.js";
 export * from "./types/songbooks.js";
 export * from "./types/songs.js";
@@ -114,6 +116,8 @@ export function createApiClient({ baseUrl, getToken, onUnauthorized, onChange, r
     ...setsEndpoints(endpoints),
     ...screensEndpoints(endpoints),
     ...songRequestsEndpoints(endpoints),
+    ...sungEndpoints(endpoints),
+    ...sungEndpoints(endpoints),
     ...decksEndpoints(endpoints),
     ...mediaEndpoints(endpoints),
     ...quizzesEndpoints(endpoints),

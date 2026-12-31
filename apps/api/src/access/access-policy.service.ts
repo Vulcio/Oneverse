@@ -505,13 +505,13 @@ export class AccessPolicyService {
     };
   }
 
-  async canSeeSongbook(viewer: Viewer, songbook: OwnedRecord & { id?: string }): Promise<boolean> {
+  async canSeeSongbook(viewer: Viewer, songbook: OwnedRecord & { id: string }): Promise<boolean> {
     if (songbook.ownerScope === "GLOBAL") return true;
     // An organisation's (issue #665): to everyone in it, or only the teams given it.
     if (songbook.ownerScope === "ORGANIZATION") {
-      if (songbook.id && (await this.prisma.client.songbook.count({ where: { id: songbook.id, ...this.organizationSongbookReadable(viewer.id, await this.teamIds(viewer.id)) } })) > 0) return true;
+      if ((await this.prisma.client.songbook.count({ where: { id: songbook.id, ...this.organizationSongbookReadable(viewer.id, await this.teamIds(viewer.id)) } })) > 0) return true;
     } else if (await this.ownsOrBelongsTo(viewer, songbook)) return true;
-    return !!songbook.id && (await this.songbookShareOf(viewer, songbook.id)) !== null;
+    return (await this.songbookShareOf(viewer, songbook.id)) !== null;
   }
 
   /**

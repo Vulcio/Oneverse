@@ -7,6 +7,7 @@ import type { SongbookSection } from "../../songbook-sections/index.js";
 import type { z } from "zod";
 import type { OwnershipScope } from "./song-sharing.js";
 import type { SongVersionSummary } from "./songs.js";
+import type { SongSung } from "./sung.js";
 
 /** A songbook entry found by reference ("HY 42"), for search (issue #48). */
 export interface SongbookEntryHit {
@@ -20,6 +21,8 @@ export interface SongbookEntryHit {
   title: string;
   /** How its number answers the search (issue #213): exactly, starting with it, or containing it. */
   match?: "exact" | "prefix" | "contains";
+  /** In a set's Add songs (issue #1077): how often its team or organisation sang it. */
+  sung?: SongSung;
 }
 
 export type SongbookKind = "SIMPLE" | "NUMBERED";
