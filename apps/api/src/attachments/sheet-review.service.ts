@@ -12,7 +12,7 @@ const WHY: Record<SheetEditProblem, string> = {
   missing: "edits: there is nothing to correct there",
   chord: "edits: that chord can't be read",
   held: "edits: a note is held over that bar line",
-  repeat: "edits: a repeat starts or ends between these bars",
+  repeat: "edits: a repeat or an ending starts or stops there",
 };
 
 /** Going over a converted sheet beside its PDF (issue #1054): what someone made of its places to check, and the corrections they made. */

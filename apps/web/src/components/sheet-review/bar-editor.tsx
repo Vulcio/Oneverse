@@ -1,5 +1,5 @@
-import { NOTE_LENGTHS, sheetBar, type EditableNote, type EditableVoice, type NoteLength, type SheetEdit, type XmlElement } from "@oneverse/core";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Plus, SeparatorVertical, Trash2 } from "lucide-react";
+import { NOTE_LENGTHS, sheetBar, sheetKey, type EditableNote, type EditableVoice, type NoteLength, type SheetEdit, type XmlElement } from "@oneverse/core";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CopyPlus, Plus, SeparatorVertical, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -10,6 +10,9 @@ import { cn } from "@oneverse/ui/lib/utils";
 /** A length as a fraction, dots after it: "1/4." Read the same in every language. */
 const short: Record<NoteLength, string> = { whole: "1/1", half: "1/2", quarter: "1/4", eighth: "1/8", "16th": "1/16", "32nd": "1/32" };
 const round = (beats: number) => Math.round(beats * 100) / 100;
+
+/** The key signatures: none, one to seven sharps, one to seven flats. */
+const KEYS = [0, 1, 2, 3, 4, 5, 6, 7, -1, -2, -3, -4, -5, -6, -7];
 
 const keyOf = (voice: EditableVoice) => `${voice.part}.${voice.voice}`;
 
@@ -91,6 +94,27 @@ export function BarEditor({ root, bars: [first, last], part, verse, uneven, coun
           <Button type="button" size="sm" variant="ghost" onClick={() => onEdit({ do: "join", bar: first })} data-testid="editor-join">
             {t("sheetReview.join", { first: first + 1, last: first + 2 })}
           </Button>
+        ) : null}
+        {first === last ? (
+          <>
+            <Button type="button" size="sm" variant="ghost" onClick={() => onEdit({ do: "copyBar", bar: first })} data-testid="editor-copy-bar">
+              <CopyPlus />
+              {t("sheetReview.copyBar")}
+            </Button>
+            {count > 1 ? (
+              <Button type="button" size="sm" variant="ghost" onClick={() => onEdit({ do: "removeBar", bar: first })} data-testid="editor-remove-bar">
+                <Trash2 />
+                {t("sheetReview.removeBar", { bar: first + 1 })}
+              </Button>
+            ) : null}
+            <NativeSelect compact value={sheetKey(root, first)} onChange={(event) => onEdit({ do: "key", bar: first, fifths: Number(event.target.value) })} aria-label={t("sheetReview.key", { bar: first + 1 })} title={t("sheetReview.key", { bar: first + 1 })} data-testid="editor-key">
+              {KEYS.map((fifths) => (
+                <option key={fifths} value={fifths}>
+                  {fifths ? `${Math.abs(fifths)} ${fifths > 0 ? "♯" : "♭"}` : t("sheetReview.noSharps")}
+                </option>
+              ))}
+            </NativeSelect>
+          </>
         ) : null}
         <span>{t("sheetReview.hint")}</span>
       </div>

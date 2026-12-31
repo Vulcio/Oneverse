@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { SheetEditError, correctSheet, readSheetMusic, sheetBar, writeXml, type SheetEdit } from "../sheet-music/index.js";
+import { SheetEditError, correctSheet, readSheetMusic, sheetBar, sheetKey, writeXml, type SheetEdit } from "../sheet-music/index.js";
 import { keepMarks, markPlaces, moveBars, placesToCheck, readSheetReport } from "../sheet-report/index.js";
 
 const note = (pitch: string, duration: number, type: string, more = "", voice = 1) => `<note>${pitch === "R" ? "<rest/>" : `<pitch><step>${pitch[0]}</step><octave>${pitch[1]}</octave></pitch>`}<duration>${duration}</duration><voice>${voice}</voice><type>${type}</type>${more}</note>`;
@@ -111,6 +111,53 @@ describe("correctSheet (issue #1054)", () => {
     expect(problem({ do: "join", bar: 1 })).toBe("repeat");
     expect(problem({ do: "join", bar: 2 })).toBe("missing");
   });
+
+  it("takes a bar out, what it set and what ended there kept", () => {
+    const less = after({ do: "removeBar", bar: 0 });
+    expect(less.bars.map((bar) => [bar.number, bar.beats])).toEqual([["1", 3], ["2", 4]]);
+    expect(less.bar(0)[0]).toMatchObject({ full: 4, notes: [{ names: ["A4"], beats: 2 }, { rest: true, beats: 1 }] });
+    const parts = correctSheet(root, [{ do: "removeBar", bar: 0 }]).root;
+    expect(sheetKey(parts, 0)).toBe(2);
+    expect(problem({ do: "removeBar", bar: 2 })).toBe("repeat");
+    expect(problem({ do: "removeBar", bar: 3 })).toBe("missing");
+    // A sheet keeps a bar.
+    expect(problem({ do: "removeBar", bar: 0 }, { do: "removeBar", bar: 0 }, { do: "removeBar", bar: 0 })).toBe("missing");
+  });
+
+  it("takes out an extra last bar, a note held into it and a word it cut in two", () => {
+    const tied = (type: string, more = "") => note("C4", 8, "whole", more).replace("<voice>", `<tie type="${type}"/><voice>`);
+    const song = (last: string) => `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name/></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>2</divisions></attributes>${tied("start", word("A", "begin"))}</measure><measure number="2">${tied("stop", word("men", "end"))}<barline location="right"><bar-style>light-heavy</bar-style></barline></measure>${last}</part></score-partwise>`;
+    const text = writeXml(correctSheet(readSheetMusic(song(""))!.root, [{ do: "removeBar", bar: 1 }]).root);
+    expect(text).not.toContain("<tie ");
+    expect(text).toContain("light-heavy");
+    const middle = writeXml(correctSheet(readSheetMusic(song(`<measure number="3">${note("D4", 8, "whole", word("roi"))}</measure>`))!.root, [{ do: "removeBar", bar: 1 }]).root);
+    expect(middle).toContain("<syllabic>end</syllabic><text>roi</text>");
+  });
+
+  it("adds a bar like another after it, without its words", () => {
+    const more = after({ do: "copyBar", bar: 0 });
+    expect(more.bars.map((bar) => [bar.number, bar.beats])).toEqual([["1", 4], ["2", 4], ["3", 3], ["4", 4]]);
+    expect(more.bar(1).map((voice) => voice.notes.map((one) => one.names[0]))).toEqual([["D4", "E4", "F4", "G4"], ["D3", "A3"]]);
+    expect(more.bar(1)[0]!.notes[0]!.chord).toBe("Dm7");
+    expect(words(more.bar(1)[0])).toEqual(["", "", "", ""]);
+    expect(words(more.bar(0)[0])).toEqual(["Sei-", "gneur", "", "mon"]);
+    // The double bar line goes with the second of them; the start of a repeat stays with the first.
+    const end = writeXml(correctSheet(root, [{ do: "copyBar", bar: 1 }, { do: "copyBar", bar: 3 }]).root);
+    expect(end.match(/light-light/g)).toHaveLength(1);
+    expect(end.indexOf("light-light")).toBeGreaterThan(end.indexOf('number="3"'));
+    expect(end.match(/forward/g)).toHaveLength(1);
+  });
+
+  it("changes the key signature from a bar on, the notes where they are on the staff", () => {
+    const names = (...edits: SheetEdit[]) => { const music = after(...edits); return [0, 1, 2].map((bar) => music.bar(bar)[0]!.notes.map((one) => one.names[0] ?? "rest")); };
+    // B flat on the staff was read as B: with one flat, it is one. The F, a natural in two sharps, stays.
+    expect(names({ do: "key", bar: 1, fifths: -1 })).toEqual([["D4", "E4", "F4", "G4"], ["A4", "rest"], ["Bb4"]]);
+    const music = correctSheet(root, [{ do: "key", bar: 1, fifths: -1 }]).root;
+    expect([0, 1, 2].map((bar) => sheetKey(music, bar))).toEqual([2, -1, -1]);
+    // Back to what's before it: nothing is written there any more.
+    expect(writeXml(correctSheet(music, [{ do: "key", bar: 1, fifths: 2 }]).root).match(/<key>/g)).toHaveLength(1);
+    expect(sheetKey(correctSheet(root, [{ do: "key", bar: 0, fifths: 0 }]).root, 2)).toBe(0);
+  });
 });
 
 describe("a report under review", () => {
@@ -135,5 +182,14 @@ describe("a report under review", () => {
     const back = moveBars(cut, { bar: 0, at: null });
     expect([back.bars.length, back.places[0]!.bar, back.places[1]!.bars]).toEqual([3, 1, [0, 1]]);
     expect(back.bars[0]!.box![2]).toBeCloseTo(0.2);
+  });
+
+  it("follows a bar taken out, and one added", () => {
+    const less = moveBars(report, { bar: 1, at: null, gone: true });
+    expect(less.bars.map((one) => [one.bar, Math.round(one.box![0] * 10)])).toEqual([[0, 0], [1, 4]]);
+    expect([less.places[0]!.bar, less.places[1]!.bars]).toEqual([0, [0, 0]]);
+    const more = moveBars(report, { bar: 0, at: 1 });
+    expect(more.bars.map((one) => Math.round(one.box![0] * 10))).toEqual([0, 0, 2, 4]);
+    expect([more.places[0]!.bar, more.places[1]!.bars]).toEqual([2, [0, 2]]);
   });
 });

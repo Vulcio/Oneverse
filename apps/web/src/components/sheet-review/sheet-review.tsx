@@ -108,7 +108,7 @@ function Review({ song, file: openedFile, files, songbookId, opened }: { song: S
         setUndone([]);
         setError(null);
         // A bar line put in: both halves stay in view.
-        for (const { bar, at } of moved) setPicked(({ place, bars }) => ({ place, bars: bars && (at === null ? [Math.min(bars[0], bar), Math.max(bar, bars[1] - (bars[1] > bar ? 1 : 0))] : [bars[0], Math.max(bars[1], bar) + 1]) }));
+        for (const { bar, at, gone } of moved) setPicked(({ place, bars }) => gone ? { place, bars: [Math.min(bar, count - 2), Math.min(bar, count - 2)] } : ({ place, bars: bars && (at === null ? [Math.min(bars[0], bar), Math.max(bar, bars[1] - (bars[1] > bar ? 1 : 0))] : [bars[0], Math.max(bars[1], bar) + 1]) }));
         return true;
       } catch (err) {
         if (!(err instanceof SheetEditError)) throw err;
@@ -117,7 +117,7 @@ function Review({ song, file: openedFile, files, songbookId, opened }: { song: S
         return false;
       }
     },
-    [root, edits, picked.place, t],
+    [root, count, edits, picked.place, t],
   );
   function step(from: typeof edits, to: typeof edits, setFrom: typeof setEdits, setTo: typeof setEdits) {
     const last = from.at(-1);
@@ -126,7 +126,7 @@ function Review({ song, file: openedFile, files, songbookId, opened }: { song: S
     setTo([...to, last]);
     setError(null);
     // Bars may be elsewhere now: the place's own.
-    if (last.edit.do === "split" || last.edit.do === "join") setPicked(last.place === null ? { place: null, bars: [last.edit.bar, last.edit.bar] } : { place: last.place, bars: barsOf(saved.report.places[last.place]!) });
+    if ("bar" in last.edit && ["split", "join", "removeBar", "copyBar"].includes(last.edit.do)) setPicked(last.place === null ? { place: null, bars: [last.edit.bar, last.edit.bar] } : { place: last.place, bars: barsOf(saved.report.places[last.place]!) });
   }
 
   const goTo = (index: number | null, from: SheetReport = report) => {

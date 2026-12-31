@@ -106,13 +106,22 @@ const around = (a: Box, b: Box): Box => {
 /** On the same line of the page. */
 const sameLine = (a: Box, b: Box) => a[1] < b[1] + b[3] / 2 && b[1] < a[1] + a[3] / 2;
 
-/** The report after a bar line was put in or taken out: the bars after it are one further on, or back. */
-export function moveBars(report: SheetReport, { bar, at }: BarsMoved): SheetReport {
+/** The report after a bar line, or a bar, was put in or taken out: the bars after it are one further on, or back. */
+export function moveBars(report: SheetReport, { bar, at, gone: removed }: BarsMoved): SheetReport {
+  if (removed) {
+    // What was said of the bar taken out is shown at the one before it.
+    const back = (one: number) => (one >= bar ? Math.max(0, one - 1) : one);
+    return {
+      ...report,
+      bars: report.bars.filter((one) => one.bar !== bar).map((one) => ({ ...one, bar: back(one.bar) })),
+      places: report.places.map((place) => ({ ...place, ...(place.bar !== undefined && { bar: back(place.bar) }), ...(place.bars && { bars: [back(place.bars[0]), back(place.bars[1])] as [number, number] }) })),
+    };
+  }
   const first = (one: number) => (one > bar ? one + (at === null ? -1 : 1) : one);
   const last = (one: number) => (at === null ? first(one) : one >= bar ? one + 1 : one);
   const bars = report.bars.flatMap((one): SheetReport["bars"] => {
     if (one.bar !== bar || at === null) return at === null && one.bar === bar + 1 ? [] : [{ ...one, bar: first(one.bar) }];
-    if (!one.box) return [one, { ...one, bar: bar + 1 }];
+    if (!one.box || at === 1) return [one, { ...one, bar: bar + 1 }];
     const [left, top, width, height] = one.box;
     return [{ ...one, box: [left, top, width * at, height] }, { ...one, bar: bar + 1, box: [left + width * at, top, width * (1 - at), height] }];
   });

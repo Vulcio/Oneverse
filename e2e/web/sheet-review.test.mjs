@@ -158,6 +158,31 @@ try {
     if ((await reportOf(songs[1])).places[0].mark !== "ignored") throw new Error("not kept");
   });
 
+  await step("a bar added like another, one removed and the key signature changed, on both sides", async () => {
+    await page.getByTestId("review-sheet-bar").nth(1).click();
+    const bars = await page.getByTestId("review-sheet-bar").count();
+    const shown = (count) => until(`${count} bars on both sides`, async () => (await page.getByTestId("review-sheet-bar").count()) === count && (await page.getByTestId("review-pdf-bar").count()) === count);
+    const notes = () => page.getByTestId("editor-bar").first().getByTestId("editor-note").count();
+    const before = await notes();
+    await page.getByTestId("editor-copy-bar").click();
+    await shown(bars + 1);
+    await page.getByTestId("editor-bar").nth(1).getByText("Bar 3").waitFor();
+    if ((await page.getByTestId("editor-bar").nth(1).getByTestId("editor-note").count()) !== before) throw new Error("not the same notes");
+    // A bar on its own is what's removed.
+    await page.getByTestId("review-sheet-bar").nth(2).click();
+    await page.getByTestId("editor-remove-bar").getByText("Remove bar 3").waitFor();
+    await page.getByTestId("editor-key").selectOption("-2");
+    await page.getByTestId("editor-remove-bar").click();
+    await shown(bars);
+    await page.screenshot({ path: `${SP}/sheet-review-bars.png` });
+    await page.getByTestId("review-undo").click();
+    await shown(bars + 1);
+    await page.getByTestId("review-undo").click();
+    await page.getByTestId("review-undo").click();
+    await shown(bars);
+    await page.getByText(/not saved/).waitFor({ state: "detached" });
+  });
+
   await step("any bar pressed can be corrected; leaving without saving asks first", async () => {
     await page.getByTestId("review-sheet-bar").nth(1).click();
     await typed("Verse 1 under note 1, bar 2").fill("they");

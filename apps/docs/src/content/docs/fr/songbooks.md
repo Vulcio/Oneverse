@@ -153,7 +153,7 @@ Quand la conversion n'aboutit pas, la raison est donnée, avec **Réessayer**. Q
 Touchez un chant dans **Partitions converties**, ou **Vérifier avec le PDF** sous la partition dans les **Fichiers** du chant. Le PDF est d'un côté et la partition de l'autre (un seul à la fois sur un téléphone). Les endroits à vérifier sont colorés des deux côtés, et le premier est choisi.
 
 - **C'est juste** ou **Ignorer** marque l'endroit et passe au suivant. **À revoir** enlève la marque.
-- Pour corriger, retapez une parole ou un accord, ou touchez une note pour changer sa hauteur, sa durée ou une barre de mesure. Un tiret à la fin d'une syllabe (`Sei-`) indique que son mot continue à la note suivante. Chaque mesure dit combien de temps elle a. **Enregistrer les corrections** les garde ; d'ici là, **Annuler** les enlève.
+- Pour corriger, retapez une parole ou un accord, ou touchez une note pour changer sa hauteur, sa durée ou une barre de mesure. Un tiret à la fin d'une syllabe (`Sei-`) indique que son mot continue à la note suivante. Chaque mesure dit combien de temps elle a. Quand une seule mesure est choisie, les boutons dessous la réunissent à la suivante, la suppriment, ou en ajoutent une identique pour une mesure que le convertisseur a manquée. La liste à côté change l'armure à partir de là : les notes restent à leur place sur la portée. **Enregistrer les corrections** les garde ; d'ici là, **Annuler** les enlève.
 - Toute mesure peut être corrigée, signalée ou non : touchez-la d'un côté ou de l'autre.
 - **Marquer le chant comme vérifié** une fois relu, puis **Chant suivant** continue dans le recueil.
 

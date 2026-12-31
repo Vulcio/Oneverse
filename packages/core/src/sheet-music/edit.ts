@@ -38,6 +38,12 @@ export const SheetEditSchema = z.discriminatedUnion("do", [
   z.strictObject({ do: z.literal("split"), ...note }),
   /** This bar and the next made one. */
   z.strictObject({ do: z.literal("join"), bar: place }),
+  /** A bar taken out of every part. */
+  z.strictObject({ do: z.literal("removeBar"), bar: place }),
+  /** Another bar like this one after it, without its words: for one the converter missed. */
+  z.strictObject({ do: z.literal("copyBar"), bar: place }),
+  /** The key signature from this bar to the next one written: sharps, or flats (-1 to -7). The notes stay where they are on the staff. */
+  z.strictObject({ do: z.literal("key"), bar: place, fifths: z.number().int().min(-7).max(7) }),
 ]);
 export type SheetEdit = z.infer<typeof SheetEditSchema>;
 
@@ -52,8 +58,10 @@ export class SheetEditError extends Error {
 /** What a bar line put in or taken out moves: for a report's places. */
 export interface BarsMoved {
   bar: number;
-  /** Put in after this much of the bar, 0 to 1; null: taken out, the bar and the next made one. */
+  /** Put in after this much of the bar, 0 to 1 (1: a bar added after it); null: taken out, the bar and the next made one. */
   at: number | null;
+  /** The whole bar taken out. */
+  gone?: true;
 }
 
 const isRest = (element: XmlElement) => !!childOf(element, "rest");
@@ -493,6 +501,143 @@ function join(root: XmlElement, { bar }: Extract<SheetEdit, { do: "join" }>): Ba
   return { bar, at: null };
 }
 
+/** What's written for the bars before `bar` and goes on into it no longer does: ties, slurs. */
+function cut(measures: readonly XmlElement[], bar: number) {
+  const [before, after] = [measures.slice(0, bar), measures.slice(bar)].map((some) => some.flatMap((measure) => childrenOf(measure, "note")));
+  const ties = (one: XmlElement, type: string) => childrenOf(one, "tie").some((tie) => tie.attributes.type === type);
+  const same = (one: XmlElement) => (other: XmlElement) => voiceOf(one) === voiceOf(other) && writtenMidi(one) === writtenMidi(other);
+  const drop = (one: XmlElement, type: string) => {
+    one.children = one.children.filter((child) => child.name !== "tie" || child.attributes.type !== type);
+    for (const notations of childrenOf(one, "notations")) notations.children = notations.children.filter((child) => child.name !== "tied" || child.attributes.type !== type);
+  };
+  for (const one of measures[bar - 1] ? childrenOf(measures[bar - 1]!, "note") : []) if (ties(one, "start") && !before!.slice(before!.indexOf(one) + 1).some(same(one))) drop(one, "start");
+  for (const one of measures[bar] ? childrenOf(measures[bar]!, "note") : []) if (ties(one, "stop") && !after!.slice(0, after!.indexOf(one)).some(same(one))) drop(one, "stop");
+  // A slur open at the bar line: neither end of it.
+  const open = new Map<string, [notations: XmlElement, slur: XmlElement]>();
+  const slurs = (notes: XmlElement[]) => notes.flatMap((one) => childrenOf(one, "notations").flatMap((notations) => childrenOf(notations, "slur").map((slur) => [notations, slur] as [XmlElement, XmlElement])));
+  const number = (slur: XmlElement) => slur.attributes.number ?? "1";
+  const remove = ([notations, slur]: [XmlElement, XmlElement]) => (notations.children = notations.children.filter((child) => child !== slur));
+  for (const one of slurs(before!)) {
+    if (one[1].attributes.type === "start") open.set(number(one[1]), one);
+    else if (one[1].attributes.type === "stop") open.delete(number(one[1]));
+  }
+  for (const one of slurs(after!)) {
+    const start = open.get(number(one[1]));
+    if (!start) continue;
+    open.delete(number(one[1]));
+    if (one[1].attributes.type !== "stop") continue;
+    remove(start);
+    remove(one);
+  }
+}
+
+const isEnd = ({ name, attributes }: XmlElement) => name === "barline" && attributes.location !== "left";
+const isRepeat = (barline: XmlElement) => !!childOf(barline, "repeat") || !!childOf(barline, "ending");
+
+function removeBar(root: XmlElement, { bar }: Extract<SheetEdit, { do: "removeBar" }>): BarsMoved {
+  const parts = childrenOf(root, "part");
+  const all = measuresOf(root);
+  if (!all.some((measures) => measures[bar]) || all.every((measures) => measures.length < 2)) throw new SheetEditError("missing");
+  if (all.some((measures) => measures[bar] && childrenOf(measures[bar]!, "barline").some(isRepeat))) throw new SheetEditError("repeat");
+  parts.forEach((part, index) => {
+    const measures = all[index]!;
+    const measure = measures[bar];
+    if (!measure || measures.length < 2) return;
+    cut(measures, bar);
+    cut(measures, bar + 1);
+    const next = measures[bar + 1];
+    if (next) {
+      // What it sets holds for the bars after it: its key, its time, how lengths are counted.
+      const set = new Map(childrenOf(measure, "attributes").flatMap((attributes) => attributes.children).map((child) => [`${child.name}.${child.attributes.number ?? ""}`, child]));
+      if (set.size) {
+        const own = childOf(next, "attributes") ?? make("attributes", []);
+        if (!next.children.includes(own)) next.children.splice(childOf(next, "print") ? 1 : 0, 0, own);
+        for (const [name, child] of set) if (!own.children.some((one) => `${one.name}.${one.attributes.number ?? ""}` === name)) putAttribute(own, child);
+      }
+      const print = childOf(measure, "print");
+      if (print && !childOf(next, "print")) next.children.unshift(print);
+    } else {
+      // The end of the song is still its end.
+      const before = measures[bar - 1]!;
+      const ends = measure.children.filter(isEnd);
+      if (ends.length && !before.children.some(isEnd)) before.children.push(...ends);
+    }
+    part.children = part.children.filter((child) => child !== measure);
+    renumber(measures, bar + 1, -1);
+    // A word it cut in two.
+    const notes = childrenOf(part, "measure").flatMap((one) => childrenOf(one, "note"));
+    const first = next && childrenOf(next, "note")[0];
+    for (const verse of new Set(notes.flatMap((one) => childrenOf(one, "lyric").map(verseOf)))) {
+      const sung = first ? sungWith(part, first, verse) : [];
+      rejoin(sung, verse, sung.findIndex((one) => notes.indexOf(one) >= notes.indexOf(first!) && lyricOf(one, verse)));
+    }
+  });
+  return { bar, at: null, gone: true };
+}
+
+function copyBar(root: XmlElement, { bar }: Extract<SheetEdit, { do: "copyBar" }>): BarsMoved {
+  const all = measuresOf(root);
+  if (!all.some((measures) => measures[bar])) throw new SheetEditError("missing");
+  childrenOf(root, "part").forEach((part, index) => {
+    const measures = all[index]!;
+    const measure = measures[bar];
+    if (!measure) return;
+    cut(measures, bar + 1);
+    const copy = structuredClone(measure);
+    // What's said once stays with the first; what ends a passage goes with the last.
+    copy.children = copy.children.filter((child) => !["attributes", "print", "direction"].includes(child.name) && (child.name !== "barline" || isEnd(child)));
+    measure.children = measure.children.filter((child) => !isEnd(child));
+    for (const one of childrenOf(copy, "note")) without(one, "lyric");
+    delete copy.attributes.width;
+    delete copy.attributes.implicit;
+    copy.attributes.number = /^\d+$/.test(measure.attributes.number ?? "") ? String(Number(measure.attributes.number) + 1) : `${measure.attributes.number ?? bar + 1}b`;
+    part.children.splice(part.children.indexOf(measure) + 1, 0, copy);
+    renumber(measures, bar + 1, 1);
+    // Held from the bar before the first, not from the first.
+    cut([measure, copy], 1);
+  });
+  return { bar, at: 1 };
+}
+
+/** MusicXML wants a bar's attributes in this order. */
+const ATTRIBUTES = ["divisions", "key", "time", "staves", "part-symbol", "instruments", "clef", "staff-details", "transpose"];
+function putAttribute(attributes: XmlElement, child: XmlElement) {
+  const after = attributes.children.findIndex((one) => ATTRIBUTES.indexOf(one.name) > ATTRIBUTES.indexOf(child.name));
+  attributes.children.splice(after < 0 ? attributes.children.length : after, 0, child);
+}
+
+function setKey(root: XmlElement, { bar, fifths }: Extract<SheetEdit, { do: "key" }>) {
+  const all = measuresOf(root);
+  if (!all.some((measures) => measures[bar])) throw new SheetEditError("missing");
+  const by = fifths - sheetKey(root, bar);
+  if (by === 0) return;
+  for (const measures of all) {
+    const measure = measures[bar];
+    if (!measure) continue;
+    const was = inForce(measures, bar).fifths;
+    // A part written for another instrument has its own key: as far from it as before.
+    const now = Math.max(-7, Math.min(7, was + by));
+    for (const attributes of childrenOf(measure, "attributes")) without(attributes, "key");
+    if (bar === 0 || inForce(measures, bar - 1).fifths !== now) {
+      const attributes = childOf(measure, "attributes") ?? make("attributes", []);
+      if (!measure.children.includes(attributes)) measure.children.splice(childOf(measure, "print") ? 1 : 0, 0, attributes);
+      putAttribute(attributes, make("key", [make("fifths", now)]));
+    }
+    const next = measures.findIndex((one, index) => index > bar && childrenOf(one, "attributes").some((attributes) => childOf(attributes, "key")));
+    for (const one of measures.slice(bar, next < 0 ? undefined : next).flatMap((some) => childrenOf(some, "note"))) {
+      const pitch = childOf(one, "pitch");
+      const step = textOf(pitch, "step");
+      if (!pitch || !step || childOf(one, "accidental") || (numberOf(pitch, "alter") ?? 0) !== keyAlter(step, was)) continue;
+      const alter = keyAlter(step, now);
+      without(pitch, "alter");
+      if (alter) pitch.children.splice(1, 0, make("alter", alter));
+    }
+  }
+}
+
+/** The key signature where a bar starts: how many sharps, or flats (below 0). */
+export const sheetKey = (root: XmlElement, bar: number): number => inForce(measuresOf(root)[0] ?? [], bar).fifths;
+
 /** Makes one correction, in the score given (its own copy). Says which bars moved, when a bar line did. Throws a SheetEditError when it can't. */
 function correct(root: XmlElement, edit: SheetEdit): BarsMoved | null {
   switch (edit.do) {
@@ -507,6 +652,9 @@ function correct(root: XmlElement, edit: SheetEdit): BarsMoved | null {
     case "remove": removeNote(root, edit); return null;
     case "split": return split(root, edit);
     case "join": return join(root, edit);
+    case "removeBar": return removeBar(root, edit);
+    case "copyBar": return copyBar(root, edit);
+    case "key": setKey(root, edit); return null;
   }
 }
 
