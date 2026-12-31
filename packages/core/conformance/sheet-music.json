@@ -1563,6 +1563,99 @@
           ]
         }
       ]
+    },
+    "sheetInstrumentOf": {
+      "about": "The instrument someone's sheet is written for until they choose: from their places on the set's date, else what they play; null is as written.",
+      "params": [
+        "player"
+      ],
+      "cases": [
+        {
+          "name": "what they play",
+          "args": [
+            {
+              "instruments": [
+                "CLARINET"
+              ]
+            }
+          ],
+          "expected": "CLARINET"
+        },
+        {
+          "name": "their place on the date comes first",
+          "args": [
+            {
+              "places": [
+                "TRUMPET"
+              ],
+              "instruments": [
+                "PIANO",
+                "TRUMPET"
+              ]
+            }
+          ],
+          "expected": "TRUMPET"
+        },
+        {
+          "name": "at the piano that day",
+          "args": [
+            {
+              "places": [
+                "PIANO"
+              ],
+              "instruments": [
+                "FLUTE"
+              ]
+            }
+          ],
+          "expected": null
+        },
+        {
+          "name": "a place that isn't an instrument says nothing",
+          "args": [
+            {
+              "places": [
+                "position:abc",
+                "name:welcome"
+              ],
+              "instruments": [
+                "VIOLA"
+              ]
+            }
+          ],
+          "expected": "VIOLA"
+        },
+        {
+          "name": "a pianist who also plays the flute",
+          "args": [
+            {
+              "instruments": [
+                "FLUTE",
+                "PIANO"
+              ]
+            }
+          ],
+          "expected": null
+        },
+        {
+          "name": "a saxophone that doesn't say which",
+          "args": [
+            {
+              "instruments": [
+                "SAXOPHONE"
+              ]
+            }
+          ],
+          "expected": "ALTO_SAXOPHONE"
+        },
+        {
+          "name": "nothing known",
+          "args": [
+            {}
+          ],
+          "expected": null
+        }
+      ]
     }
   }
 }

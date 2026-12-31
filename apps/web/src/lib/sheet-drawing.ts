@@ -8,6 +8,19 @@ export interface DrawnBar {
   notes: { at: number; left: number }[];
 }
 
+/** A chord symbol's name on the page, from its letters ("F#m7") and its bar's place in the file. */
+export type ChordName = (letters: string, bar: number) => string;
+
+/** Paper to draw on, in pixels, with what's above the music on the first page. */
+export interface SheetPaper {
+  width: number;
+  height: number;
+  margin: number;
+  title: string;
+  subtitle: string;
+  composer: string;
+}
+
 export interface SheetDrawing {
   /** Draws it again, as wide as its element is now. The bars by their place in the file. */
   draw(zoom: number): DrawnBar[];
@@ -18,16 +31,16 @@ export interface SheetDrawing {
  * library draws (OpenSheetMusicDisplay, loaded when a score is first opened:
  * issue #1043): what's played, and where the music is, never comes from it.
  */
-export async function openSheetDrawing(host: HTMLElement, musicXml: string): Promise<SheetDrawing> {
-  const { ChordSymbolEnum, OpenSheetMusicDisplay } = await import("opensheetmusicdisplay");
+export async function openSheetDrawing(host: HTMLElement, musicXml: string, { chordName, paper }: { chordName?: ChordName; paper?: SheetPaper } = {}): Promise<SheetDrawing> {
+  const { ChordSymbolContainer, ChordSymbolEnum, OpenSheetMusicDisplay } = await import("opensheetmusicdisplay");
   host.replaceChildren();
   const display = new OpenSheetMusicDisplay(host, {
     backend: "svg",
     autoResize: false,
-    // The page has the song's title and credits, and the voices' names.
-    drawTitle: false,
-    drawSubtitle: false,
-    drawComposer: false,
+    // The page has the song's title and credits, and the voices' names; paper is given them.
+    drawTitle: !!paper,
+    drawSubtitle: !!paper,
+    drawComposer: !!paper,
     drawLyricist: false,
     drawPartNames: false,
     drawCredits: false,
@@ -42,9 +55,24 @@ export async function openSheetDrawing(host: HTMLElement, musicXml: string): Pro
   // G6, as musicians write it, not Gmaj6.
   rules.setChordSymbolLabelText(ChordSymbolEnum.majorsixth, "6");
   await display.load(musicXml);
+  if (paper) {
+    display.setCustomPageFormat(paper.width, paper.height);
+    Object.assign(display.Sheet, { TitleString: paper.title, SubtitleString: paper.subtitle, ComposerString: paper.composer });
+  }
+  if (chordName) {
+    display.Sheet.SourceMeasures.forEach((measure, bar) => {
+      for (const chord of measure.VerticalSourceStaffEntryContainers.flatMap((at) => at.StaffEntries).flatMap((entry) => entry?.ChordContainers ?? [])) {
+        // Meant for numerals, and drawn as it is.
+        chord.NumeralText = chordName(ChordSymbolContainer.calculateChordText(chord, 0, null!), bar);
+      }
+    });
+    // Their labels were made as it loaded.
+    display.updateGraphic();
+  }
   return {
     draw(zoom) {
       display.zoom = zoom;
+      if (paper) rules.PageLeftMargin = rules.PageRightMargin = rules.PageTopMargin = rules.PageBottomMargin = paper.margin / (10 * zoom);
       display.render();
       const pixels = 10 * zoom;
       return display.GraphicSheet.MeasureList.map((staves): DrawnBar => {

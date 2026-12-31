@@ -1,5 +1,5 @@
-import { SHEET_INSTRUMENTS, fitVoices, nearestKey, parseKey, readSheetMusic, sheetMusicText, sheetClock, shownVoices, writeSheetMusic, type Attachment, type SheetInstrumentKey, type SheetMusic, type SheetVoice } from "@oneverse/core";
-import { Play, Repeat, SlidersHorizontal, Square, Volume2, VolumeX, X } from "lucide-react";
+import { SHEET_INSTRUMENTS, chartNotation, fitVoices, formatChord, formatKey, nearestKey, parseKey, readSheetMusic, sheetMusicText, sheetClock, sheetInstrumentOf, shownVoices, writeSheetMusic, type Attachment, type ChordNotationValue, type DiagramPlayer, type SheetInstrumentKey, type SheetMusic, type SheetVoice } from "@oneverse/core";
+import { Play, Printer, Repeat, SlidersHorizontal, Square, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -14,7 +14,8 @@ import { useBarsClock } from "#/lib/bars-clock";
 import { useFollowMusic } from "#/lib/follow-music";
 import { keepInView } from "#/lib/follow-view";
 import { sheetBeat, updateMetronome, useMetronome } from "#/lib/metronome-engine";
-import { openSheetDrawing, type DrawnBar, type SheetDrawing } from "#/lib/sheet-drawing";
+import { SheetPrint } from "#/components/sheet-print";
+import { openSheetDrawing, type ChordName, type DrawnBar, type SheetDrawing } from "#/lib/sheet-drawing";
 import { useSheetRecording, type SheetChart, type SheetRecording } from "#/lib/sheet-recording";
 import { useSheetPlayer, type SheetRange, type SheetTempo } from "#/lib/sheet-player";
 import { changeSheetChoices, changeSongSheet, useRegisterSheetView, useSheetChoices } from "#/lib/sheet-view";
@@ -28,6 +29,40 @@ function stepsTo(playedKey: string | null, fifths: number): number | null {
   if (!key) return null;
   const major = key.semitone + (key.minor ? 3 : 0);
   return nearestKey(major - 7 * fifths);
+}
+
+/** The sheet's chord symbols as the player reads chords; a number counts from the key its bar is in, a minor one's own note when the song is minor. */
+function chordNames(value: ChordNotationValue | undefined, written: string, minor: boolean): ChordName | undefined {
+  const notation = chartNotation(value);
+  if (notation === "english") return undefined;
+  const bars = notation === "solfege" ? [] : (readSheetMusic(written)?.score.bars ?? []);
+  return (chord, bar) => formatChord(chord, notation, formatKey({ semitone: (((7 * (bars[bar]?.fifths ?? 0) + (minor ? 9 : 0)) % 12) + 12) % 12, minor }));
+}
+
+export interface SheetMusicProps {
+  songVersionId: string;
+  /** What the metronome is started as, in a set the item. */
+  songId: string;
+  files: Attachment[];
+  open: (file: Attachment) => Promise<Uint8Array>;
+  /** The key it's played in here, as it sounds. */
+  playedKey: string | null;
+  /** A song without a key: the semitones it's moved by here. */
+  steps: number;
+  /** How much bigger than usual, the player's text size. */
+  size: number;
+  /** Its notes can be played, at this tempo (Practice); left out, they're only shown (Live). */
+  tempo?: SheetTempo;
+  /** The song's chart, whose sections say where a recording is. */
+  chart: SheetChart | null;
+  /** Its files: the ones playing say where each section starts. */
+  recordings: Attachment[];
+  /** How the player reads chords; letters when left out. */
+  notation?: ChordNotationValue;
+  /** Who reads it: their instrument's sheet until they choose one. */
+  player?: DiagramPlayer;
+  /** What a printed sheet says above the music; left out, it isn't printed from here (Live). */
+  print?: { title: string; credits: string | null };
 }
 
 /**
@@ -47,25 +82,10 @@ export function SheetMusicView({
   tempo,
   chart,
   recordings,
-}: {
-  songVersionId: string;
-  /** What the metronome is started as, in a set the item. */
-  songId: string;
-  files: Attachment[];
-  open: (file: Attachment) => Promise<Uint8Array>;
-  /** The key it's played in here, as it sounds. */
-  playedKey: string | null;
-  /** A song without a key: the semitones it's moved by here. */
-  steps: number;
-  /** How much bigger than usual, the player's text size. */
-  size: number;
-  /** Its notes can be played, at this tempo (Practice); left out, they're only shown (Live). */
-  tempo?: SheetTempo;
-  /** The song's chart, whose sections say where a recording is. */
-  chart: SheetChart | null;
-  /** Its files: the ones playing say where each section starts. */
-  recordings: Attachment[];
-}) {
+  notation,
+  player,
+  print,
+}: SheetMusicProps) {
   const { t } = useTranslation();
   useRegisterSheetView();
   const choices = useSheetChoices();
@@ -100,7 +120,7 @@ export function SheetMusicView({
           ))}
         </NativeSelect>
       ) : null}
-      {music === undefined ? <Opening name={file.filename} /> : music && music.score.voices.length ? <Score key={file.id} songVersionId={songVersionId} songId={songId} music={music} name={file.filename} playedKey={playedKey} moved={steps} size={size} tempo={tempo} chart={chart} recordings={recordings} /> : <p className="text-sm text-destructive">{t("sheetMusic.unreadable", { name: file.filename })}</p>}
+      {music === undefined ? <Opening name={file.filename} /> : music && music.score.voices.length ? <Score key={file.id} songVersionId={songVersionId} songId={songId} music={music} name={file.filename} playedKey={playedKey} moved={steps} size={size} tempo={tempo} chart={chart} recordings={recordings} notation={notation} reader={player} print={print} /> : <p className="text-sm text-destructive">{t("sheetMusic.unreadable", { name: file.filename })}</p>}
     </div>
   );
 }
@@ -115,9 +135,11 @@ function Opening({ name }: { name: string }) {
   );
 }
 
-function Score({ songVersionId, songId, music, name, playedKey, moved, size, tempo, chart, recordings }: { songVersionId: string; songId: string; music: SheetMusic; name: string; playedKey: string | null; moved: number; size: number; tempo?: SheetTempo; chart: SheetChart | null; recordings: Attachment[] }) {
+function Score({ songVersionId, songId, music, name, playedKey, moved, size, tempo, chart, recordings, notation, reader, print }: { music: SheetMusic; name: string; moved: number; reader?: DiagramPlayer } & Pick<SheetMusicProps, "songVersionId" | "songId" | "playedKey" | "size" | "tempo" | "chart" | "recordings" | "notation" | "print">) {
   const { t } = useTranslation();
-  const { instrument, staves, songs } = useSheetChoices();
+  const { instrument: picked, staves, songs } = useSheetChoices();
+  // Theirs until they choose; "Voices or piano" is a choice too.
+  const instrument = picked === undefined ? sheetInstrumentOf(reader ?? {}) : picked;
   const { voices: chosen, verse, volumes } = songs[songVersionId] ?? {};
   const { score } = music;
   const steps = stepsTo(playedKey, score.bars[0]!.fifths) ?? moved;
@@ -152,12 +174,15 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
   };
   const verseShown = verse === "sung" ? (score.verses[pass - 1] ?? score.verses[0]) : verse && score.verses.includes(verse) ? verse : null;
   const written = useMemo(() => writeSheetMusic(music, { voices: shown.map((voice) => voice.id), staves, steps, instrument, verse: verseShown }), [music, shown.map((voice) => voice.id).join(), staves, steps, instrument, verseShown]);
+  const minor = !!(playedKey && parseKey(playedKey)?.minor);
+  const chordName = useMemo(() => chordNames(notation, written, minor), [notation, written, minor]);
+  const [printing, setPrinting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     // Drawn beside the one shown, which stays until this one is ready.
     const page = document.createElement("div");
-    openSheetDrawing(page, written)
+    openSheetDrawing(page, written, { chordName })
       .then((opened) => {
         if (cancelled || !host.current) return;
         host.current.replaceChildren(page);
@@ -170,7 +195,7 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
     return () => {
       cancelled = true;
     };
-  }, [written]);
+  }, [written, chordName]);
 
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -236,8 +261,13 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
             })}
           </div>
         ) : null}
+        {print ? (
+          <Button type="button" variant="outline" size="icon" className="ml-auto size-8 pointer-coarse:size-10" aria-label={t("sheetMusic.print")} title={t("sheetMusic.print")} disabled={printing || failed} onClick={() => setPrinting(true)} data-testid="sheet-print">
+            <Printer />
+          </Button>
+        ) : null}
         <Popover>
-          <PopoverTrigger render={<Button type="button" variant="outline" size="sm" className="ml-auto pointer-coarse:h-10" data-testid="sheet-options" />}>
+          <PopoverTrigger render={<Button type="button" variant="outline" size="sm" className={cn("pointer-coarse:h-10", !print && "ml-auto")} data-testid="sheet-options" />}>
             <SlidersHorizontal />
             {instrument ? groupText(t, "sheetMusic.instruments", instrument) : t("sheetMusic.options")}
           </PopoverTrigger>
@@ -343,6 +373,21 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
         {light}
         <div ref={host} className="relative dark:invert" role="img" aria-label={t("sheetMusic.label", { name })} />
       </div>
+      {printing && print ? (
+        <SheetPrint
+          written={written}
+          chordName={chordName}
+          size={size}
+          title={print.title}
+          credits={print.credits}
+          // Whose part it is, on the paper: the instrument, and the voices when some are hidden.
+          part={[instrument && groupText(t, "sheetMusic.instruments", instrument), shown.length < score.voices.length && shown.map(voiceName).join(", ")].filter(Boolean).join(" · ")}
+          onDone={(drawn) => {
+            setPrinting(false);
+            if (!drawn) setFailed(true);
+          }}
+        />
+      ) : null}
     </>
   );
 }

@@ -40,7 +40,7 @@ import { deckColor, deckFileIds, deckListMarkers, deckSlideLines, deckSlideName,
 import { readSheetMusic } from "../sheet-music/read.js";
 import { sheetFollower, sheetSections, sheetStretches, type RecordingBeat } from "../sheet-music/follow.js";
 import { loopStretches, sheetClock, sheetLoop, sheetNotes, type SheetLoop } from "../sheet-music/play.js";
-import { fitVoices, writeSheetMusic, type SheetChoice } from "../sheet-music/arrange.js";
+import { fitVoices, sheetInstrumentOf, writeSheetMusic, type SheetChoice } from "../sheet-music/arrange.js";
 import { HYMN, HYMN_PASSES, TIED, TWO_VOICES, pass, signs } from "./sheets.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
@@ -4518,6 +4518,20 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "a tenor and a bass for a flute", args: [[{ id: "3", name: "Ténor", part: 2, voice: null, low: 50, high: 63 }, { id: "4", name: "Basse", part: 3, voice: null, low: 41, high: 60 }], { instrument: "FLUTE" }] },
           { name: "too wide for a horn in any octave", args: [[{ id: "1", name: "Piano", part: 0, voice: null, low: 36, high: 84 }], { instrument: "FRENCH_HORN" }] },
           { name: "no instrument", args: [[{ id: "1", name: null, part: 0, voice: null, low: 36, high: 84 }], { steps: 3 }] },
+        ],
+      },
+      sheetInstrumentOf: {
+        about: "The instrument someone's sheet is written for until they choose: from their places on the set's date, else what they play; null is as written.",
+        params: ["player"],
+        run: sheetInstrumentOf,
+        cases: [
+          { name: "what they play", args: [{ instruments: ["CLARINET"] }] },
+          { name: "their place on the date comes first", args: [{ places: ["TRUMPET"], instruments: ["PIANO", "TRUMPET"] }] },
+          { name: "at the piano that day", args: [{ places: ["PIANO"], instruments: ["FLUTE"] }] },
+          { name: "a place that isn't an instrument says nothing", args: [{ places: ["position:abc", "name:welcome"], instruments: ["VIOLA"] }] },
+          { name: "a pianist who also plays the flute", args: [{ instruments: ["FLUTE", "PIANO"] }] },
+          { name: "a saxophone that doesn't say which", args: [{ instruments: ["SAXOPHONE"] }] },
+          { name: "nothing known", args: [{}] },
         ],
       },
     },

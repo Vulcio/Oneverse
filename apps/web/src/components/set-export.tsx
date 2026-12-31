@@ -31,6 +31,7 @@ import { useMediaQuery } from "@oneverse/ui/hooks/use-media-query";
 import { cn } from "@oneverse/ui/lib/utils";
 import { renderPlayerChart } from "#/components/player-chart";
 import { downloadBlob } from "@oneverse/ui/lib/download";
+import { localPaper } from "#/lib/paper";
 import { collectSetExport, type ExportItem } from "#/lib/set-export/collect";
 import { setOwnerLabel, setItemTitle, setlistTitle } from "#/lib/setlists";
 import { groupText } from "@oneverse/ui/lib/texts";
@@ -42,12 +43,6 @@ const runningOrderStore = deviceFlag("songverse.setExport.runningOrder", true);
 const newPageStore = deviceFlag("songverse.setExport.newPage", true);
 // The chord names the PDF writes (issue #34): the player's own until changed here.
 const notationStore = deviceChoice<"own" | ChordNotationValue>("songverse.setExport.notation", "own", ["own", ...CHORD_NOTATIONS]);
-
-/** Letter where it's the usual paper (the Americas' Letter countries), A4 elsewhere. */
-function localPaper(): "a4" | "letter" {
-  const region = (globalThis.navigator?.language ?? "").split("-")[1]?.toUpperCase();
-  return region && ["US", "CA", "MX", "PH", "CL", "CO", "VE", "GT", "PR"].includes(region) ? "letter" : "a4";
-}
 
 /** Why an export failed; its code not loaded is said in words, not the browser's (issue #805). */
 function exportError(error: unknown, t: TFunction): string {

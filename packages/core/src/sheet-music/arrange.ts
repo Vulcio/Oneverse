@@ -1,3 +1,4 @@
+import { INSTRUMENTS } from "../constants/index.js";
 import { nearestKey, placed, soundsFrom, verseOf, voiceOf, writtenMidi, type PlacedElement, type SheetMusic, type SheetVoice } from "./read.js";
 import { childOf, childrenOf, make, numberOf, textOf, within, writeXml, type XmlElement } from "./xml.js";
 
@@ -26,6 +27,21 @@ export const SHEET_INSTRUMENTS = {
   TROMBONE: { above: 0, low: 40, high: 67, clef: ["F", 4] },
 } as const satisfies Record<string, SheetInstrument>;
 export type SheetInstrumentKey = keyof typeof SHEET_INSTRUMENTS;
+
+const isSheetInstrument = (key: string): key is SheetInstrumentKey => key in SHEET_INSTRUMENTS;
+
+/**
+ * The instrument someone's sheet is written for until they choose: what
+ * they're down for on the set's date, else what they play. Null, as written,
+ * as soon as one of those isn't among these instruments: a pianist who also
+ * plays the flute has both staves. A saxophone that doesn't say which is an alto.
+ */
+export function sheetInstrumentOf({ places, instruments }: { places?: readonly string[] | null; instruments?: readonly string[] | null }): SheetInstrumentKey | null {
+  // A place that isn't an instrument (a team's own position) says nothing.
+  const played = (places ?? []).filter((place) => (INSTRUMENTS as readonly string[]).includes(place));
+  const keys = (played.length ? played : (instruments ?? [])).map((key) => (key === "SAXOPHONE" ? "ALTO_SAXOPHONE" : key));
+  return keys.every(isSheetInstrument) ? (keys[0] ?? null) : null;
+}
 
 export interface SheetChoice {
   /** The voices shown, by id; null: all of them. */

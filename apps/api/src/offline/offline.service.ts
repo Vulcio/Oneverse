@@ -215,7 +215,7 @@ export class OfflineService {
     });
     const stamps = await this.notesStamps(current.map((row) => row.id));
     const entries = current.map((row) => ({ id: row.id, version: withNotes(songVersion(row.updatedAt, row.attachments), stamps.get(row.id)), audio: audio.has(row.id) }));
-    const viewerRow = await this.prisma.client.user.findUnique({ where: { id: user.id }, select: { chordNotation: true, capoDisplayMode: true, liveView: true, chordDiagrams: true, chordColors: true, leftHanded: true, guitarTuning: true, ukuleleTuning: true, pianoSmooth: true, pianoHands: true, pianoNoteNames: true, displaySettings: true } });
+    const viewerRow = await this.prisma.client.user.findUnique({ where: { id: user.id }, select: { chordNotation: true, capoDisplayMode: true, liveView: true, chordDiagrams: true, chordColors: true, leftHanded: true, guitarTuning: true, ukuleleTuning: true, pianoSmooth: true, pianoHands: true, pianoNoteNames: true, displaySettings: true, instruments: true } });
     const viewer = {
       chordNotation: viewerRow?.chordNotation ?? "LETTERS",
       capoDisplayMode: viewerRow?.capoDisplayMode ?? "SOUNDING",
@@ -230,6 +230,7 @@ export class OfflineService {
       pianoNoteNames: viewerRow?.pianoNoteNames ?? "card",
       // Each mode's, from the Display panel (issue #209).
       displaySettings: (viewerRow?.displaySettings ?? {}) as SavedDisplaySettings,
+      instruments: viewerRow?.instruments ?? [],
     };
 
     // Asked only whether anything changed (issue #121): the device's

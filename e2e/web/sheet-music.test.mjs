@@ -33,11 +33,11 @@ const admin = await user("Sheet admin");
 sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
 const me = await user("Sheet reader");
 const makeSong = (title) => api(me, "POST", "/song-versions", { title: `${title} ${stamp}`, language: "en", artists: ["Someone"], content: "[G]Happy [D]day\n", contentFormat: "CHORDPRO", key: "G", tempo: 200, timeSignature: "3/4" });
-const attach = async (songId, name, text) => {
+const attach = async (songId, name, text, owner = me) => {
   const form = new FormData();
   form.append("type", "MUSICXML");
   form.append("file", new Blob([text]), name);
-  const response = await fetch(`${API}/song-versions/${songId}/attachments`, { method: "POST", headers: { Authorization: `Bearer ${me.bearer}` }, body: form });
+  const response = await fetch(`${API}/song-versions/${songId}/attachments`, { method: "POST", headers: { Authorization: `Bearer ${owner.bearer}` }, body: form });
   if (!response.ok) throw new Error(`attach: ${response.status} ${await response.text()}`);
 };
 const song = await makeSong("Sheet hymn");
@@ -345,6 +345,69 @@ try {
     await page.getByTestId("live-view").waitFor();
     await lit(2, 2);
   });
+
+  // Someone who plays the trumpet and reads chords in solfège, on a device of their own.
+  const player = await user("Sheet trumpet");
+  await api(player, "PATCH", "/users/me", { instruments: ["TRUMPET"], chordNotation: "SOLFEGE" });
+  const theirs = await api(player, "POST", "/song-versions", { title: `Sheet for trumpet ${stamp}`, language: "en", artists: ["Someone"], content: "[G]Happy [D]day\n", contentFormat: "CHORDPRO", key: "G" });
+  await attach(theirs.id, "Hymn.musicxml", hymn, player);
+  const mine = page;
+
+  await step("someone who plays the trumpet has it written for one, with chords as they read them", async () => {
+    const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    // Its print dialog, opened and not closed.
+    await context.addInitScript(() => {
+      window.print = () => void (window.printed = (window.printed ?? 0) + 1);
+    });
+    page = await context.newPage();
+    page.on("pageerror", (error) => errors.push(error.message));
+    await signIn(page, player);
+    await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
+    await page.goto(`${WEB}/library/${theirs.id}`);
+    await chooseView(page, "sheet");
+    await drawn();
+    await page.getByTestId("sheet-options").getByText("Trumpet (B♭)").waitFor();
+    // In G, written in A for them.
+    await has("La");
+  });
+
+  await step("printed as shown: on paper, with its title, credits and instrument", async () => {
+    await page.getByTestId("sheet-print").click();
+    await page.waitForFunction(() => window.printed === 1);
+    const pages = page.getByTestId("sheet-print-pages");
+    const text = await pages.locator("svg text").allTextContents();
+    for (const words of [theirs.title, "Someone", "Trumpet (B♭)", "La"]) if (!text.some((one) => one.trim() === words)) throw new Error(`"${words}" isn't printed: ${text.join(" | ")}`);
+    const size = await pages.locator("svg").first().evaluate((svg) => [svg.width.baseVal.value, svg.height.baseVal.value].map(Math.round).join("x"));
+    // The browser speaks American English: Letter.
+    if (size !== "816x1056") throw new Error(`the page is ${size}`);
+    const drawnPages = await pages.locator("svg").count();
+    const pdf = await page.pdf({ path: `${SP}/sheet-music-print.pdf`, preferCSSPageSize: true });
+    const printed = pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length;
+    if (printed !== drawnPages) throw new Error(`${printed} pages printed, ${drawnPages} drawn`);
+    // Printed, as when the dialog closes: gone from the page.
+    await pages.waitFor({ state: "detached" });
+  });
+
+  await step("down for the piano on a set's date, they have the voices as written; chords as numbers count from its key", async () => {
+    const team = await api(player, "POST", "/teams", { name: `Sheet team ${stamp}` });
+    const date = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+    const event = await api(player, "POST", `/teams/${team.id}/events`, { title: "Sunday", date, timeZone: "UTC", withSet: true, startTime: "10:00", parts: [{ part: "PIANO", count: 1 }] });
+    await api(player, "POST", `/teams/${team.id}/events/${event.id}/dates/${date}/lineup`, { userId: player.id, part: "PIANO", accepted: true });
+    const { setlistId } = await api(player, "POST", `/teams/${team.id}/events/${event.id}/dates/${date}/set`);
+    const { items } = await api(player, "POST", `/setlists/${setlistId}/items`, { songVersionId: theirs.id, teamAccess: "share" });
+    await page.goto(`${WEB}/sets/${setlistId}/songs/${items[0].id}`);
+    await chooseView(page, "sheet");
+    await drawn();
+    await has("Sol");
+    await page.getByTestId("sheet-options").getByText("Options").waitFor();
+    await api(player, "PATCH", "/users/me", { chordNotation: "NASHVILLE" });
+    await page.goto(`${WEB}/library/${theirs.id}`);
+    await drawn();
+    // A bar is numbered too: the chord is the only other one.
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="sheet-page"] svg .osmd-chord-symbol')].some((chord) => chord.textContent.trim() === "1"));
+  });
+  await page.context().close();
+  page = mine;
 
   await step("a file that isn't a score says so", async () => {
     await page.goto(`${WEB}/library/${broken.id}`);

@@ -39,6 +39,9 @@ export interface ChartViewSettings {
   pianoNoteNames?: string;
   /** Each mode's display settings (issue #209). Missing from copies kept offline before then. */
   displaySettings?: Partial<Record<AppModeValue, DisplaySettings>>;
+  /** What they play, and their places on the set's date (issue #1055): see sheetInstrumentOf(). Left out by an older API or copy. */
+  instruments?: string[];
+  places?: string[];
 }
 
 /** How a player's diagrams are drawn (issue #207 phases 3 and 4): mirrored, in which tunings, and the piano's options. */
@@ -52,6 +55,9 @@ export interface DiagramPlayer {
   pianoHands?: string;
   /** Note names on the keys: "card" (default), "all" or "none". */
   pianoNoteNames?: string;
+  /** What they play, and in a set their places on its date: the instrument their sheet music is written for (issue #1055). */
+  instruments?: string[];
+  places?: string[];
 }
 
 /** An arrangement of a song, as listed (docs/arrangement-document-v2.md). */

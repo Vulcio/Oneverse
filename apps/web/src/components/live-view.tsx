@@ -798,7 +798,7 @@ function LiveSongSection({
         {pdf && song.reading ? (
           <PdfPages key={pdf.id} source={() => song.reading!.source(pdf)} name={pdf.filename} className="max-sm:-mx-4" />
         ) : sheet ? (
-          <SheetMusicView key={song.id} songVersionId={song.songVersionId!} songId={song.id} files={song.reading!.sheets} open={song.reading!.bytes} playedKey={chart?.key ?? null} steps={song.keyShift + extraSteps} size={display.textSize} chart={chart} recordings={song.reading!.files} />
+          <SheetMusicView key={song.id} songVersionId={song.songVersionId!} songId={song.id} files={song.reading!.sheets} open={song.reading!.bytes} playedKey={chart?.key ?? null} steps={song.keyShift + extraSteps} size={display.textSize} notation={display.chordNotation} player={song.player} chart={chart} recordings={song.reading!.files} />
         ) : chart && song.reading?.grid ? (
           // Its chords in bars (issue #238), following the music as the bars row does.
           <ChordGrid songId={song.id} chart={chart} document={song.notes?.document} chordColors={display.chordColors} barsPerRow={display.gridBarsPerRow} emptyText={t("sets.noChart")} />

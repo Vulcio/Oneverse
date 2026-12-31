@@ -218,6 +218,8 @@ export interface OfflineViewer {
   pianoNoteNames?: string;
   /** Each mode's display settings (issue #209); left out by an older copy. */
   displaySettings?: Partial<Record<AppModeValue, DisplaySettings>>;
+  /** What they play (issue #1055); left out by an older copy. */
+  instruments?: string[];
 }
 
 export async function offlineViewer(storage: OfflineStorage): Promise<OfflineViewer | undefined> {

@@ -976,23 +976,27 @@ export class SetlistsService {
       include: {
         ownerTeam: { select: { name: true } },
         ownerOrganization: { select: { name: true } },
-        eventDates: { select: { id: true }, take: 1 },
+        eventDates: { select: { id: true, eventId: true, date: true } },
         ownerUser: { select: { displayName: true } },
         items: { orderBy: { position: "asc" }, include: ITEM_INCLUDE },
       },
     });
-    const [readable, inViewersLibrary, viewer] = await Promise.all([
+    const [readable, inViewersLibrary, viewer, places] = await Promise.all([
       this.sets.readableItems(set, set.items.filter(hasSong)),
       this.sets.visibilityFor(user),
-      this.prisma.client.user.findUnique({ where: { id: user.id }, select: { chordNotation: true, capoDisplayMode: true, liveView: true, chordDiagrams: true, chordColors: true, leftHanded: true, guitarTuning: true, ukuleleTuning: true, pianoSmooth: true, pianoHands: true, pianoNoteNames: true, displaySettings: true } }),
+      this.prisma.client.user.findUnique({ where: { id: user.id }, select: { chordNotation: true, capoDisplayMode: true, liveView: true, chordDiagrams: true, chordColors: true, leftHanded: true, guitarTuning: true, ukuleleTuning: true, pianoSmooth: true, pianoHands: true, pianoNoteNames: true, displaySettings: true, instruments: true } }),
+      // What they're down for on its date: their sheet music is written for it (issue #1055).
+      set.eventDates.length
+        ? this.prisma.client.teamEventAssignment.findMany({ where: { userId: user.id, status: { not: "DECLINED" }, OR: set.eventDates.map(({ eventId, date }) => ({ eventId, date })) }, select: { partKey: true }, orderBy: { createdAt: "asc" } })
+        : [],
     ]);
-    return { access, set, readable, inViewersLibrary, viewer };
+    return { access, set, readable, inViewersLibrary, viewer, places: places.map((place) => place.partKey) };
   }
 
   /** One item's song view, from its set's context; `whole`: the songbook references, arrangements and preferences, when read for the whole set. */
   private async songViewIn(
     user: AuthenticatedUser,
-    { access, set, readable, inViewersLibrary, viewer }: Awaited<ReturnType<SetlistsService["songViewContext"]>>,
+    { access, set, readable, inViewersLibrary, viewer, places }: Awaited<ReturnType<SetlistsService["songViewContext"]>>,
     itemId: string,
     passages: PassageUse,
     whole?: { references: Map<string, string[]>; charts: Awaited<ReturnType<ArrangementsService["forCharts"]>> },
@@ -1067,6 +1071,8 @@ export class SetlistsService {
         pianoNoteNames: viewer?.pianoNoteNames ?? "card",
         // Each mode's, from the Display panel (issue #209).
         displaySettings: (viewer?.displaySettings ?? {}) as SavedDisplaySettings,
+        instruments: viewer?.instruments ?? [],
+        places,
       },
       inLibrary: !!song && inViewersLibrary(song),
       sharedBy: shown && item.sharedBy ? { id: item.sharedBy.id, displayName: item.sharedBy.displayName } : null,

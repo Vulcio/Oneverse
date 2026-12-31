@@ -9,9 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { Button } from "@oneverse/ui/components/button";
 import { apiClient } from "#/lib/api-client";
 import { changeDisplaySettings, stepChartSizes } from "#/lib/display-settings";
-import { SheetMusicView } from "#/components/sheet-music-view";
-import type { SheetTempo } from "#/lib/sheet-player";
-import type { SheetChart } from "#/lib/sheet-recording";
+import { SheetMusicView, type SheetMusicProps } from "#/components/sheet-music-view";
 import { useSheetMusicOpen } from "#/lib/sheet-view";
 import { useBarsOpen } from "#/lib/bars-open";
 import { setPdfFullScreen, setPdfReading, usePdfFullScreen, usePdfFullScreenWhile, usePdfReading } from "#/lib/pdf-full-screen";
@@ -302,7 +300,7 @@ export function ChartOrPdf({
   /** What a drummer needs (issue #107): its own sections and beat, so no sections bar over it. */
   drums?: ReactNode;
   /** Its sheet music (issue #1043): the key it's played in, or without one the semitones it's moved by, and what the metronome is started as. */
-  sheet: { playedKey: string | null; steps: number; songId: string; tempo: SheetTempo; chart: SheetChart | null };
+  sheet: Pick<SheetMusicProps, "playedKey" | "steps" | "songId" | "tempo" | "chart" | "player" | "print">;
   /** The sections bar (issue #416), over the chart, the grid and the words. */
   structure?: ReactNode;
   /** Its parts as lanes (issue #374), where the song has stems. */
@@ -348,7 +346,7 @@ export function ChartOrPdf({
       ) : shown ? (
         <PdfPages key={shown.id} source={() => reading.source(shown)} name={shown.filename} className="max-sm:-mx-(--gutter)" />
       ) : reading.sheet ? (
-        <SheetMusicView key={songVersionId} songVersionId={songVersionId} files={reading.sheets} open={reading.bytes} recordings={reading.files} size={display?.settings.textSize ?? 1} {...sheet} />
+        <SheetMusicView key={songVersionId} songVersionId={songVersionId} files={reading.sheets} open={reading.bytes} recordings={reading.files} size={display?.settings.textSize ?? 1} notation={display?.settings.chordNotation} {...sheet} />
       ) : reading.grid && grid ? (
         <>
           {structure}
