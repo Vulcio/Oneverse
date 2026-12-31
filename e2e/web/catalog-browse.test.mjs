@@ -4,6 +4,7 @@
 // the dock, without leaving the page), Start and the mark on what's already
 // a song in your songbooks.
 import { chromium } from "playwright";
+import sharp from "sharp";
 import { WEB, api, finish, signIn, sql, stepper, tag, user } from "../lib/harness.mjs";
 import { FAKE_YT } from "../lib/fake-youtube.mjs";
 
@@ -14,7 +15,7 @@ sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
 const reader = await user("Browse reader");
 const abbr = `BR${tag}`;
 const catalog = await api(admin, "POST", "/songbook-catalogs", { name: `Browse ${tag}`, abbreviation: abbr });
-await api(admin, "PATCH", `/songbook-catalogs/${catalog.id}`, { sections: [{ label: `${abbr}1`, start: 1, end: 9 }, { label: `${abbr}2`, start: 10, end: 99 }] });
+await api(admin, "PATCH", `/songbook-catalogs/${catalog.id}`, { sections: [{ label: `${abbr}1`, start: 1, end: 9 }, { label: `${abbr}2`, start: 10, end: null }] });
 await api(admin, "POST", `/songbook-catalogs/${catalog.id}/entries/import`, {
   content: [
     "Number,Title,Artist,Composer,Key,Tags,Reference,YouTube,Spotify,OriginalSong",
@@ -119,6 +120,55 @@ await step("an admin edits an entry from its details", async () => {
   await details.getByRole("link", { name: "Listen on Deezer" }).waitFor();
   const saved = (await api(admin, "GET", `/songbook-catalogs/${catalog.id}`)).entries.find((e) => e.entryCode === "2");
   if (saved.links.join() !== "https://www.deezer.com/track/3135556") throw new Error(JSON.stringify(saved.links));
+});
+
+await step("a volume added ends the one still growing, and is still there on coming back", async () => {
+  await page.goto(`${WEB}/songbook-catalogs`);
+  await page.waitForLoadState("networkidle");
+  const link = page.locator(`a[href$="/songbook-catalogs/${catalog.id}"]`);
+  await link.click();
+  const volumes = page.getByTestId("sections-editor");
+  await volumes.getByText("(10+)").waitFor();
+  await volumes.getByLabel("Label, e.g. JEM1").fill(`${abbr}3`);
+  await volumes.getByLabel("Start", { exact: true }).fill("50");
+  await volumes.getByRole("button", { name: "Add", exact: true }).click();
+  await volumes.getByText("(50+)").waitFor();
+  await volumes.getByText("(10–49)").waitFor();
+  // Without loading the site again: the page is drawn first from what it had.
+  await page.goBack();
+  await link.click();
+  await volumes.getByText("(50+)").waitFor();
+  await page.getByLabel("Volume", { exact: true }).selectOption(`${abbr}3`);
+});
+
+await step("a volume renamed, its range changed and a picture given, in one edit", async () => {
+  const volumes = page.getByTestId("sections-editor");
+  await page.getByLabel("Volume", { exact: true }).selectOption(`${abbr}3`);
+  await volumes.getByRole("button", { name: `Edit ${abbr}3` }).click();
+  const row = volumes.getByRole("listitem").nth(2);
+  await row.getByLabel("Start", { exact: true }).fill("20");
+  await row.getByRole("button", { name: "Save", exact: true }).click();
+  await volumes.getByText(/overlap/).waitFor();
+  await row.getByLabel("Label, e.g. JEM1").fill(`${abbr}III`);
+  await row.getByLabel("Start", { exact: true }).fill("60");
+  await row.getByLabel("End", { exact: true }).fill("80");
+  await row.getByTestId("section-image-input").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: await sharp({ create: { width: 300, height: 420, channels: 3, background: "#cc2222" } }).png().toBuffer() });
+  await row.getByTestId("section-image").waitFor();
+  await row.getByRole("button", { name: "Save", exact: true }).click();
+  await volumes.getByText("(60–80)").waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-testid="sections-editor"] li [data-testid="section-image"]')?.naturalWidth > 0);
+  // The list was filtered by the old name: every entry again, not none.
+  await entry("Amazing Grace").waitFor();
+
+  await volumes.getByRole("button", { name: `Edit ${abbr}III` }).click();
+  await row.getByLabel("Label, e.g. JEM1").fill("Not kept");
+  await page.keyboard.press("Escape");
+  await volumes.getByText(`${abbr}III`).waitFor();
+  await volumes.getByRole("button", { name: `Edit ${abbr}III` }).click();
+  await row.getByRole("button", { name: "Remove the picture" }).click();
+  await row.getByRole("button", { name: "Save", exact: true }).click();
+  await row.getByRole("button", { name: `Edit ${abbr}III` }).waitFor();
+  if (await volumes.locator("li [data-testid=section-image]").count()) throw new Error("the picture is still there");
 });
 
 await step("no page errors", async () => {

@@ -1,4 +1,4 @@
-import { ApiError, BULK_UPLOAD_EXTENSIONS, isNetworkError, isWorkingFile, isWorkingFolder, keptSongbook, onlineOrKept, type BulkUploadContentType, type BulkUploadFileMatch, type LanguageCode, type SongbookSection } from "@oneverse/core";
+import { ApiError, BULK_UPLOAD_EXTENSIONS, isNetworkError, isWorkingFile, isWorkingFolder, keptSongbook, onlineOrKept, sectionRange, type BulkUploadContentType, type BulkUploadFileMatch, type LanguageCode, type SongbookSection } from "@oneverse/core";
 import { cn } from "@oneverse/ui/lib/utils";
 import { droppedFiles } from "@oneverse/ui/lib/dropped-files";
 import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
@@ -107,9 +107,12 @@ function SongbookDetail() {
   const [askingTeam, setAskingTeam] = useState<{ title: string; team: string } | null>(null);
   // One's own song into an organisation's songbook (issue #620): listed there, or given to it.
   const [askingOrganization, setAskingOrganization] = useState<string | null>(null);
-  const [sectionFilter, setSectionFilter] = useState("");
+  const [pickedSection, setSectionFilter] = useState("");
 
-  const [sections, setSections] = useState<SongbookSection[]>(songbook.sections ?? []);
+  // Read as loaded, never a copy: a page come back to is drawn from what it had, then loaded again (issue #1066).
+  const sections = songbook.sections ?? [];
+  // One renamed or removed since isn't looked for any more.
+  const sectionFilter = sections.some((section) => section.label === pickedSection) ? pickedSection : "";
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const [materializingId, setMaterializingId] = useState<string | null>(null);
@@ -288,7 +291,7 @@ function SongbookDetail() {
 
   async function saveSections(next: SongbookSection[]) {
     await apiClient.updateSongbook(songbook.id, { sections: next });
-    setSections(next);
+    await router.invalidate();
   }
 
   return (
@@ -461,14 +464,20 @@ function SongbookDetail() {
             />
           ) : null}
           {isNumbered ? (
-            <SectionsEditor sections={sections} canEdit={canEdit} onSave={saveSections}>
+            <SectionsEditor
+              sections={sections}
+              canEdit={canEdit}
+              description={songbook.followsCatalogSections ? t("songbooks.followsCatalogSections") : undefined}
+              onUploadImage={async (file) => (await apiClient.uploadSectionImage("songbooks", songbook.id, file, file.name)).image}
+              onSave={saveSections}
+            >
               {canEdit && songbook.catalogSections?.length ? (
-                // The catalogue's printed volumes differ: offered, never applied silently (issue #55).
+                // The catalogue's printed volumes differ: offered, as this songbook has its own (issue #55).
                 <div className="flex flex-wrap items-center gap-3 rounded-md bg-muted px-3 py-2 text-sm">
                   <span className="text-muted-foreground">
-                    {t("songbooks.catalogSections", { sections: songbook.catalogSections.map((section) => `${section.label} (${section.start}–${section.end})`).join(", ") })}
+                    {t("songbooks.catalogSections", { sections: songbook.catalogSections.map((section) => `${section.label} (${sectionRange(section)})`).join(", ") })}
                   </span>
-                  <Button variant="outline" size="sm" onClick={() => void saveSections(songbook.catalogSections!).then(() => router.invalidate())}>
+                  <Button variant="outline" size="sm" onClick={() => void saveSections(songbook.catalogSections!)}>
                     {t("songbooks.useCatalogSections")}
                   </Button>
                 </div>
@@ -530,7 +539,7 @@ function SongbookDetail() {
               songbookId={songbook.id}
               rows={visibleRows}
               numbered={isNumbered}
-              hasSections={isNumbered && sections.length > 0}
+              sections={isNumbered ? sections : []}
               canEdit={canEdit}
               onRemove={(entryId) => void removeEntry(entryId)}
               filter={

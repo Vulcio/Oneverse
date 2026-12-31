@@ -29,7 +29,7 @@ export const UpdateSongbookSchema = z.strictObject({
   language,
   publisher: optional(z.string().max(300)),
   year: optional(z.number().int()),
-  sections: optional(sections).describe("NUMBERED songbooks only - ordered list of {label, start, end} number ranges"),
+  sections: optional(sections).describe("NUMBERED songbooks only - ordered list of {label, start, end, image} number ranges, image the key of a picture sent to section-images; end null (or left out) for the one still growing"),
   color: z.enum(ENTITY_COLORS).nullable().optional().describe("Its colour (issue #161); null: one derived from its name"),
 });
 export type UpdateSongbookRequest = z.input<typeof UpdateSongbookSchema>;
@@ -112,7 +112,7 @@ export const UpdateCatalogSchema = z.strictObject({
   ...catalogFields,
   licensed: optional(z.boolean()),
   sections: optional(sections).describe(
-    'The printed volumes: an ordered list of {label, start, end} number ranges ("JEM1": 1-371...). Copied into songbooks imported from the catalogue.',
+    'The printed volumes: an ordered list of {label, start, end, image} number ranges, image the key of a picture sent to section-images ("JEM1": 1-371...), end null (or left out) for the one still growing. Copied into songbooks imported from the catalogue.',
   ),
 });
 

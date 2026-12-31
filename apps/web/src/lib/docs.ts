@@ -11,6 +11,8 @@ const PAGES: [RegExp, string][] = [
   [/^\/library\/artists/, "library"],
   [/^\/library\/tags/, "library"],
   [/^\/library\/progressions/, "library"],
+  // How often songs are sung (issue #1077).
+  [/^\/library\/statistics/, "library"],
   [/^\/library\/songs/, "library"],
   // The bin (issue #340).
   [/^\/library\/bin/, "library"],

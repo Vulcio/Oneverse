@@ -24,7 +24,10 @@ import type { CreateSongbookDto } from "./dto/create-songbook.dto.js";
 import type { ImportSongbookFromCatalogDto } from "./dto/import-songbook-from-catalog.dto.js";
 import type { UpdateSongbookDto } from "./dto/update-songbook.dto.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
+import { SungService } from "../plays/sung.service.js";
 import { SongOwnershipService } from "../setlists/song-ownership.service.js";
+import { SectionImagesService } from "../section-images/section-images.service.js";
+import { SECTIONS_SELECT, sameSections, sectionsOf } from "./songbook-volumes.js";
 
 const DETAIL_INCLUDE = {
   entries: {
@@ -32,6 +35,7 @@ const DETAIL_INCLUDE = {
     where: { songVersion: { deletedAt: null } },
     include: { songVersion: { select: { title: true } } },
   },
+  sourceCatalog: { select: { sections: true } },
   // An organisation's songbook (issue #620): whose it is, and the teams that edit it.
   ownerOrganization: { select: { id: true, name: true } },
   editorTeams: { select: { team: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
@@ -46,8 +50,8 @@ function byEntryCode(a: { entryCode: string | null; createdAt: Date }, b: { entr
 }
 
 function toDetail(songbook: SongbookWithEntries) {
-  const { entries, ownerOrganization, editorTeams, ...rest } = songbook;
-  const sections = (songbook.sections as SongbookSection[] | null) ?? null;
+  const { entries, ownerOrganization, editorTeams, sourceCatalog, ...rest } = songbook;
+  const sections = sectionsOf({ sections: songbook.sections, sourceCatalog });
   return {
     ...rest,
     organization: ownerOrganization,
@@ -85,6 +89,8 @@ export class SongbooksService {
     private readonly storage: StorageService,
     private readonly sets: SetlistAccessService,
     private readonly ownership: SongOwnershipService,
+    private readonly sectionImages: SectionImagesService,
+    private readonly sung: SungService,
   ) {}
 
   /**
@@ -99,7 +105,8 @@ export class SongbooksService {
     const references = songbookReferences(query);
     if (references.length === 0) return [];
     // Only songs that can go in that set, for its Add songs (issue #328).
-    const songsWhere = async () => (addableTo ? this.sets.pickableWhere(user, await this.sets.findEditablePart(user, addableTo)) : this.access.songsVisibleTo(user));
+    const part = addableTo ? await this.sets.findEditablePart(user, addableTo) : null;
+    const songsWhere = () => (part ? this.sets.pickableWhere(user, part) : this.access.songsVisibleTo(user));
     const [books, songs] = await Promise.all([this.access.songbooksVisibleTo(user), songsWhere()]);
     // The numbers asked for, and (from two digits) the ones containing their digits (issue #213).
     const exact = references.flatMap((reference) => [...new Set([reference.code, normalizeEntryCode(reference.code)])].map((code) => ({ entryCode: { equals: code, mode: "insensitive" as const } })));
@@ -108,21 +115,25 @@ export class SongbooksService {
       where: { AND: [{ songbook: books }, { songVersion: songs }, { OR: [...exact, ...partial] }] },
       select: {
         entryCode: true,
-        songbook: { select: { id: true, name: true, abbreviation: true, sections: true } },
-        songVersion: { select: { id: true, title: true } },
+        songbook: { select: { id: true, name: true, abbreviation: true, ...SECTIONS_SELECT } },
+        songVersion: { select: { id: true, title: true, workId: true } },
       },
       take: 2000,
     });
     const limits = more ? { exact: 50, prefix: 100, contains: 100 } : SONGBOOK_HIT_LIMITS;
-    return limitSongbookHits(rankSongbookHits(query, rows), limits).map((row) => ({
+    const hits = limitSongbookHits(rankSongbookHits(query, rows), limits);
+    // How often the set's team or organisation sang each (issue #1077).
+    const sung = part ? await this.sung.countsFor(this.sung.ownerOf(part.set), hits.map((row) => row.songVersion.workId)) : null;
+    return hits.map((row) => ({
       songbookId: row.songbook.id,
       songbookName: row.songbook.name,
       abbreviation: row.songbook.abbreviation,
       entryCode: row.entryCode!,
-      sectionLabel: computeSectionLabel(row.entryCode, row.songbook.sections as SongbookSection[] | null),
+      sectionLabel: computeSectionLabel(row.entryCode, sectionsOf(row.songbook)),
       songVersionId: row.songVersion.id,
       title: row.songVersion.title,
       match: row.match,
+      ...(sung && { sung: sung(row.songVersion.workId) }),
     }));
   }
 
@@ -132,14 +143,14 @@ export class SongbooksService {
         where: await this.access.songbooksVisibleTo(user),
         orderBy: { name: "asc" },
         // How many songs, for the sidebar: not those in the bin, as its page.
-        include: { _count: { select: { entries: { where: { songVersion: { deletedAt: null } } } } } },
+        include: { sourceCatalog: { select: { sections: true } }, _count: { select: { entries: { where: { songVersion: { deletedAt: null } } } } } },
       }),
       this.accessChecker(user),
       // Theirs to leave, from its menu in the list (issue #942).
       this.prisma.client.songbookShare.findMany({ where: { userId: user.id }, select: { songbookId: true } }),
     ]);
     const sharedWithMe = new Set(shares.map((share) => share.songbookId));
-    return songbooks.map(({ _count, ...songbook }) => ({ ...songbook, access: accessOf(songbook), sharedWithMe: sharedWithMe.has(songbook.id), songCount: _count.entries }));
+    return songbooks.map(({ _count, sourceCatalog, ...songbook }) => ({ ...songbook, sections: sectionsOf({ ...songbook, sourceCatalog }), access: accessOf(songbook), sharedWithMe: sharedWithMe.has(songbook.id), songCount: _count.entries }));
   }
 
   /**
@@ -237,19 +248,16 @@ export class SongbooksService {
         .map((entry) => ({ catalogEntryId: entry.id, entryCode: entry.entryCode, title: entry.title }));
     }
 
-    // The catalogue's printed volumes, when they differ from the songbook's:
-    // offered ("Use the catalogue's volumes"), never applied silently (issue #55).
-    let catalogSections: SongbookSection[] | null = null;
-    if (songbook.sourceCatalogId) {
-      const catalog = await this.prisma.client.songbookCatalog.findUnique({ where: { id: songbook.sourceCatalogId }, select: { sections: true } });
-      const sections = (catalog?.sections as SongbookSection[] | null) ?? null;
-      const key = (list: SongbookSection[] | null) => JSON.stringify((list ?? []).map(({ label, start, end }) => [label, start, end]));
-      if (sections?.length && key(sections) !== key(songbook.sections as SongbookSection[] | null)) catalogSections = sections;
-    }
+    // A songbook with no sections of its own follows its catalogue's printed volumes
+    // (issue #1069); one with its own is offered them when they differ (issue #55).
+    const printed = sectionsOf({ sections: null, sourceCatalog: songbook.sourceCatalog });
+    const own = sectionsOf({ sections: songbook.sections, sourceCatalog: null });
+    const catalogSections = printed && own && !sameSections(printed, own) ? printed : null;
+    const followsCatalogSections = !!printed && !own;
 
     // Shared with them themselves (not only through a team): theirs to leave (issue #211).
     const sharedWithMe = (await this.prisma.client.songbookShare.count({ where: { songbookId, userId: user.id } })) > 0;
-    return { ...toDetail(songbook), pendingEntries, catalogSections, access: (await this.accessChecker(user))(songbook), sharedWithMe };
+    return { ...toDetail(songbook), pendingEntries, catalogSections, followsCatalogSections, access: (await this.accessChecker(user))(songbook), sharedWithMe };
   }
 
   /**
@@ -261,7 +269,7 @@ export class SongbooksService {
   async songs(user: AuthenticatedUser, songbookId: string) {
     const songbook = await this.prisma.client.songbook.findUnique({
       where: { id: songbookId },
-      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, entries: { where: { songVersion: { deletedAt: null } }, select: { songVersionId: true } } },
+      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, entries: { where: { songVersion: { deletedAt: null } }, select: { songVersionId: true } } },
     });
     if (!songbook) throw new NotFoundException("Songbook not found");
     await this.assertVisible(user, songbook);
@@ -309,7 +317,7 @@ export class SongbooksService {
 
   private async assertVisible(
     user: AuthenticatedUser,
-    songbook: { ownerScope: string; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId?: string | null },
+    songbook: { id: string; ownerScope: string; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId?: string | null },
   ): Promise<void> {
     if (!(await this.access.canSeeSongbook(user, songbook))) throw new ForbiddenException("Not visible to you");
   }
@@ -379,8 +387,7 @@ export class SongbooksService {
         abbreviation: catalog.abbreviation,
         language: catalog.language,
         publisher: catalog.publisher,
-        // The printed volumes, which the songbook can still adjust (issue #55).
-        sections: catalog.sections ?? Prisma.JsonNull,
+        // No sections of its own: it follows the catalogue's (issue #1069).
         sourceCatalogId: catalog.id,
         ...owner,
       },
@@ -394,7 +401,7 @@ export class SongbooksService {
    * chords themselves - the catalog never carries copyrighted content.
    */
   async materializeEntry(songbookId: string, catalogEntryId: string) {
-    const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId } });
+    const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId }, include: { sourceCatalog: { select: { sections: true } } } });
     if (!songbook) throw new NotFoundException("Songbook not found");
     if (!songbook.sourceCatalogId) {
       throw new BadRequestException("This songbook was not imported from a catalog");
@@ -429,7 +436,7 @@ export class SongbooksService {
       songVersionId: entry.songVersionId,
       entryCode: entry.entryCode,
       songVersionTitle: version.title,
-      sectionLabel: computeSectionLabel(entry.entryCode, songbook.sections as SongbookSection[] | null),
+      sectionLabel: computeSectionLabel(entry.entryCode, sectionsOf(songbook)),
     };
   }
 
@@ -529,25 +536,32 @@ export class SongbooksService {
     return found?.songVersion ?? null;
   }
 
-  update(songbookId: string, dto: UpdateSongbookDto): Promise<Prisma.SongbookGetPayload<object>> {
-    let sections: Prisma.InputJsonValue | typeof Prisma.JsonNull | undefined;
-    if (dto.sections !== undefined) {
-      try {
-        sections = validateSongbookSections(dto.sections) as unknown as Prisma.InputJsonValue;
-      } catch (error) {
-        throw new BadRequestException(error instanceof Error ? error.message : String(error));
-      }
+  async update(songbookId: string, dto: UpdateSongbookDto): Promise<Prisma.SongbookGetPayload<object>> {
+    if (dto.sections === undefined) return this.prisma.client.songbook.update({ where: { id: songbookId }, data: { ...dto, sections: undefined } });
+    let given: SongbookSection[];
+    try {
+      given = validateSongbookSections(dto.sections);
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : String(error));
     }
-
-    return this.prisma.client.songbook.update({
-      where: { id: songbookId },
-      data: { ...dto, sections },
+    const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId }, select: { ...SECTIONS_SELECT, sourceCatalogId: true } });
+    if (!songbook) throw new NotFoundException("Songbook not found");
+    // None, or the catalogue's as they are: none of its own, so it goes on following them (issue #1069).
+    const own = sameSections(given, sectionsOf({ sections: null, sourceCatalog: songbook.sourceCatalog })) ? [] : given;
+    const saved = await this.prisma.client.$transaction(async (tx) => {
+      await this.sectionImages.claim(tx, { songbookId }, own, songbook.sourceCatalogId);
+      return tx.songbook.update({
+        where: { id: songbookId },
+        data: { ...dto, sections: own.length > 0 ? (own as unknown as Prisma.InputJsonValue) : Prisma.JsonNull },
+      });
     });
+    await this.sectionImages.prune({ songbookId }, own);
+    return saved;
   }
 
   async remove(songbookId: string): Promise<void> {
-    const { avatarStorageKey } = await this.prisma.client.songbook.delete({ where: { id: songbookId }, select: { avatarStorageKey: true } });
-    if (avatarStorageKey) await this.storage.deleteUnreferenced([avatarStorageKey]);
+    const { avatarStorageKey, sectionImages } = await this.prisma.client.songbook.delete({ where: { id: songbookId }, select: { avatarStorageKey: true, sectionImages: { select: { storageKey: true } } } });
+    await this.storage.deleteUnreferenced([...(avatarStorageKey ? [avatarStorageKey] : []), ...sectionImages.map((image) => image.storageKey)]);
   }
 
   async addEntry(user: AuthenticatedUser, songbookId: string, dto: AddSongbookEntryDto) {
@@ -555,7 +569,7 @@ export class SongbooksService {
     await this.access.assertCanSeeSong(user, dto.songVersionId);
     const songbook = await this.prisma.client.songbook.findUnique({
       where: { id: songbookId },
-      select: { kind: true, sections: true, ownerTeamId: true, ownerOrganizationId: true },
+      select: { kind: true, ...SECTIONS_SELECT, ownerTeamId: true, ownerOrganizationId: true },
     });
     if (!songbook) throw new NotFoundException("Songbook not found");
     if (songbook.ownerTeamId) await this.forTeam(user, songbook.ownerTeamId, dto.songVersionId, dto.teamAccess);
@@ -589,7 +603,7 @@ export class SongbooksService {
       songVersionId: entry.songVersionId,
       entryCode: entry.entryCode,
       songVersionTitle: songVersion.title,
-      sectionLabel: computeSectionLabel(entry.entryCode, songbook.sections as SongbookSection[] | null),
+      sectionLabel: computeSectionLabel(entry.entryCode, sectionsOf(songbook)),
     };
   }
 

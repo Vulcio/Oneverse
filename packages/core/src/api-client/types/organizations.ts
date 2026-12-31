@@ -132,9 +132,13 @@ export interface OrganizationTeam {
 export interface OrganizationSongbookAccess {
   /** The viewer is one of its admins: they say who reads each, and answer the asks. */
   manages: boolean;
+  /** The one songs made for the organisation go in (issue #1081). */
+  defaultSongbookId: string | null;
   songbooks: {
     id: string;
     name: string;
+    /** Started from a catalogue: its numbers are the printed book's, so it can't be the default. */
+    fromCatalog: boolean;
     readers: SongbookReaders;
     /** The teams of it the viewer runs: what each has of it, and its ask. */
     teams: {

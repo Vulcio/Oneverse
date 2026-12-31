@@ -458,9 +458,11 @@ export class OrganizationsService {
 
   async update(viewer: Viewer, organizationId: string, dto: UpdateOrganizationDto) {
     await this.assertAdmin(viewer, organizationId);
+    if (dto.defaultSongbookId) await this.assertDefaultSongbook(organizationId, dto.defaultSongbookId);
     await this.prisma.client.organization.update({
       where: { id: organizationId },
       data: {
+        ...(dto.defaultSongbookId !== undefined && { defaultSongbookId: dto.defaultSongbookId }),
         ...(dto.name !== undefined && { name: dto.name }),
         ...(dto.description !== undefined && { description: dto.description }),
         ...(dto.color !== undefined && { color: dto.color }),
@@ -483,6 +485,14 @@ export class OrganizationsService {
       },
     });
     return this.findOne(viewer, organizationId);
+  }
+
+  /** What can be its default songbook (issue #1081): its own, read by everyone in it, its numbers not a printed book's. */
+  private async assertDefaultSongbook(organizationId: string, songbookId: string): Promise<void> {
+    const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId }, select: { ownerOrganizationId: true, readers: true, sourceCatalogId: true } });
+    if (songbook?.ownerOrganizationId !== organizationId) throw new BadRequestException(["defaultSongbookId must be one of the organisation's songbooks"]);
+    if (songbook.readers !== "ORGANIZATION") throw new BadRequestException(["defaultSongbookId must be a songbook everyone in the organisation reads"]);
+    if (songbook.sourceCatalogId) throw new BadRequestException(["defaultSongbookId can't be a songbook started from a catalogue: its numbers are the printed book's"]);
   }
 
   /** Its teams stay, on their own again (onDelete: SetNull); its memberships and links go with it. */

@@ -47,6 +47,7 @@ import { Route as ProtectedLibraryNewRouteImport } from './routes/_protected/lib
 import { Route as ProtectedLibraryProgressionsRouteImport } from './routes/_protected/library/progressions'
 import { Route as ProtectedLibraryRequestsRouteImport } from './routes/_protected/library/requests'
 import { Route as ProtectedLibrarySongsRouteImport } from './routes/_protected/library/songs'
+import { Route as ProtectedLibraryStatisticsRouteImport } from './routes/_protected/library/statistics'
 import { Route as ProtectedLibraryTagsRouteImport } from './routes/_protected/library/tags'
 import { Route as ProtectedOrganizationsIndexRouteImport } from './routes/_protected/organizations/index'
 import { Route as ProtectedOrganizationsOrganizationIdRouteImport } from './routes/_protected/organizations/$organizationId'
@@ -271,6 +272,12 @@ const ProtectedLibrarySongsRoute = ProtectedLibrarySongsRouteImport.update({
   path: '/library/songs',
   getParentRoute: () => ProtectedRoute,
 } as any)
+const ProtectedLibraryStatisticsRoute =
+  ProtectedLibraryStatisticsRouteImport.update({
+    id: '/library/statistics',
+    path: '/library/statistics',
+    getParentRoute: () => ProtectedRoute,
+  } as any)
 const ProtectedLibraryTagsRoute = ProtectedLibraryTagsRouteImport.update({
   id: '/library/tags',
   path: '/library/tags',
@@ -482,6 +489,7 @@ export interface FileRoutesByFullPath {
   '/library/progressions': typeof ProtectedLibraryProgressionsRoute
   '/library/requests': typeof ProtectedLibraryRequestsRoute
   '/library/songs': typeof ProtectedLibrarySongsRoute
+  '/library/statistics': typeof ProtectedLibraryStatisticsRoute
   '/library/tags': typeof ProtectedLibraryTagsRoute
   '/organizations/$organizationId': typeof ProtectedOrganizationsOrganizationIdRoute
   '/review/$submissionId': typeof ProtectedReviewSubmissionIdRoute
@@ -551,6 +559,7 @@ export interface FileRoutesByTo {
   '/library/progressions': typeof ProtectedLibraryProgressionsRoute
   '/library/requests': typeof ProtectedLibraryRequestsRoute
   '/library/songs': typeof ProtectedLibrarySongsRoute
+  '/library/statistics': typeof ProtectedLibraryStatisticsRoute
   '/library/tags': typeof ProtectedLibraryTagsRoute
   '/organizations/$organizationId': typeof ProtectedOrganizationsOrganizationIdRoute
   '/review/$submissionId': typeof ProtectedReviewSubmissionIdRoute
@@ -623,6 +632,7 @@ export interface FileRoutesById {
   '/_protected/library/progressions': typeof ProtectedLibraryProgressionsRoute
   '/_protected/library/requests': typeof ProtectedLibraryRequestsRoute
   '/_protected/library/songs': typeof ProtectedLibrarySongsRoute
+  '/_protected/library/statistics': typeof ProtectedLibraryStatisticsRoute
   '/_protected/library/tags': typeof ProtectedLibraryTagsRoute
   '/_protected/organizations/$organizationId': typeof ProtectedOrganizationsOrganizationIdRoute
   '/_protected/review/$submissionId': typeof ProtectedReviewSubmissionIdRoute
@@ -695,6 +705,7 @@ export interface FileRouteTypes {
     | '/library/progressions'
     | '/library/requests'
     | '/library/songs'
+    | '/library/statistics'
     | '/library/tags'
     | '/organizations/$organizationId'
     | '/review/$submissionId'
@@ -764,6 +775,7 @@ export interface FileRouteTypes {
     | '/library/progressions'
     | '/library/requests'
     | '/library/songs'
+    | '/library/statistics'
     | '/library/tags'
     | '/organizations/$organizationId'
     | '/review/$submissionId'
@@ -835,6 +847,7 @@ export interface FileRouteTypes {
     | '/_protected/library/progressions'
     | '/_protected/library/requests'
     | '/_protected/library/songs'
+    | '/_protected/library/statistics'
     | '/_protected/library/tags'
     | '/_protected/organizations/$organizationId'
     | '/_protected/review/$submissionId'
@@ -1155,6 +1168,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedLibrarySongsRouteImport
       parentRoute: typeof ProtectedRoute
     }
+    '/_protected/library/statistics': {
+      id: '/_protected/library/statistics'
+      path: '/library/statistics'
+      fullPath: '/library/statistics'
+      preLoaderRoute: typeof ProtectedLibraryStatisticsRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
     '/_protected/library/tags': {
       id: '/_protected/library/tags'
       path: '/library/tags'
@@ -1415,6 +1435,7 @@ interface ProtectedRouteChildren {
   ProtectedLibraryProgressionsRoute: typeof ProtectedLibraryProgressionsRoute
   ProtectedLibraryRequestsRoute: typeof ProtectedLibraryRequestsRoute
   ProtectedLibrarySongsRoute: typeof ProtectedLibrarySongsRoute
+  ProtectedLibraryStatisticsRoute: typeof ProtectedLibraryStatisticsRoute
   ProtectedLibraryTagsRoute: typeof ProtectedLibraryTagsRoute
   ProtectedOrganizationsOrganizationIdRoute: typeof ProtectedOrganizationsOrganizationIdRoute
   ProtectedSeriesSeriesIdRoute: typeof ProtectedSeriesSeriesIdRoute
@@ -1469,6 +1490,7 @@ const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedLibraryProgressionsRoute: ProtectedLibraryProgressionsRoute,
   ProtectedLibraryRequestsRoute: ProtectedLibraryRequestsRoute,
   ProtectedLibrarySongsRoute: ProtectedLibrarySongsRoute,
+  ProtectedLibraryStatisticsRoute: ProtectedLibraryStatisticsRoute,
   ProtectedLibraryTagsRoute: ProtectedLibraryTagsRoute,
   ProtectedOrganizationsOrganizationIdRoute:
     ProtectedOrganizationsOrganizationIdRoute,

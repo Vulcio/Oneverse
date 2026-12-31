@@ -59,6 +59,13 @@ export class ImageService {
     return { body, contentType: "image/webp" };
   }
 
+  /** A section's picture (issue #1075), a book's cover say: whole, at most 800 pixels on its longest side, as WebP; metadata stripped. */
+  async normalizeCover(input: Buffer): Promise<ProcessedImage> {
+    await this.orientedSize(input);
+    const body = await this.pipeline(input).resize({ width: ARTWORK_MAX_SIZE, height: ARTWORK_MAX_SIZE, fit: "inside", withoutEnlargement: true }).webp({ quality: 85 }).toBuffer();
+    return { body, contentType: "image/webp" };
+  }
+
   /** An event's picture (issue #947): whole, at most 1920 pixels on its longest side, as WebP; metadata stripped. */
   async normalizePicture(input: Buffer): Promise<ProcessedImage> {
     await this.orientedSize(input);

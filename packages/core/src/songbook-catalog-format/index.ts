@@ -13,7 +13,7 @@
  * - Rows are matched to existing entries by Number.
  */
 
-import { validateSongbookSections, type SongbookSection } from "../songbook-sections/index.js";
+import { sectionsWithoutImages, validateSongbookSections, type SongbookSection } from "../songbook-sections/index.js";
 import { readReferenceLink } from "../streaming-links/reference.js";
 
 export type CatalogFieldKind = "text" | "int" | "list" | "duration" | "links";
@@ -552,7 +552,7 @@ function readDetails(input: Record<string, unknown>, result: ParsedCatalogFile):
   }
   if (input.sections !== undefined && input.sections !== null) {
     try {
-      details.sections = validateSongbookSections(input.sections);
+      details.sections = sectionsWithoutImages(validateSongbookSections(input.sections));
     } catch (error) {
       result.problems.push({ row: null, message: `catalog.sections: ${error instanceof Error ? error.message : String(error)}` });
     }
@@ -564,7 +564,7 @@ export function serializeCatalogJson(details: Required<CatalogDetailsInput>, ent
   const file = {
     format: CATALOG_JSON_FORMAT,
     version: CATALOG_JSON_VERSION,
-    catalog: { ...Object.fromEntries(CATALOG_DETAIL_KEYS.map((key) => [key, details[key]])), sections: details.sections ?? [] },
+    catalog: { ...Object.fromEntries(CATALOG_DETAIL_KEYS.map((key) => [key, details[key]])), sections: sectionsWithoutImages(details.sections ?? []) },
     entries: entries.map((entry) => Object.fromEntries(CATALOG_ENTRY_FIELDS.map((field) => [field.jsonKey, entry[field.key]]))),
   };
   return `${JSON.stringify(file, null, 2)}\n`;
@@ -622,6 +622,13 @@ export function splitNames(text: string | null | undefined): string[] {
 export function normalizeEntryCode(code: string): string {
   const trimmed = code.trim();
   return /^\d+$/.test(trimmed) ? trimmed.replace(/^0+(?=\d)/, "") : trimmed;
+}
+
+/** The number after a songbook's highest (issue #1081): "12a" counts as 12, "A-17" doesn't count; 1 when none does. */
+export function nextEntryCode(codes: Iterable<string | null>): string {
+  let highest = 0;
+  for (const code of codes) highest = Math.max(highest, Number(/^\d{1,9}(?!\d)/.exec(code ?? "")?.[0] ?? 0));
+  return String(highest + 1);
 }
 
 /** Entry numbers in reading order: 2 before 10, "12a" after "12". */

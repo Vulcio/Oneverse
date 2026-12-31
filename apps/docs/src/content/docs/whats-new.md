@@ -49,6 +49,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Sets and planning
 
+- How often songs are sung: adding to a team's or an organisation's set starts with the songs sung most, each song says how often and when it was last sung, and one never sung is marked **New**. Filters find those not sung lately or never. A song's page shows its history in your sets, and **Statistics**, in the Library, what each team or organisation sings. See [How often songs are sung](/sets/#how-often-songs-are-sung).
 - Paste a YouTube link in **Add to the set** or in the search box (Ctrl K) to put the video in a set (see [Songs in a set](/sets/#songs-in-a-set)).
 - Share a set with people, teams or organisations by name, to view or to edit, without sending a link: it shows in their sets (see [Sharing a set](/sets/#sharing-a-set)).
 - Segments in a set: headings such as Welcome, Announcements, Worship or Message, each with what's in it, moved together. An event type can keep its usual ones, so each new date's set starts with them, and a segment can belong to another team, which prepares that part alone (see [Segments](/sets/#segments)).
@@ -71,6 +72,7 @@ What changed in each version, newest first. When your server is updated, its adm
 - Event types for a team's calendar and an organisation's groups, events without a set, required parts and open places anyone can take.
 - Groups that only plan can have sets too.
 - On **My calendar** and Oneverse's home, each date is a box of its own with its day at the top, so it's clear which day you're answering.
+- Under a date, each team names everyone who's coming, not only its leader and positions: who **Joined**, and who can come **If needed** (see [Availability](/teams/#availability)).
 - Each date has its own page, the same in Songverse, Plan and Oneverse, where its notifications lead (see [A date's page](/teams/#a-dates-page)); a date can be moved to another day with its answers, line-up and set.
 - An event's date has one set, for every team it needs: the teams that edit it change it (their admins and their people on the date's line-up), the others view it and can **Ask to edit** (see [Who edits a date's set](/sets/#who-edits-a-dates-set)).
 - Oneverse has a home: sign in there and see your apps, your next dates to answer, open places, news, your teams and your organisation's links (see [Oneverse's home](/getting-started/#oneverses-home)).

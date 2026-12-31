@@ -1,4 +1,4 @@
-import { songCredit, foldSearchWords, keptSongReferences, onlineOrKept, parseLyricsQuery, searchKeptEntries, searchKeptLyrics, searchKeptSongs, SONGBOOK_HIT_LIMITS, songbookReferences, type LyricsMatch, type SongbookEntryHit } from "@oneverse/core";
+import { songCredit, foldSearchWords, keptSongReferences, onlineOrKept, parseLyricsQuery, searchKeptEntries, searchKeptLyrics, searchKeptSongs, SONGBOOK_HIT_LIMITS, songbookReferences, type LyricsMatch, type SongbookEntryHit, type SongSung, type SongVersionSummary, type SungFilter } from "@oneverse/core";
 import type { ApiClient, OfflineStorage } from "@oneverse/core";
 import { useEffect, useState } from "react";
 
@@ -11,6 +11,8 @@ export interface FoundSong {
   artists: string | null;
   /** Where it is in the player's songbooks, abbreviations first (issue #213). */
   references: string[];
+  /** Among those that can go in a set (issue #1077): how often its team or organisation sang it. */
+  sung?: SongSung;
 }
 /** A song found by its words (issue #221), with the line. */
 export interface FoundLyrics {
@@ -18,7 +20,18 @@ export interface FoundLyrics {
   title: string;
   versionName: string | null;
   match: LyricsMatch;
+  sung?: SongSung;
 }
+
+/** A song as the API lists it (with its references asked for), as the search shows it. */
+export const foundSong = (song: SongVersionSummary): FoundSong => ({
+  id: song.id,
+  title: song.title,
+  versionName: song.versionName,
+  artists: songCredit(song),
+  references: song.songbookReferences ?? [],
+  sung: song.sung,
+});
 
 // Show more (issue #213): more of each group of numbers.
 const MORE_LIMITS = { exact: 50, prefix: 100, contains: 100 };
@@ -31,6 +44,8 @@ export interface SongSearchOptions {
   moreEntries?: boolean;
   /** Only songs that can go in this set (issue #328: its Add songs); online only, as adding is. */
   addableTo?: string;
+  /** With addableTo (issue #1077): only those sung most, not lately or never, listed with nothing typed too. */
+  sung?: SungFilter;
   limit?: number;
 }
 
@@ -52,13 +67,13 @@ export interface SongSearchSource {
  * their own songs, their teams', their organisation's songbooks, songbooks
  * shared with them and the catalogue - as the API decides.
  */
-export function useSongSearch({ api, kept }: SongSearchSource, query: string, { inLyrics, moreEntries = false, addableTo, limit = 8 }: SongSearchOptions) {
+export function useSongSearch({ api, kept }: SongSearchSource, query: string, { inLyrics, moreEntries = false, addableTo, sung, limit = 8 }: SongSearchOptions) {
   const [songs, setSongs] = useState<FoundSong[]>([]);
   const [entries, setEntries] = useState<SongbookEntryHit[]>([]);
   const [lyrics, setLyrics] = useState<FoundLyrics[]>([]);
   const [searching, setSearching] = useState(false);
   const q = foldSearchWords(query);
-  const lyricsQuery = inLyrics ? parseLyricsQuery(query) : null;
+  const lyricsQuery = inLyrics && !sung ? parseLyricsQuery(query) : null;
   const lyricsKey = lyricsQuery ? JSON.stringify(lyricsQuery) : "";
   // Offline, only where the songs found needn't go in a set.
   const orKept = <T,>(online: () => Promise<T>, offline: (storage: OfflineStorage) => Promise<T>) => (addableTo || !kept ? online() : onlineOrKept(online, () => offline(kept())));
@@ -73,7 +88,7 @@ export function useSongSearch({ api, kept }: SongSearchSource, query: string, { 
       orKept<FoundLyrics[]>(
         async () =>
           (await api.listSongVersions({ q: query.trim(), in: "lyrics", pageSize: limit, sort: "title", addableTo })).items.flatMap((song) =>
-            song.lyricsMatch ? [{ id: song.id, title: song.title, versionName: song.versionName, match: song.lyricsMatch }] : [],
+            song.lyricsMatch ? [{ id: song.id, title: song.title, versionName: song.versionName, match: song.lyricsMatch, sung: song.sung }] : [],
           ),
         // Offline: the kept songs' words, matched the same way.
         async (storage) =>
@@ -89,7 +104,7 @@ export function useSongSearch({ api, kept }: SongSearchSource, query: string, { 
   }, [lyricsKey, addableTo]);
 
   useEffect(() => {
-    if (!q) {
+    if (!q && !sung) {
       setSongs([]);
       setEntries([]);
       setSearching(false);
@@ -100,13 +115,7 @@ export function useSongSearch({ api, kept }: SongSearchSource, query: string, { 
     const timer = setTimeout(() => {
       orKept<FoundSong[]>(
         async () =>
-          (await api.listSongVersions({ q: query.trim(), pageSize: limit, sort: "title", references: true, addableTo })).items.map((song) => ({
-            id: song.id,
-            title: song.title,
-            versionName: song.versionName,
-            artists: songCredit(song),
-            references: song.songbookReferences ?? [],
-          })),
+          (await api.listSongVersions({ q: query.trim() || undefined, pageSize: limit, sort: "title", references: true, addableTo, sung })).items.map(foundSong),
         // Offline: the songs kept on the device, on their own or in kept sets (issues #50, #52).
         async (storage) =>
           Promise.all(
@@ -123,7 +132,7 @@ export function useSongSearch({ api, kept }: SongSearchSource, query: string, { 
         .catch(() => current && setSongs([]))
         .finally(() => current && setSearching(false));
       // "HY 42", "42": songbook entries by reference (issue #48); offline, in kept songbooks.
-      if (songbookReferences(query).length === 0) setEntries([]);
+      if (sung || songbookReferences(query).length === 0) setEntries([]);
       else
         orKept(
           () => api.searchSongbookEntries(query.trim(), moreEntries, addableTo),
@@ -136,7 +145,7 @@ export function useSongSearch({ api, kept }: SongSearchSource, query: string, { 
       current = false;
       clearTimeout(timer);
     };
-  }, [q, query, moreEntries, addableTo]);
+  }, [q, query, moreEntries, addableTo, sung]);
 
   return { q, lyricsQuery, songs, entries, lyrics, searching };
 }

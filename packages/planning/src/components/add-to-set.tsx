@@ -1,11 +1,10 @@
 import { useBibleVersions } from "@oneverse/app/bible-versions";
-import { useSongSearch, type FoundSong } from "@oneverse/app/song-search";
+import { foundSong, useSongSearch, type FoundSong } from "@oneverse/app/song-search";
 import {
   ApiError,
   foldSearchWords,
   formatSongbookReference,
   searchedYouTubeLink,
-  songCredit,
   deckVideoTime,
   deckYouTubePicture,
   defaultPassageBooks, suggestPassages,
@@ -16,6 +15,8 @@ import {
   type PassageSuggestion,
   type QuizSummary,
   type SetlistDetail,
+  type SongSung,
+  type SungFilter,
   type YouVersionSearchVerse,
   editableSegments,
 } from "@oneverse/core";
@@ -29,6 +30,7 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
 import { usePlanning } from "../host";
 import { RequestSongDialog } from "./request-song-dialog";
+import { NewSongBadge, SungLine } from "./sung-line";
 import { SET_MEDIA_ICONS, SetMediaForm, type SetMediaKind } from "./set-media";
 import { TextItemForm } from "./set-text-dialog";
 import { TeamAccessDialog } from "@oneverse/app/components/team-access";
@@ -38,6 +40,9 @@ type Filter = "all" | Kind;
 const ICONS: Record<Kind, LucideIcon> = { songs: Music, text: Text, bible: BookOpen, ...SET_MEDIA_ICONS, decks: Presentation, quizzes: ListChecks };
 type NewItem = Parameters<ApiClient["addSetlistItem"]>[1];
 const SONG_LIMIT = 8;
+/** The songs sung most, not lately or never (issue #1077): a list to look through. */
+const SUNG_LIMIT = 50;
+const SUNG_FILTERS = ["most", "notLately", "never"] as const;
 const OTHER_LIMIT = 5;
 /** Letters before a search of the Bible's words is offered. */
 const WORDS_MIN = 3;
@@ -91,6 +96,8 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
   const { t, i18n } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  /** Under Songs: only those its team or organisation sang most, not lately, or never (issue #1077). */
+  const [sungFilter, setSungFilter] = useState<SungFilter | null>(null);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   // The segment it goes in (issue #887): the one it was opened from, else the last, as at the end of the set.
@@ -108,8 +115,12 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
   // Songs (issues #328, #621): the library's search, among those that can go in this set.
   // A YouTube link pasted among the words (issue #997): its video.
   const tube = useMemo(() => searchedYouTubeLink(query), [query]);
-  const { q, songs, entries, lyrics, searching } = useSongSearch({ api }, shows("songs") && !tube ? query : "", { inLyrics: true, addableTo: set.id, limit: SONG_LIMIT });
-  const [recent, setRecent] = useState<FoundSong[]>([]);
+  const sung = filter === "songs" && !tube ? (sungFilter ?? undefined) : undefined;
+  const { q, songs, entries, lyrics, searching } = useSongSearch({ api }, shows("songs") && !tube ? query : "", { inLyrics: true, addableTo: set.id, sung, limit: sung ? SUNG_LIMIT : SONG_LIMIT });
+  /** Nothing typed: the songs sung most in the set's team or organisation (issue #1077), else those edited last. */
+  const [first, setFirst] = useState<{ songs: FoundSong[]; mostSung: boolean }>({ songs: [], mostSung: false });
+  // Its team or organisation has a record of what it sang: then each song says so, and the filters are of use.
+  const hasRecord = first.songs.some((song) => song.sung);
   // One's own song going into a team's set: shared with the team or moved to it first (issue #331).
   const [asking, setAsking] = useState<{ id: string; title: string } | null>(null);
   // One's own presentation there: shared with who changes the set, or moved to the team (issue #898).
@@ -139,10 +150,10 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
   useEffect(() => {
     let live = true;
     const failed = (err: unknown) => live && setError(err instanceof Error ? err.message : String(err));
-    // Nothing typed: the songs edited last.
-    api
-      .listSongVersions({ addableTo: set.id, pageSize: SONG_LIMIT, references: true })
-      .then((page) => live && setRecent(page.items.map((song) => ({ id: song.id, title: song.title, versionName: song.versionName, artists: songCredit(song), references: song.songbookReferences ?? [] }))), failed);
+    const list = async (which?: SungFilter) => (await api.listSongVersions({ addableTo: set.id, sung: which, pageSize: SONG_LIMIT, references: true })).items.map(foundSong);
+    list("most")
+      .then(async (most) => (most.length > 0 ? { songs: most, mostSung: true } : { songs: await list(), mostSung: false }))
+      .then((found) => live && setFirst(found), failed);
     // One shared with them by name (issue #921) isn't theirs to show to a set's people.
     if (hasDecks) api.listDecks().then((found) => live && setDecks(found.filter((deck) => !deck.sharedWithYou)), failed);
     if (hasQuizzes) api.listQuizzes().then((found) => live && setQuizzes(found), failed);
@@ -212,18 +223,18 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
   const seen = new Set<string>();
   const once = (id: string) => !seen.has(id) && !!seen.add(id);
   const labelOf = (song: { title: string; versionName: string | null }) => (song.versionName ? `${song.title} — ${song.versionName}` : song.title);
-  const songRow = (id: string, label: string, detail: string | null) => (
-    <Row key={id} icon={Music} label={label} detail={detail} disabled={busy} testId="set-add-song" onSelect={() => void add({ songVersionId: id }, label)} />
+  const songRow = (id: string, label: string, detail: string | null, times?: SongSung) => (
+    <Row key={id} icon={Music} label={label} detail={detail} sung={times} disabled={busy} testId="set-add-song" onSelect={() => void add({ songVersionId: id }, label)} />
   );
   const titled = !shows("songs")
     ? []
-    : q
+    : q || sung
       ? [
-          ...entries.filter((entry) => once(entry.songVersionId)).map((entry) => songRow(entry.songVersionId, entry.title, formatSongbookReference(entry))),
-          ...songs.filter((song) => once(song.id)).map((song) => songRow(song.id, labelOf(song), [song.artists, song.references.slice(0, 2).join(" · ")].filter(Boolean).join(" · ") || null)),
+          ...entries.filter((entry) => once(entry.songVersionId)).map((entry) => songRow(entry.songVersionId, entry.title, formatSongbookReference(entry), entry.sung)),
+          ...songs.filter((song) => once(song.id)).map((song) => songRow(song.id, labelOf(song), [song.artists, song.references.slice(0, 2).join(" · ")].filter(Boolean).join(" · ") || null, song.sung)),
         ]
-      : recent.map((song) => songRow(song.id, labelOf(song), song.artists));
-  const worded = shows("songs") && q ? lyrics.filter((song) => once(song.id)).map((song) => songRow(song.id, labelOf(song), song.match.text)) : [];
+      : first.songs.map((song) => songRow(song.id, labelOf(song), song.artists, song.sung));
+  const worded = shows("songs") && q ? lyrics.filter((song) => once(song.id)).map((song) => songRow(song.id, labelOf(song), song.match.text, song.sung)) : [];
 
   const passageRows = shows("bible")
     ? passages.map((one) => (
@@ -298,7 +309,7 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
     },
     // A passage named in full comes first; a book that only starts so, after the songs.
     { key: "passage", heading: t("sets.addTo.bible"), rows: passage || filter === "bible" ? passageRows : [] },
-    { key: "songs", heading: q ? t("sets.addTo.songs") : t("sets.addTo.recentSongs"), rows: tube ? [] : titled },
+    { key: "songs", heading: sung ? t(`sung.filters.${sung}`) : q ? t("sets.addTo.songs") : first.mostSung ? t("sung.filters.most") : t("sets.addTo.recentSongs"), rows: tube ? [] : titled },
     { key: "lyrics", heading: t("search.lyrics"), rows: worded },
     { key: "books", heading: t("sets.addTo.bible"), rows: passage || filter === "bible" ? [] : passageRows },
     { key: "verses", heading: t("biblePage.searchVerses"), rows: (verses?.found ?? []).map((verse) => <Row key={verse.id} icon={BookOpen} label={verse.reference} detail={version?.name ?? null} disabled={busy} testId="set-add-verse" onSelect={() => addPassage(verse.reference)} />) },
@@ -333,10 +344,12 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
             ? t("search.noResults", { query: words })
             : filter === "bible" && !words
               ? t("sets.addTo.bibleHint")
-              : null;
+              : sung && !searching
+                ? t("sung.noneListed")
+                : null;
 
   return (
-    <Command resetOn={`${filter}|${query}|${verses?.query ?? ""}|${titled.length}`} className="flex-1" data-testid="set-add-panel">
+    <Command resetOn={`${filter}|${sung ?? ""}|${query}|${verses?.query ?? ""}|${titled.length}`} className="flex-1" data-testid="set-add-panel">
       {writes ? (
         <div className="flex h-12 shrink-0 items-center justify-between border-b px-3">
           <h2 className="font-medium">{t(filter === "text" ? "sets.text.add" : filter === "photos" ? "sets.media.addPhotos" : filter === "audio" ? "sets.media.addAudio" : "sets.media.addVideo")}</h2>
@@ -379,6 +392,28 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
           );
         })}
       </div>
+
+      {filter === "songs" && hasRecord ? (
+        <div role="group" aria-label={t("sung.filters.label")} className="flex shrink-0 gap-1.5 overflow-x-auto border-b px-3 py-2">
+          {([null, ...SUNG_FILTERS] as const).map((one) => (
+            <Button
+              key={one ?? "all"}
+              type="button"
+              size="sm"
+              variant={sungFilter === one ? "secondary" : "ghost"}
+              aria-pressed={sungFilter === one}
+              className="h-8 rounded-full"
+              data-testid={`set-add-sung-${one ?? "all"}`}
+              onClick={() => {
+                setSungFilter(one);
+                input.current?.focus();
+              }}
+            >
+              {t(`sung.filters.${one ?? "all"}`)}
+            </Button>
+          ))}
+        </div>
+      ) : null}
 
       {filter === "text" ? (
         <div className="min-h-0 overflow-y-auto p-4" data-testid="set-add-text">
@@ -533,7 +568,7 @@ function CloseKey() {
 }
 
 /** One result: what it is, what it says of itself, and what picking it does (adds it, unless said otherwise). */
-function Row({ icon: Icon, picture, label, detail, hint, disabled, testId, onSelect }: { icon: LucideIcon; picture?: string; label: string; detail: string | null; hint?: string | null; disabled: boolean; testId: string; onSelect: () => void }) {
+function Row({ icon: Icon, picture, label, detail, sung, hint, disabled, testId, onSelect }: { icon: LucideIcon; picture?: string; label: string; detail: string | null; sung?: SongSung; hint?: string | null; disabled: boolean; testId: string; onSelect: () => void }) {
   const { t } = useTranslation();
   return (
     <CommandItem
@@ -545,8 +580,13 @@ function Row({ icon: Icon, picture, label, detail, hint, disabled, testId, onSel
     >
       {picture ? <img src={picture} alt="" className="aspect-video w-20 shrink-0 rounded bg-muted object-cover" /> : <Icon />}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-medium">{label}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-medium">{label}</span>
+          <NewSongBadge sung={sung} />
+        </span>
         {detail ? <span className="truncate text-xs text-muted-foreground">{detail}</span> : null}
+        {/* Never sung: "New" says it (unless the record is too short to). */}
+        {sung && !sung.isNew ? <SungLine sung={sung} className="truncate" /> : null}
       </span>
       {hint === null ? null : <span className="shrink-0 text-xs text-muted-foreground opacity-0 group-data-selected/row:opacity-100">{hint ?? t("sets.add")}</span>}
     </CommandItem>

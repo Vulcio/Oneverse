@@ -179,8 +179,9 @@ export class UserDeletionService {
     // A Work has no content of its own - drop the ones left with no versions.
     await tx.work.deleteMany({ where: { id: { in: workIds }, versions: { none: {} } } });
 
-    // Their songbooks' pictures go with them (issue #161).
+    // Their songbooks' pictures go with them (issue #161), and their sections' (#1075).
     const songbookPictures = await tx.songbook.findMany({ where: { ownerUserId: userId, avatarStorageKey: { not: null } }, select: { avatarStorageKey: true } });
+    const sectionImages = await tx.sectionImage.findMany({ where: { songbook: { ownerUserId: userId } }, select: { storageKey: true } });
     await tx.songbook.deleteMany({ where: { ownerUserId: userId } });
     // Their decks of slides (issue #646) and their files (revisions cascade; a set's item showing one goes with it).
     const deckFiles = await tx.deckFile.findMany({ where: { deck: { ownerUserId: userId } }, select: { storageKey: true } });
@@ -196,6 +197,7 @@ export class UserDeletionService {
       // Their songs' images (issue #85).
       ...versions.flatMap((version) => (version.imageStorageKey ? [version.imageStorageKey] : [])),
       ...songbookPictures.flatMap((songbook) => (songbook.avatarStorageKey ? [songbook.avatarStorageKey] : [])),
+      ...sectionImages.map((image) => image.storageKey),
       ...deckFiles.map((file) => file.storageKey),
       ...quizFiles.map((file) => file.storageKey),
     ];

@@ -7,7 +7,7 @@ Un **recueil** est une collection de chants. Les vôtres s'affichent sous **Recu
 
 ## Créer un recueil
 
-Choisissez **Créer un recueil** et son **Type** :
+Choisissez **Créer un recueil**. Pour un recueil publié dont votre serveur a le catalogue, choisissez-le sous **Partir d'un catalogue** : son nom, ses numéros et ses volumes viennent du catalogue, et il ne reste qu'à choisir à qui il appartient (voir [À partir du catalogue d'un recueil publié](/fr/songbooks/#à-partir-du-catalogue-dun-recueil-publié)). Sinon, choisissez son **Type** :
 
 - **Simple** - une collection sans ordre ; les chants n'ont pas de numéro.
 - **Numéroté** - les chants sont numérotés comme dans une édition imprimée, et chaque numéro est unique.
@@ -34,7 +34,7 @@ Les chants sont listés dans l'ordre des numéros (1, 2, 10, 100), et un numéro
 
 Les chants forment un tableau, comme les **Chants** de la bibliothèque : le numéro et le titre, puis la section, l'artiste, la tonalité et le tempo. **Colonnes** choisit les autres colonnes affichées - Mesure, Durée, Étiquettes, Langue, CCLI, Mis à jour et Ajouté - et leur ordre, retenus sur cet appareil. Cliquez sur le nom d'une colonne pour trier, et sur un chant pour l'ouvrir. Chaque chant a une étoile (**Ajouter aux favoris**), **Ajouter à un déroulé**, et **…** avec les mêmes choix qu'un [clic droit](/fr/getting-started/#menus-du-clic-droit) dessus : **Aperçu**, **Ouvrir** et, si vous pouvez modifier le recueil, **Retirer du recueil**, qui sort le chant du recueil (le chant lui-même reste dans votre bibliothèque).
 
-Un recueil numéroté peut avoir des **sections** : des plages de numéros avec un libellé, comme les volumes imprimés d'un recueil (1-371 « JEM1 », 372-721 « JEM2 »…). Vous pouvez ensuite filtrer le recueil par section.
+Un recueil numéroté peut avoir des **sections** : des plages de numéros avec un libellé, comme les volumes imprimés d'un recueil (1-371 « JEM1 », 372-721 « JEM2 »…). Laissez la fin vide pour le volume qui grandit encore (1201+ « JEM5 ») : il prend chaque nouveau numéro, et se termine tout seul quand vous ajoutez le suivant. **Modifier**, à côté d'une section, change son libellé, sa plage ou son image (la couverture du volume, par exemple), affichée à côté d'elle ici et dans la colonne **Section** des chants. Vous pouvez ensuite filtrer le recueil par section.
 
 La page d'un chant liste ses recueils avec sa référence complète - l'abréviation du recueil, le numéro et le volume : **JEM 855 · JEM3** - et **Copier** met « Titre — JEM 855 · JEM3 » dans le presse-papiers, pour la donner à quelqu'un qui n'utilise pas Songverse. Un déroulé l'indique aussi sous chaque chant.
 
@@ -55,9 +55,10 @@ Quand un recueil que vous avez commencé doit être celui de votre équipe, ouvr
 
 Dans une [organisation](/fr/organizations/), un recueil peut appartenir à l'organisation elle-même : tout le monde dedans, quelle que soit son équipe, l'ouvre (sauf s'il est [réservé à certaines équipes](/fr/songbooks/#seules-certaines-équipes-le-lisent)) et lit ses chants, grilles et paroles comprises, et ses équipes les mettent dans leurs déroulés. Il porte le nom de l'organisation dans vos recueils.
 
-- **En créer un** - un administrateur de l'organisation la choisit comme propriétaire dans **Créer un recueil**.
+- **En créer un** - un administrateur de l'organisation la choisit comme propriétaire dans **Créer un recueil**, avec ou sans catalogue, ou sur la page d'un catalogue.
 - **Équipes qui le modifient** - ses administrateurs ouvrent **Partager** et cochent les équipes sous **Équipes qui le modifient**. Les administrateurs de ces équipes ajoutent, retirent et renumérotent ses chants, changent ses détails et modifient les grilles des chants de l'organisation qu'il contient ; ils ne le suppriment pas et ne le partagent pas. Les autres membres de l'organisation le lisent.
 - **Ses chants** - les chants donnés à l'organisation sont à elle : ses administrateurs les modifient, les suppriment et les partagent, et les administrateurs d'une équipe qui modifie un recueil où ils sont modifient leurs grilles. Ils apparaissent comme **Organisation** dans la Bibliothèque.
+- **Son recueil par défaut** - sur la page de l'organisation, sous **Recueils**, ses administrateurs choisissent un **Recueil par défaut** : les chants créés ensuite pour l'organisation, avec **Créer le chant** sur une de ses [demandes](/fr/library/#demandes) ou par une application d'IA, y sont ajoutés. Dans un recueil numéroté, chacun prend le numéro qui suit le plus grand. C'est un recueil que toute l'organisation lit, et qui n'est pas créé depuis un catalogue, dont les numéros sont ceux du livre imprimé. Un chant déjà dans la bibliothèque reste où il est.
 
 ### Seules certaines équipes le lisent
 
@@ -77,7 +78,9 @@ Une organisation qui possède des chants ou des recueils ne peut pas être suppr
 
 Le **Catalogue de recueils** (**Parcourir le catalogue**) est un annuaire de recueils publiés : numéros, titres, crédits, tonalités et plus - mais ni paroles ni accords.
 
-Un catalogue peut indiquer ses volumes imprimés, comme les sections d'un recueil. Commencer un recueil à partir de lui les copie ; un recueil commencé avant que le catalogue les ait propose **Utiliser les volumes du catalogue**.
+Un catalogue peut indiquer ses volumes imprimés, comme les sections d'un recueil. Un recueil commencé à partir de lui les suit : quand les volumes du catalogue changent, ceux du recueil aussi. Si vous les modifiez dans le recueil, il garde les siens ; **Utiliser les volumes du catalogue** lui fait suivre à nouveau le catalogue.
+
+Tout le monde peut commencer un recueil à partir d'un catalogue : dans **Créer un recueil**, ou sur la page du catalogue sous **Importer dans Songverse**. Dans les deux cas, choisissez à qui il appartient : vous, une équipe, ou une organisation dont vous êtes administrateur.
 
 Commencer un recueil à partir d'un catalogue vous donne toutes ses entrées d'un coup. Celles dont le chant n'est pas encore dans votre bibliothèque sont listées dans **Entrées en attente** : **Démarrer** l'une d'elles crée le chant avec les détails du catalogue, puis vous ajoutez paroles et accords.
 

@@ -931,6 +931,8 @@ model Organization {
   // Songs its teams' sets may ask for (issue #621), all requests on one set
   // counted: null no limit, 0 none.
   songRequestsPerSet    Int?
+  // The songbook of its own that songs made for it go in (issue #1081); null: none.
+  defaultSongbookId     String?
   // What its media, its teams' and what's put in their sets and presentations
   // is kept as (issue #910): images' longest side in pixels (0: as uploaded),
   // the largest image and video in MB. Null: the server's.
@@ -972,6 +974,7 @@ model Organization {
   songGrants            AccessGrant[]
   // Its songbooks and their songs (issue #620), and songbooks shared with it.
   ownedSongbooks        Songbook[]               @relation("SongbookOwnerOrganization")
+  defaultSongbook       Songbook?                @relation("OrganizationDefaultSongbook", fields: [defaultSongbookId], references: [id], onDelete: SetNull)
   // Its decks of slides (issue #646).
   ownedDecks            Deck[]                   @relation("DeckOwnerOrganization")
   ownedMedia            MediaFile[]              @relation("MediaOwnerOrganization")
@@ -989,6 +992,8 @@ model Organization {
   archiveSchedule       ArchiveSchedule?         @relation("ArchiveScheduleOrganization")
   // Its own bucket for its teams' songs' files (issue #206).
   ownStorage            OrganizationStorage?
+  // The songs its own sets sang (issue #1077).
+  songPlays             SongPlay[]
 }
 
 model OrganizationMembership {
@@ -1757,6 +1762,8 @@ model Setlist {
   // The past plays' import that made it (issue #1033): taken back with it.
   playImportId      String?
   playImport        SongPlayImport?        @relation(fields: [playImportId], references: [id], onDelete: SetNull)
+  // Dated by hand, on no calendar date: when its songs went in the play record, once past (issue #1077).
+  playsRecordedAt   DateTime?
   /// Its quizzes played from Live (issue #709).
   quizRuns          QuizRun[]
   /// Its public link (issue #818).
@@ -2745,7 +2752,8 @@ model Songbook {
   // to group/filter entries by volume. Computed on read against an entry's
   // numeric entryCode - never persisted per-entry, so editing a range's
   // boundary takes effect everywhere immediately. See
-  // docs/songbooks-and-catalog.md §4.
+  // docs/songbooks-and-catalog.md §4. Null when it was started from a
+  // catalogue: that one's volumes, as they are now (issue #1069).
   sections Json?
 
   // Ownership - GLOBAL songbooks are an admin-curated catalog (published
@@ -2765,6 +2773,8 @@ model Songbook {
   // An organisation's songbook (issue #665): read by everyone in it, or only by the teams given it.
   readers           SongbookReaders         @default(ORGANIZATION)
   accessRequests    SongbookAccessRequest[]
+  // The organisation whose new songs go in it (issue #1081).
+  defaultOf         Organization[]          @relation("OrganizationDefaultSongbook")
 
   // Set when this songbook was created via "import from catalog" - entries
   // are materialized lazily (see docs/songbooks-and-catalog.md §6), so a
@@ -2775,6 +2785,7 @@ model Songbook {
   sourceCatalogId String?
   sourceCatalog   SongbookCatalog? @relation(fields: [sourceCatalogId], references: [id], onDelete: SetNull)
 
+  sectionImages     SectionImage[]
   entries           SongbookEntry[]
   // Who else sees it, or changes it too (issue #211).
   shares            SongbookShare[]
@@ -2901,9 +2912,10 @@ model SongbookCatalog {
   // real content instead of blank stubs. Not used by anything yet.
   licensed      Boolean  @default(false)
   // The printed volumes' number ranges, as a songbook's sections (issue #55):
-  // [{ label: "JEM1", start: 1, end: 371 }, ...]. Copied into a songbook
-  // imported from the catalogue.
+  // [{ label: "JEM1", start: 1, end: 371 }, ...]. A songbook imported
+  // from the catalogue follows them until it has its own (issue #1069).
   sections      Json?
+  sectionImages SectionImage[]
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -2916,6 +2928,24 @@ model SongbookCatalog {
 // One song of a published songbook: facts about it, never its content. The
 // fields and the CSV/JSON file format are defined together in
 // packages/core/src/songbook-catalog-format/ (and docs/songbook-catalog-format.md).
+/// A picture of one of a songbook's or a catalogue's sections (issue #1075): the
+/// section names it by its storageKey (`image` in the sections' JSON). One owner,
+/// by the SectionImage_one_owner CHECK constraint.
+model SectionImage {
+  id         String   @id @default(cuid())
+  songbookId String?
+  catalogId  String?
+  storageKey String
+  createdAt  DateTime @default(now())
+
+  songbook Songbook?        @relation(fields: [songbookId], references: [id], onDelete: Cascade)
+  catalog  SongbookCatalog? @relation(fields: [catalogId], references: [id], onDelete: Cascade)
+
+  @@unique([songbookId, storageKey])
+  @@unique([catalogId, storageKey])
+  @@index([storageKey])
+}
+
 model SongbookCatalogEntry {
   id               String   @id @default(cuid())
   catalogId        String
@@ -5599,41 +5629,45 @@ enum SongPlaySource {
 /// A song a team sang (issue #1028, part of #464): written from its past event dates' sets, once each, or
 /// imported (an AI app on the MCP, from a spreadsheet). The song may be gone since: its title and CCLI are kept as text.
 model SongPlay {
-  id            String         @id @default(cuid())
-  teamId        String
-  date          DateTime       @db.Date
+  id             String         @id @default(cuid())
+  teamId         String
+  /// Whose set it was, when an organisation's (issue #1077): what its services sang, whichever of its teams played.
+  organizationId String?
+  date           DateTime       @db.Date
   /// The song, and its work so any version counts; null when it was deleted, or an import matched none.
-  songVersionId String?
-  workId        String?
-  title         String
-  ccli          String?
+  songVersionId  String?
+  workId         String?
+  title          String
+  ccli           String?
   /// The event's type: the type itself, and its name as it was (an import's unmatched name too).
-  typeId        String?
-  typeName      String?
+  typeId         String?
+  typeName       String?
   /// The key it was played in, and its place in the set (from 1).
-  key           String?
-  position      Int?
-  source        SongPlaySource
+  key            String?
+  position       Int?
+  source         SongPlaySource
   /// A set's: the set and the date it was played on.
-  setlistId     String?
-  eventDateId   String?
+  setlistId      String?
+  eventDateId    String?
   /// An import's batch: undone with it.
-  importId      String?
+  importId       String?
   /// An import's song that wasn't in Songverse: the request asking for it (Library > Requests). Once it's
   /// done, its plays take its song.
-  songRequestId String?
-  createdAt     DateTime       @default(now())
+  songRequestId  String?
+  createdAt      DateTime       @default(now())
 
-  team        Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  songVersion SongVersion?    @relation(fields: [songVersionId], references: [id], onDelete: SetNull)
-  work        Work?           @relation(fields: [workId], references: [id], onDelete: SetNull)
-  type        TeamEventType?  @relation(fields: [typeId], references: [id], onDelete: SetNull)
-  setlist     Setlist?        @relation(fields: [setlistId], references: [id], onDelete: SetNull)
-  import      SongPlayImport? @relation(fields: [importId], references: [id], onDelete: Cascade)
-  songRequest SongRequest?    @relation(fields: [songRequestId], references: [id], onDelete: SetNull)
+  team         Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  organization Organization?   @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  songVersion  SongVersion?    @relation(fields: [songVersionId], references: [id], onDelete: SetNull)
+  work         Work?           @relation(fields: [workId], references: [id], onDelete: SetNull)
+  type         TeamEventType?  @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  setlist      Setlist?        @relation(fields: [setlistId], references: [id], onDelete: SetNull)
+  import       SongPlayImport? @relation(fields: [importId], references: [id], onDelete: Cascade)
+  songRequest  SongRequest?    @relation(fields: [songRequestId], references: [id], onDelete: SetNull)
 
   @@index([teamId, date])
   @@index([teamId, workId])
+  @@index([organizationId, date])
   @@index([songVersionId])
   @@index([importId])
   @@index([songRequestId])

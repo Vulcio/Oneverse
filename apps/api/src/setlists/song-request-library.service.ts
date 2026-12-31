@@ -19,7 +19,7 @@ const person = { select: { id: true, displayName: true } } as const;
 const ROW = {
   include: {
     team: { select: { id: true, name: true } },
-    organization: { select: { id: true, name: true } },
+    organization: { select: { id: true, name: true, defaultSongbook: { select: { id: true, name: true } } } },
     requestedBy: person,
     fulfilledBy: person,
     reviewedBy: person,
@@ -146,8 +146,17 @@ export class SongRequestLibraryService {
    * plays) is asked for too: the team's, if it uses Songverse, else its
    * organisation's; null when it has neither. Its reviewers aren't told of
    * each one: an import may ask for many at once, and they're in Requests.
+   * With `organizationId` (its past sets are the organisation's, issue #1073)
+   * it's the organisation's, like the sets.
    */
-  async fromPlays(tx: Prisma.TransactionClient, userId: string, teamId: string, request: { title: string; artist?: string | null | undefined; note?: string | undefined }): Promise<string | null> {
+  async fromPlays(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    teamId: string,
+    request: { title: string; artist?: string | null | undefined; note?: string | undefined },
+    organizationId: string | null = null,
+  ): Promise<string | null> {
+    if (organizationId) return (await this.ask(tx, userId, { kind: "organization", id: organizationId }, request)).id;
     const team = await tx.team.findUnique({ where: { id: teamId }, select: { id: true, usesSongverse: true, organizationId: true } });
     const target: Target | null = team?.usesSongverse ? { kind: "team", id: team.id } : team?.organizationId ? { kind: "organization", id: team.organizationId } : null;
     return target ? (await this.ask(tx, userId, target, request)).id : null;
@@ -344,6 +353,7 @@ export class SongRequestLibraryService {
     return {
       id: row.id,
       for: row.team ? { kind: "team", id: row.team.id, name: row.team.name } : { kind: "organization", id: row.organization!.id, name: row.organization!.name },
+      songbook: row.organization?.defaultSongbook ?? null,
       title: row.title,
       artist: row.artist,
       match: match.success ? match.data : null,

@@ -4569,6 +4569,126 @@
         }
       ]
     },
+    "peopleWithoutPlace": {
+      "about": "Who else is there on a date besides its line-up (issue #1079): those who joined without a place, and those who answered If needed; not someone who asked to join and waits (issue #788).",
+      "params": [
+        "answers",
+        "lineup"
+      ],
+      "cases": [
+        {
+          "name": "nobody answered",
+          "args": [
+            [],
+            [
+              {
+                "userId": "a",
+                "status": "ACCEPTED"
+              }
+            ]
+          ],
+          "expected": {
+            "joined": [],
+            "ifNeeded": []
+          }
+        },
+        {
+          "name": "a leader, two joined, one if needed, one can't, one waiting",
+          "args": [
+            [
+              {
+                "userId": "leader",
+                "answer": "AVAILABLE"
+              },
+              {
+                "userId": "a",
+                "answer": "AVAILABLE"
+              },
+              {
+                "userId": "b",
+                "answer": "AVAILABLE"
+              },
+              {
+                "userId": "c",
+                "answer": "IF_NEEDED"
+              },
+              {
+                "userId": "d",
+                "answer": "UNAVAILABLE"
+              },
+              {
+                "userId": "e",
+                "answer": "AVAILABLE",
+                "waiting": true
+              }
+            ],
+            [
+              {
+                "userId": "leader",
+                "status": "ACCEPTED"
+              }
+            ]
+          ],
+          "expected": {
+            "joined": [
+              "a",
+              "b"
+            ],
+            "ifNeeded": [
+              "c"
+            ]
+          }
+        },
+        {
+          "name": "if needed, then given a place: on the line-up only",
+          "args": [
+            [
+              {
+                "userId": "a",
+                "answer": "IF_NEEDED"
+              }
+            ],
+            [
+              {
+                "userId": "a",
+                "status": "PENDING"
+              }
+            ]
+          ],
+          "expected": {
+            "joined": [],
+            "ifNeeded": []
+          }
+        },
+        {
+          "name": "declined a place, still there",
+          "args": [
+            [
+              {
+                "userId": "a",
+                "answer": "AVAILABLE"
+              }
+            ],
+            [
+              {
+                "userId": "a",
+                "status": "DECLINED"
+              },
+              {
+                "userId": null,
+                "status": "ACCEPTED"
+              }
+            ]
+          ],
+          "expected": {
+            "joined": [
+              "a"
+            ],
+            "ifNeeded": []
+          }
+        }
+      ]
+    },
     "peopleOn": {
       "about": "How many people a team has on a date (issue #605): those on its line-up, not declining, and those who joined (answered Available), each once; someone without an account counts by name; someone who asked to join and waits (issue #788) doesn't.",
       "params": [

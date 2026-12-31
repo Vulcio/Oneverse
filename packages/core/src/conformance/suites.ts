@@ -57,7 +57,7 @@ import { calendarFeed } from "../calendar/ical.js";
 import { isPushEndpoint, notificationEmail, notificationPush, notificationPreferences, notificationUrl, quietHoursEnd, notificationText, withNotificationChanges, type NotificationData, type NotificationKind } from "../notifications/index.js";
 import enMessages from "../i18n/locales/en.js";
 import frMessages from "../i18n/locales/fr.js";
-import { type AssignmentStatus, type EventPart, coversPart, teamsClash, withTeamsClash, missingRequired, leadPart, leadingWaits, peopleOn, teamFull, peopleShort, teamOnDate, emptyPlaces, placeAskOrder, placeAsking, emptyPlacesListDue, eventTeamProblem, teamsFromNeeds, withAsks, volunteerOptions, partCoverage, signedUpPeople, swapCandidates, wishOptions, setLeaders, setLeadingKeys, setRight, setEditors, needsFromParts, partsFromNeeds, dayBeforeReminderDue, deadlineReminderDue, effectiveAnswer, eventDates, rehearsalDates, setListing, isPastDate, localDate, zonedInstant, canMoveDate } from "../calendar/index.js";
+import { type AssignmentStatus, type EventPart, coversPart, teamsClash, withTeamsClash, missingRequired, leadPart, leadingWaits, peopleOn, peopleWithoutPlace, teamFull, peopleShort, teamOnDate, emptyPlaces, placeAskOrder, placeAsking, emptyPlacesListDue, eventTeamProblem, teamsFromNeeds, withAsks, volunteerOptions, partCoverage, signedUpPeople, swapCandidates, wishOptions, setLeaders, setLeadingKeys, setRight, setEditors, needsFromParts, partsFromNeeds, dayBeforeReminderDue, deadlineReminderDue, effectiveAnswer, eventDates, rehearsalDates, setListing, isPastDate, localDate, zonedInstant, canMoveDate } from "../calendar/index.js";
 import { notePasses, notePresetOf, resolveNoteAnchor, shownNotes } from "../notes/index.js";
 import { CreateNoteSchema, UpdateNoteSchema } from "../requests/notes.js";
 import type { z } from "zod";
@@ -3334,6 +3334,30 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "one leader, required", args: [{ leaders: 1, required: true }, "worship"] },
           { name: "two leaders", args: [{ leaders: 2, required: false }, "hosts"] },
           { name: "no leaders: a Welcome team", args: [{ leaders: 0, required: true }, "welcome"] },
+        ],
+      },
+      peopleWithoutPlace: {
+        about: "Who else is there on a date besides its line-up (issue #1079): those who joined without a place, and those who answered If needed; not someone who asked to join and waits (issue #788).",
+        params: ["answers", "lineup"],
+        run: peopleWithoutPlace,
+        cases: [
+          { name: "nobody answered", args: [[], [{ userId: "a", status: "ACCEPTED" }]] },
+          {
+            name: "a leader, two joined, one if needed, one can't, one waiting",
+            args: [
+              [
+                { userId: "leader", answer: "AVAILABLE" },
+                { userId: "a", answer: "AVAILABLE" },
+                { userId: "b", answer: "AVAILABLE" },
+                { userId: "c", answer: "IF_NEEDED" },
+                { userId: "d", answer: "UNAVAILABLE" },
+                { userId: "e", answer: "AVAILABLE", waiting: true },
+              ],
+              [{ userId: "leader", status: "ACCEPTED" }],
+            ],
+          },
+          { name: "if needed, then given a place: on the line-up only", args: [[{ userId: "a", answer: "IF_NEEDED" }], [{ userId: "a", status: "PENDING" }]] },
+          { name: "declined a place, still there", args: [[{ userId: "a", answer: "AVAILABLE" }], [{ userId: "a", status: "DECLINED" }, { userId: null, status: "ACCEPTED" }]] },
         ],
       },
       peopleOn: {

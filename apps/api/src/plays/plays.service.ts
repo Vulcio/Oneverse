@@ -123,15 +123,15 @@ export class PlaysService {
     await this.startEntries(toStart, toWrite, results);
     const batch = await this.prisma.client.$transaction(async (tx) => {
       const created = await tx.songPlayImport.create({ data: { teamId, createdByUserId: user.id, viaApp: currentAgent()?.name ?? null, note: options.note?.trim() || null }, select: { id: true } });
-      // One request per song not in Songverse (or a vote for one already asked), its plays tied to it.
+      // One request per song not in Songverse (or a vote for one already asked), its plays tied to it: the organisation's when its sets are (issue #1073).
       const requestOf = new Map<ImportRow, string>();
       for (const one of missing.values()) {
-        const requestId = await this.requests.fromPlays(tx, user.id, teamId, { title: one.title, artist: one.artist, note: missingSongNote(one) });
+        const requestId = await this.requests.fromPlays(tx, user.id, teamId, { title: one.title, artist: one.artist, note: missingSongNote(one) }, setsOrganization);
         if (requestId) for (const row of one.rows) requestOf.set(row, requestId);
       }
       const setOf = options.asSets ? await this.pastSets(tx, user, { teamId, organizationId: setsOrganization }, created.id, toWrite, requestOf) : new Map<number, string>();
       await tx.songPlay.createMany({
-        data: toWrite.map((result) => ({ ...result.data!, teamId, source: "IMPORT" as const, importId: created.id, songRequestId: requestOf.get(result) ?? null, setlistId: setOf.get(result.data!.date.getTime()) ?? null })),
+        data: toWrite.map((result) => ({ ...result.data!, teamId, organizationId: setsOrganization, source: "IMPORT" as const, importId: created.id, songRequestId: requestOf.get(result) ?? null, setlistId: setOf.get(result.data!.date.getTime()) ?? null })),
       });
       return { id: created.id, requests: new Set(requestOf.values()).size, sets: setOf.size };
     });

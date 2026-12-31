@@ -1,9 +1,10 @@
-import { formatSongbookReference, type LyricsMatch } from "@oneverse/core";
+import { formatSongbookReference, type LyricsMatch, type SongSung } from "@oneverse/core";
 import { Quote } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@oneverse/ui/components/command";
 import { cn } from "@oneverse/ui/lib/utils";
+import { NewSongBadge, SungLine } from "@oneverse/planning/components/sung-line";
 import { useInLyrics } from "#/lib/lyrics-search";
 import { useSongSearch, type FoundSong } from "#/lib/song-search";
 import { LyricsSnippet } from "#/components/lyrics-snippet";
@@ -20,6 +21,7 @@ interface Candidate extends PickedSong {
   /** Its number in a songbook, when found by it ("HY 42"). */
   reference?: string;
   lyrics?: LyricsMatch;
+  sung?: SongSung;
 }
 
 const labelOf = (song: { title: string; versionName: string | null }) => (song.versionName ? `${song.title} — ${song.versionName}` : song.title);
@@ -28,6 +30,7 @@ const fromSong = (song: FoundSong): Candidate => ({
   id: song.id,
   label: labelOf(song),
   detail: [song.artists, song.references.slice(0, 2).join(" · ")].filter(Boolean).join(" · ") || null,
+  sung: song.sung,
 });
 
 interface SongPickerProps {
@@ -82,9 +85,9 @@ export function SongPicker({ onPick, placeholder, query: givenQuery, onQueryChan
     : !q
       ? null
       : [
-          ...entries.map((entry) => ({ key: `entry-${entry.songbookId}-${entry.entryCode}`, id: entry.songVersionId, label: entry.title, detail: entry.abbreviation ? entry.songbookName : null, reference: formatSongbookReference(entry) })),
+          ...entries.map((entry) => ({ key: `entry-${entry.songbookId}-${entry.entryCode}`, id: entry.songVersionId, label: entry.title, detail: entry.abbreviation ? entry.songbookName : null, reference: formatSongbookReference(entry), sung: entry.sung })),
           ...songs.map(fromSong),
-          ...lyrics.map((found) => ({ key: `lyrics-${found.id}`, id: found.id, label: labelOf(found), detail: null, lyrics: found.match })),
+          ...lyrics.map((found) => ({ key: `lyrics-${found.id}`, id: found.id, label: labelOf(found), detail: null, lyrics: found.match, sung: found.sung })),
         ].filter(once);
   const waiting = !!q && searching && results?.length === 0;
 
@@ -133,9 +136,11 @@ export function SongPicker({ onPick, placeholder, query: givenQuery, onQueryChan
                 <p className="truncate text-sm font-medium">
                   {song.reference ? <span className="mr-1.5 font-normal text-muted-foreground tabular-nums">{song.reference}</span> : null}
                   {song.label}
+                  <NewSongBadge sung={song.sung} className="ml-2" />
                 </p>
                 {song.lyrics ? <LyricsSnippet match={song.lyrics} className="block truncate text-xs text-muted-foreground" /> : null}
                 {song.detail ? <p className="truncate text-xs text-muted-foreground">{song.detail}</p> : null}
+                {song.sung && !song.sung.isNew ? <SungLine sung={song.sung} className="block truncate" /> : null}
               </div>
               {action?.(song)}
             </CommandItem>

@@ -14,8 +14,8 @@ import { Textarea } from "@oneverse/ui/components/textarea";
 import { downloadBlob } from "@oneverse/ui/lib/download";
 import { CatalogBrowser } from "./-catalog-browser";
 import { CatalogImportDialog } from "./-catalog-import-dialog";
-import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
+import { SongbookOwnerSelect, songbookOwnerFields, type SongbookOwner } from "#/components/songbook-owner";
 import { SectionsEditor } from "#/components/sections-editor";
 import { FieldError } from "@oneverse/ui/components/field";
 
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_protected/songbook-catalogs/$catalogId")
   loader: async ({ context, params }) => {
     const catalog = await apiClient.getSongbookCatalog(params.catalogId).catch(() => null);
     if (!catalog) throw redirect({ to: "/songbook-catalogs" });
-    return { session: context.session, teams: context.teams, catalog };
+    return { session: context.session, catalog };
   },
   component: SongbookCatalogRoute,
 });
@@ -37,17 +37,15 @@ function SongbookCatalogRoute() {
   return <SongbookCatalogDetail key={catalog.id} />;
 }
 
-type Ownership = "personal" | "global" | `team:${string}`;
-
 function SongbookCatalogDetail() {
   const { t, i18n } = useTranslation();
   const { q } = Route.useSearch();
   const router = useRouter();
   const navigate = useNavigate();
-  const { session, teams, catalog } = Route.useLoaderData();
+  const { session, catalog } = Route.useLoaderData();
   const canEdit = session.isGlobalAdmin;
 
-  const [importOwnership, setImportOwnership] = useState<Ownership>("personal");
+  const [owner, setOwner] = useState<SongbookOwner>("personal");
   const [startingImport, setStartingImport] = useState(false);
   const [startImportError, setStartImportError] = useState<string | null>(null);
 
@@ -59,7 +57,6 @@ function SongbookCatalogDetail() {
   const [officialUrl, setOfficialUrl] = useState(catalog.officialUrl ?? "");
   const [language, setLanguage] = useState(catalog.language ?? "");
   const [licensed, setLicensed] = useState(catalog.licensed);
-  const [sections, setSections] = useState(catalog.sections ?? []);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -108,8 +105,7 @@ function SongbookCatalogDetail() {
     try {
       const songbook = await apiClient.importSongbookFromCatalog({
         catalogId: catalog.id,
-        teamId: importOwnership.startsWith("team:") ? importOwnership.slice(5) : undefined,
-        global: importOwnership === "global",
+        ...songbookOwnerFields(owner),
       });
       await navigate({ to: "/songbooks/$songbookId", params: { songbookId: songbook.id } });
     } catch (err) {
@@ -192,19 +188,10 @@ function SongbookCatalogDetail() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <p className="text-sm text-muted-foreground">{t("songbookCatalog.importDescription")}</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <NativeSelect
-              value={importOwnership}
-              onChange={(e) => setImportOwnership(e.target.value as Ownership)}
-            >
-              <option value="personal">{t("songbooks.personal")}</option>
-              {teams.map((team) => (
-                <option key={team.id} value={`team:${team.id}`}>
-                  {team.name}
-                </option>
-              ))}
-              {session.isGlobalAdmin ? <option value="global">{t("songbooks.global")}</option> : null}
-            </NativeSelect>
+          <div className="flex flex-wrap items-start gap-2">
+            <div className="min-w-0 flex-1 basis-64">
+              <SongbookOwnerSelect value={owner} onChange={setOwner} />
+            </div>
             <Button onClick={() => void startImport()} disabled={startingImport}>
               {startingImport ? t("songbookCatalog.startingImport") : t("songbookCatalog.startImport")}
             </Button>
@@ -303,12 +290,13 @@ function SongbookCatalogDetail() {
 
       {/* The printed volumes, copied into songbooks imported from it (issue #55). */}
       <SectionsEditor
-        sections={sections}
+        sections={catalog.sections ?? []}
         canEdit={canEdit}
         description={t("songbookCatalog.sectionsHint")}
+        onUploadImage={async (file) => (await apiClient.uploadSectionImage("songbook-catalogs", catalog.id, file, file.name)).image}
         onSave={async (next) => {
           await apiClient.updateSongbookCatalog(catalog.id, { sections: next });
-          setSections(next);
+          await router.invalidate();
         }}
       />
     </div>

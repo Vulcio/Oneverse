@@ -7,6 +7,7 @@ import type { SongbookSection } from "../../songbook-sections/index.js";
 import type { z } from "zod";
 import type { OwnershipScope } from "./song-sharing.js";
 import type { SongVersionSummary } from "./songs.js";
+import type { SongSung } from "./sung.js";
 
 /** A songbook entry found by reference ("HY 42"), for search (issue #48). */
 export interface SongbookEntryHit {
@@ -20,6 +21,8 @@ export interface SongbookEntryHit {
   title: string;
   /** How its number answers the search (issue #213): exactly, starting with it, or containing it. */
   match?: "exact" | "prefix" | "contains";
+  /** In a set's Add songs (issue #1077): how often its team or organisation sang it. */
+  sung?: SongSung;
 }
 
 export type SongbookKind = "SIMPLE" | "NUMBERED";
@@ -141,8 +144,10 @@ export interface SongInfoRefreshView {
 export interface SongbookDetail extends SongbookSummary {
   entries: SongbookEntry[];
   pendingEntries?: PendingSongbookEntry[];
-  /** Imported from a catalogue whose printed volumes differ from the songbook's: offered to use (issue #55). */
+  /** Imported from a catalogue whose printed volumes differ from the songbook's own: offered to use (issue #55). */
   catalogSections?: SongbookSection[] | null;
+  /** Its sections are its catalogue's, and follow them: it has none of its own (issue #1069). Left out by an older API. */
+  followsCatalogSections?: boolean;
   /** An organisation's songbook (issue #620): whose, and the teams whose admins edit it. Left out by an older API. */
   organization?: { id: string; name: string } | null;
   editorTeams?: { id: string; name: string }[];

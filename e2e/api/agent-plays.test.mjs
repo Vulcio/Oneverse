@@ -169,6 +169,12 @@ check(
 check("…its play still the team's", sql(`select "teamId" from "SongPlay" where "setlistId"='${churchSet}'`) === team.id);
 const orgUndone = await asLead.call("undo_play_import", { importId: orgSets.data?.importId });
 check("…and taken back with its batch", !orgUndone.isError && orgUndone.data?.setsRemoved === 1 && !sql(`select id from "Setlist" where id='${churchSet}'`), orgUndone.text);
+// A song not found is asked for in the organisation's Requests, like its sets (issue #1073), not the team's.
+const orgMissing = await asLead.call("record_plays", { teamId: team.id, plays: [{ date: day(-133), title: `Church only ${stamp}` }], asSets: true, organizationSets: true, requestMissing: true });
+const churchRequest = sql(`select concat_ws(',', coalesce("organizationId", '-'), coalesce("teamId", '-')) from "SongRequest" where title='Church only ${stamp}'`);
+check("…a song not found is asked for in the organisation's Requests, not the team's", !orgMissing.isError && orgMissing.data?.requestsAsked === 1 && churchRequest === `${church.id},-`, `${churchRequest} ${orgMissing.text.slice(0, 300)}`);
+check("…and its past set holds the request", sql(`select count(*) from "SetlistItem" i join "Setlist" s on s.id = i."setlistId" where s."ownerOrganizationId"='${church.id}' and s."eventDate"='${day(-133)}' and i.kind='REQUEST'`) === "1");
+check("…taken back with its batch", !(await asLead.call("undo_play_import", { importId: orgMissing.data?.importId })).isError);
 
 // --- Listing and taking back
 const listed = await asLead.call("list_play_imports", { teamId: team.id });

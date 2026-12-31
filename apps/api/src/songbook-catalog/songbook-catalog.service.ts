@@ -22,6 +22,8 @@ import type { CreateCatalogDto } from "./dto/create-catalog.dto.js";
 import type { UpdateCatalogDto } from "./dto/update-catalog.dto.js";
 import { addEntryTagsToSongs } from "./catalog-tags.js";
 import { applyEntryChangesToSongs } from "./catalog-songs.js";
+import { SectionImagesService } from "../section-images/section-images.service.js";
+import { StorageService } from "../storage/storage.service.js";
 import { SongHistoryService } from "../song-versions/song-history.service.js";
 
 type EntryRow = Prisma.SongbookCatalogEntryGetPayload<object>;
@@ -74,6 +76,8 @@ export class SongbookCatalogService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly history: SongHistoryService,
+    private readonly sectionImages: SectionImagesService,
+    private readonly storage: StorageService,
   ) {}
 
   findAll() {
@@ -129,15 +133,29 @@ export class SongbookCatalogService {
   async update(catalogId: string, dto: UpdateCatalogDto) {
     await this.ensureExists(catalogId);
     const { sections, ...rest } = dto;
-    return this.prisma.client.songbookCatalog.update({
-      where: { id: catalogId },
-      data: { ...rest, ...(sections !== undefined && { sections: validSections(sections) }) },
+    if (sections === undefined) return this.prisma.client.songbookCatalog.update({ where: { id: catalogId }, data: rest });
+    const given = validSections(sections);
+    const saved = await this.prisma.client.$transaction(async (tx) => {
+      await this.sectionImages.claim(tx, { catalogId }, given);
+      return tx.songbookCatalog.update({ where: { id: catalogId }, data: { ...rest, sections: storedSections(given) } });
     });
+    await this.sectionImages.prune({ catalogId }, given);
+    return saved;
   }
 
   async remove(catalogId: string): Promise<void> {
-    await this.ensureExists(catalogId);
-    await this.prisma.client.songbookCatalog.delete({ where: { id: catalogId } });
+    const catalog = await this.prisma.client.songbookCatalog.findUnique({ where: { id: catalogId }, select: { sections: true, sectionImages: { select: { storageKey: true } } } });
+    if (!catalog) throw new NotFoundException("Songbook catalog not found");
+    await this.prisma.client.$transaction(async (tx) => {
+      // The songbooks following its volumes keep them (issue #1069).
+      if (catalog.sections) {
+        const followers = await tx.songbook.findMany({ where: { sourceCatalogId: catalogId, sections: { equals: Prisma.AnyNull } }, select: { id: true } });
+        await tx.songbook.updateMany({ where: { id: { in: followers.map((songbook) => songbook.id) } }, data: { sections: catalog.sections } });
+        await tx.sectionImage.createMany({ data: followers.flatMap(({ id }) => catalog.sectionImages.map(({ storageKey }) => ({ songbookId: id, storageKey }))), skipDuplicates: true });
+      }
+      await tx.songbookCatalog.delete({ where: { id: catalogId } });
+    });
+    await this.storage.deleteUnreferenced(catalog.sectionImages.map((image) => image.storageKey));
   }
 
   async addEntry(catalogId: string, dto: CatalogEntryInputDto): Promise<CatalogEntryResponse> {
@@ -320,7 +338,7 @@ export class SongbookCatalogService {
     if (!file.details?.name) throw new BadRequestException('The file has no catalogue name ("catalog": { "name": ... })');
     const { name, sections, ...details } = file.details;
     const catalog = await this.prisma.client.songbookCatalog.create({
-      data: { name, ...details, ...(sections && { sections: validSections(sections) }) },
+      data: { name, ...details, ...(sections && { sections: storedSections(validSections(sections)) }) },
     });
     const result = await this.importEntries(catalog.id, { content: input.content, filename: input.filename });
     return { catalog, import: result };
@@ -429,11 +447,14 @@ function pick(data: CatalogEntryPatch, fields: CatalogEntryFieldKey[]): CatalogE
 }
 
 /** Printed volumes as stored, or a 400 saying what's wrong with them (overlapping ranges, say). */
-function validSections(sections: unknown): Prisma.InputJsonValue | typeof Prisma.JsonNull {
-  if (sections === null) return Prisma.JsonNull;
+function storedSections(sections: SongbookSection[]): Prisma.InputJsonValue | typeof Prisma.JsonNull {
+  return sections.length > 0 ? (sections as unknown as Prisma.InputJsonValue) : Prisma.JsonNull;
+}
+
+function validSections(sections: unknown): SongbookSection[] {
+  if (sections === null) return [];
   try {
-    const valid = validateSongbookSections(sections);
-    return valid.length > 0 ? (valid as unknown as Prisma.InputJsonValue) : Prisma.JsonNull;
+    return validateSongbookSections(sections);
   } catch (error) {
     throw new BadRequestException(error instanceof Error ? error.message : String(error));
   }

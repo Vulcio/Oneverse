@@ -62,6 +62,16 @@ Un artiste peut avoir plusieurs noms, comme un ancien nom ou une autre orthograp
 
 Sur la page d'un chant, **Progressions d'accords** montre les accords de chaque partie en chiffres, et **Chants aux progressions semblables** : les chants que vous voyez qui partagent le plus d'enchaînements d'accords avec lui - plus l'enchaînement est rare, plus il compte, car 1 4 5 est partout - avec les enchaînements qu'ils partagent. Pratique pour construire un medley ou une transition entre deux chants.
 
+## Statistiques
+
+**Statistiques**, sous **Bibliothèque** dans la barre latérale, montre ce que chantent vos équipes et vos organisations, d'après leurs déroulés passés. Choisissez les déroulés de qui, sur les 3, 6, 12 ou 24 derniers mois ou depuis le début de l'historique, et un type d'événement quand il y en a plusieurs. En haut : le nombre de dates, de chants différents, de chants par date et de chants chantés pour la première fois. En dessous :
+
+- **Les plus chantés** - les chants, selon le nombre de dates où chacun a été chanté ;
+- **Chantés pour la première fois** - les nouveaux chants de la période, les plus récents d'abord ;
+- **Pas chantés récemment** - ceux qui ne l'ont pas été ces 6 derniers mois, les plus chantés auparavant d'abord.
+
+Un chant ouvre sa page. Il ne s'agit que des chants : rien ne dit qui a joué ni qui est venu. Une organisation compte ses propres déroulés, quelle que soit l'équipe ; une équipe compte les siens et ceux qu'elle a joués.
+
 ## Listes intelligentes
 
 **Chants** affiche d'abord 50 chants ; les suivants arrivent quand vous faites défiler jusqu'en bas (ou avec **Afficher plus**), et recharger ou revenir en arrière ramène tous ceux déjà affichés. **Colonnes** choisit les colonnes affichées - Artiste et Étiquettes au départ, avec le titre ; Langue, Statut, Mis à jour, Ajouté et CCLI aussi si vous le voulez - et leur ordre (le titre reste en premier), retenus sur cet appareil.
@@ -110,6 +120,10 @@ Un chant a des onglets :
 - **Liens** - le chant sur Spotify, Apple Music, Deezer et YouTube. Collez un lien, ou trouvez-le : la loupe à côté d'un service (**Chercher sur Spotify**…) y cherche le chant par son titre et son premier artiste et liste quelques résultats, avec leur pochette, leur artiste et leur album (la chaîne d'une vidéo, sur YouTube) ; choisissez-en un et il est enregistré comme lien. Apple Music et Deezer peuvent toujours être cherchés ; Spotify et YouTube une fois que votre administrateur les a configurés. En dessous, les [enregistrements de référence](/fr/library/#enregistrements-de-référence) du chant.
 
 Les modifications des onglets **Infos** et **Éditeur** sont enregistrées ensemble par **Enregistrer le chant** ; les fichiers, l'audio et les liens sont enregistrés dès que vous les ajoutez. **Annuler les modifications** retire ce qui n'est pas enregistré. Le menu **⋯** permet d'**Exporter en ChordPro** ou de **Supprimer le chant**.
+
+### Dans vos déroulés
+
+Dans **Infos**, **Dans vos déroulés** montre combien de fois un chant a été chanté sur 3, 6 et 12 mois et en tout, mois par mois, pour quels événements, la première et la dernière fois, sa tonalité habituelle et les dernières dates : chacune ouvre son déroulé. Quand plusieurs de vos équipes ou organisations l'ont chanté, choisissez les déroulés de qui compter. La carte apparaît dès que l'une d'elles l'a chanté.
 
 ### Illustration
 
@@ -179,7 +193,7 @@ La vue est gardée pour le chant comme les autres, et **Lire les chants en** peu
 
 - **Nouvelle demande** en fait une. Choisissez **Pour** qui quand vous êtes dans plusieurs équipes ou organisations, tapez son **Titre** (et son **Artiste** pour préciser), et choisissez le bon parmi ce que les services de musique ont trouvé, avec sa pochette, son année et ses services ; **Demander**. Introuvable ? **Demander par son nom**, avec l'artiste si vous le connaissez, ou une note qui aide à le trouver. Un chant déjà dans la bibliothèque le signale, et un chant déjà demandé affiche **Déjà demandé** : **Ajouter mon soutien** au lieu de demander à nouveau.
 - **+1**, sur la demande de quelqu'un d'autre, dit que vous le voulez aussi. Les demandes ouvertes sont classées des plus voulues aux moins voulues.
-- Tout membre peut en remplir une : **Créer le chant** ouvre un nouveau chant rempli depuis la demande - son titre, son artiste et ce que les services de musique ont trouvé, à cocher - qui appartient à l'équipe (ou à l'organisation), et l'enregistrer remplit la demande ; **Il est dans la bibliothèque** choisit un chant déjà là.
+- Tout membre peut en remplir une : **Créer le chant** ouvre un nouveau chant rempli depuis la demande - son titre, son artiste et ce que les services de musique ont trouvé, à cocher - qui appartient à l'équipe (ou à l'organisation), et l'enregistrer remplit la demande (celui d'une organisation va dans son [recueil par défaut](/fr/songbooks/#les-recueils-dune-organisation), si elle en a un) ; **Il est dans la bibliothèque** choisit un chant déjà là.
 - Un chant trouvé par un membre attend d'être validé : les admins de l'équipe le **Valider** ou le **Renvoyer** avec une note. Trouvé par un admin, il n'en a pas besoin. Une fois validé, le chant prend la place de la demande dans les déroulés où il a été demandé, et qui l'a demandé ou soutenu est prévenu.
 - Un admin peut **Refuser** une demande, toujours avec un motif : **Mauvais chant**, **Pas adapté**, **Nous l'avons déjà**, ou **Autre** avec une note. Qui l'a demandée peut **Retirer** la sienne tant qu'elle est ouverte.
 

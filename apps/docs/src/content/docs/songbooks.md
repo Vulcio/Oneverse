@@ -7,7 +7,7 @@ A **songbook** is a collection of songs. Yours are listed under **Songbooks**, i
 
 ## Creating a songbook
 
-Choose **Create songbook** and pick its **Type**:
+Choose **Create songbook**. For a published songbook your server has a catalog of, pick it under **Start from a catalog**: its name, numbers and volumes come from the catalog, and there's only its owner left to choose (see [From a published songbook's catalog](/songbooks/#from-a-published-songbooks-catalog)). Otherwise, pick its **Type**:
 
 - **Simple** - an unordered collection; songs have no number.
 - **Numbered** - songs are numbered to match a printed edition, and numbers must be unique.
@@ -34,7 +34,7 @@ Songs are listed in number order (1, 2, 10, 100), and a plain number is kept wit
 
 The songs are a table, like the Library's **Songs**: the number and the title, then the section, the artist, the key and the tempo. **Columns** chooses which others show - Time (the time signature), Length, Tags, Language, CCLI, Updated and Added - and their order, remembered on this device. Click a column's name to sort by it, and a song to open it. Each song has a star (**Add to favorites**), **Add to set**, and **…** with the same as a [right-click](/getting-started/#right-click-menus) on it: **Preview**, **Open** and, if you can change the songbook, **Remove from the songbook**, which takes the song out of the songbook (the song itself stays in your library).
 
-A numbered songbook can have **sections**: ranges of numbers with a label, like a hymnal's printed volumes (1-371 is "JEM1", 372-721 "JEM2"…). You can then filter the songbook by section.
+A numbered songbook can have **sections**: ranges of numbers with a label, like a hymnal's printed volumes (1-371 is "JEM1", 372-721 "JEM2"…). Leave the end empty for the volume that's still growing (1201+ is "JEM5"): it takes every new number, and ends by itself when you add the next one. **Edit** beside a section changes its label, its range or its picture (the volume's cover, say), which shows beside it here and in the songs' **Section** column. You can then filter the songbook by section.
 
 A song's page lists its songbooks with its full reference - the songbook's abbreviation, the number and the volume: **JEM 855 · JEM3** - and **Copy** puts "Title — JEM 855 · JEM3" on the clipboard, to give someone who doesn't use Songverse. A set shows it under each song too.
 
@@ -55,9 +55,10 @@ When a songbook you started should be your team's, open **Share** and, under **G
 
 In an [organisation](/organizations/), a songbook can belong to the organisation itself: everyone in it, whatever their team, opens it (unless it's [kept to some teams](/songbooks/#only-some-teams-read-it)) and reads its songs, charts and words included, and its teams put them in their sets. It is marked with the organisation's name in your songbooks.
 
-- **Making one** - an admin of the organisation chooses it as the owner in **Create songbook**.
+- **Making one** - an admin of the organisation chooses it as the owner in **Create songbook**, with or without a catalog, or on a catalog's page.
 - **Teams that edit it** - its admins open **Share** and tick the teams under **Teams that edit it**. Those teams' admins add, remove and renumber its songs, change its details and edit the charts of the organisation's songs in it; they don't delete it or share it. Everyone else in the organisation reads it.
 - **Its songs** - songs given to the organisation are its own: its admins change, delete and share them, and the admins of a team that edits a songbook they're in edit their charts. They show as **Organisation** in the Library.
+- **Its default songbook** - on the organisation's page, under **Songbooks**, its admins choose a **Default songbook**: the songs made for the organisation from then on, with **Create the song** on one of its [requests](/library/#requests) or by an AI app, go in it. In a numbered songbook, each takes the number after the highest. It's a songbook everyone in the organisation reads, and not one started from a catalog, whose numbers are the printed book's. A song that was already in the library stays where it is.
 
 ### Only some teams read it
 
@@ -77,7 +78,9 @@ An organisation that owns songs or songbooks can't be deleted until they're dele
 
 The **Songbook catalog** (**Browse catalog**) is a directory of known published songbooks: their numbers, titles, credits, keys and more - but no lyrics or chords.
 
-A catalog can list its printed volumes, the same way as a songbook's sections. Starting a songbook from it copies them; a songbook started before the catalog had them offers **Use the catalogue's volumes**.
+A catalog can list its printed volumes, the same way as a songbook's sections. A songbook started from it follows them: when the catalog's volumes change, so do the songbook's. Change them in the songbook and it keeps its own; **Use the catalogue's volumes** makes it follow the catalog again.
+
+Everyone can start a songbook from a catalog: in **Create songbook**, or on the catalog's page under **Import into Songverse**. Either way, choose who owns it: you, a team, or an organisation you're an admin of.
 
 Starting a songbook from a catalog gives you every entry at once. Entries whose song isn't in your library yet are listed under **Pending entries**: **Start** one to create the song with the catalog's details filled in, then add its words and chords.
 

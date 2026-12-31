@@ -87,7 +87,9 @@ export function CatalogBrowser({
   const [tag, setTag] = useState("");
   const [key, setKey] = useState("");
   const [language, setLanguage] = useState("");
-  const [volume, setVolume] = useState("");
+  const [pickedVolume, setVolume] = useState("");
+  // One renamed or removed since isn't looked for any more.
+  const volume = sections?.some((section) => section.label === pickedVolume) ? pickedVolume : "";
   const [library, setLibrary] = useState<SongbookCatalogLibrary | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [video, setVideo] = useState<YouTubeVideo | null>(null);

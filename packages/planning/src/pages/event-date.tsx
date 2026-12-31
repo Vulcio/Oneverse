@@ -222,10 +222,10 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <JoinRequests teamId={date.teamId} eventId={date.eventId} date={date.date} parts={date.parts} asking={date.asking} partLabel={partLabel} act={act} />
-              {date.lineup.length === 0 && (date.missing ?? []).length === 0 && (date.volunteerOptions ?? []).length === 0 ? (
+              {date.lineup.length === 0 && !date.others?.joined.length && !date.others?.ifNeeded.length && (date.missing ?? []).length === 0 && (date.volunteerOptions ?? []).length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("teamCalendar.lineupNobody")}</p>
               ) : (
-                <LineupLine teamId={date.teamId} eventId={date.eventId} date={date.date} parts={date.parts} lineup={date.lineup} partLabel={partLabel} missing={date.missing} volunteerOptions={date.team && !date.guest ? [] : date.volunteerOptions} onChanged={() => act(async () => {})} />
+                <LineupLine teamId={date.teamId} eventId={date.eventId} date={date.date} parts={date.parts} lineup={date.lineup} others={date.others} partLabel={partLabel} missing={date.missing} volunteerOptions={date.team && !date.guest ? [] : date.volunteerOptions} onChanged={() => act(async () => {})} />
               )}
             </CardContent>
           </Card>

@@ -204,7 +204,7 @@ await step("the page fits a phone, with the list (issue #210)", async () => {
   await page.screenshot({ path: `${SP}/catalog-desktop.png` });
 });
 
-await step("a catalogue's printed volumes; a songbook imported before offers them", async () => {
+await step("a catalogue's printed volumes; a songbook imported before follows them until it has its own", async () => {
   const earlier = await api(admin, "POST", "/songbooks/import-from-catalog", { catalogId: cat.id });
   await page.goto(`${WEB}/songbook-catalogs/${cat.id}`);
   await page.waitForLoadState("networkidle");
@@ -212,15 +212,23 @@ await step("a catalogue's printed volumes; a songbook imported before offers the
   await volumes.getByLabel("Label, e.g. JEM1").fill(`BB${tag}1`);
   await volumes.getByLabel("Start").fill("1");
   await volumes.getByLabel("End").fill("500");
-  await volumes.getByRole("button", { name: "Add" }).click();
+  await volumes.getByRole("button", { name: "Add", exact: true }).click();
   await volumes.getByText(`BB${tag}1`).waitFor();
   await page.goto(`${WEB}/songbooks/${earlier.id}`);
   await page.waitForLoadState("networkidle");
   // Under the songbook's details (issue #148).
   await page.getByTestId("songbook-details-toggle").click();
-  await page.getByRole("button", { name: "Use the catalogue's volumes" }).click();
-  await page.getByRole("button", { name: "Use the catalogue's volumes" }).waitFor({ state: "detached" });
-  await page.getByTestId("sections-editor").getByText(`BB${tag}1`).waitFor();
+  await volumes.getByText(`BB${tag}1`).waitFor();
+  await volumes.getByText("They follow its changes until you change them here.").waitFor();
+  await volumes.getByLabel("Label, e.g. JEM1").fill("Mine");
+  await volumes.getByLabel("Start").fill("501");
+  await volumes.getByRole("button", { name: "Add", exact: true }).click();
+  await volumes.getByText("(501+)").waitFor();
+  const use = page.getByRole("button", { name: "Use the catalogue's volumes" });
+  await use.click();
+  await use.waitFor({ state: "detached" });
+  await volumes.getByText("(501+)").waitFor({ state: "detached" });
+  await volumes.getByText(`BB${tag}1`).waitFor();
 });
 
 const readerPage = await context.browser().newContext({ viewport: { width: 1280, height: 900 } }).then((c) => c.newPage());
