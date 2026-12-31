@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { SheetEditError, correctSheet, readSheetMusic, sheetBar, sheetKey, writeXml, type SheetEdit } from "../sheet-music/index.js";
-import { keepMarks, markPlaces, moveBars, placesToCheck, readSheetReport } from "../sheet-report/index.js";
+import { keepMarks, markPlaces, moveBars, placesToCheck, readSheetReport, undoneReport } from "../sheet-report/index.js";
 
 const note = (pitch: string, duration: number, type: string, more = "", voice = 1) => `<note>${pitch === "R" ? "<rest/>" : `<pitch><step>${pitch[0]}</step><octave>${pitch[1]}</octave></pitch>`}<duration>${duration}</duration><voice>${voice}</voice><type>${type}</type>${more}</note>`;
 const word = (text: string, syllabic = "single", verse = 1) => `<lyric number="${verse}"><syllabic>${syllabic}</syllabic><text>${text}</text></lyric>`;
@@ -182,6 +182,12 @@ describe("a report under review", () => {
     const back = moveBars(cut, { bar: 0, at: null });
     expect([back.bars.length, back.places[0]!.bar, back.places[1]!.bars]).toEqual([3, 1, [0, 1]]);
     expect(back.bars[0]!.box![2]).toBeCloseTo(0.2);
+  });
+
+  it("goes back to before a correction, with what was marked since", () => {
+    const now = { ...markPlaces(report, [{ place: 0, mark: "corrected" }, { place: 1, mark: "right" }]), corrected: true, revision: 1 };
+    const back = undoneReport(report, now);
+    expect([back.places.map((place) => place.mark), back.corrected, back.revision]).toEqual([[undefined, "right", undefined], undefined, 2]);
   });
 
   it("follows a bar taken out, and one added", () => {

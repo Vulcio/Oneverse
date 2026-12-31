@@ -131,10 +131,12 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
     deleteAttachment: (songVersionId: string, attachmentId: string) =>
       request<void>(`/song-versions/${songVersionId}/attachments/${attachmentId}`, { method: "DELETE" }),
     /** What the converter that made a sheet said of it (issue #1057): 404 for a file without a report. */
-    getSheetReport: (songVersionId: string, attachmentId: string) => request<SheetReport>(`/song-versions/${songVersionId}/attachments/${attachmentId}/sheet-report`),
+    getSheetReport: (songVersionId: string, attachmentId: string) => request<SheetReport & { /** How many saved corrections can be taken back. */ undo: number }>(`/song-versions/${songVersionId}/attachments/${attachmentId}/sheet-report`),
     /** Marks a converted sheet's places as looked at, or the whole song (issue #1054); answers its report. */
     reviewSheet: (songVersionId: string, attachmentId: string, review: ReviewSheetRequest) =>
       request<SheetReport>(`/song-versions/${songVersionId}/attachments/${attachmentId}/sheet-report`, { method: "PATCH", body: JSON.stringify(review) }),
+    /** The sheet as it was before the corrections saved last: a new file in its place. */
+    undoSheet: (songVersionId: string, attachmentId: string, revision: number) => request<Attachment>(`/song-versions/${songVersionId}/attachments/${attachmentId}/sheet-corrections/undo`, { method: "POST", body: JSON.stringify({ revision }) }),
     /** Corrects a converted sheet; answers the corrected file, with an id of its own. SHEET_CHANGED (409) when someone else did meanwhile. */
     correctSheet: (songVersionId: string, attachmentId: string, corrections: CorrectSheetRequest) =>
       request<Attachment>(`/song-versions/${songVersionId}/attachments/${attachmentId}/sheet-corrections`, { method: "POST", body: JSON.stringify(corrections) }),

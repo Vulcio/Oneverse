@@ -152,6 +152,11 @@ export const CorrectSheetSchema = z.strictObject({
 });
 export type CorrectSheetRequest = z.input<typeof CorrectSheetSchema>;
 
+/** Takes back the corrections saved last on a converted sheet (issue #1054). */
+export const UndoSheetSchema = z.strictObject({
+  revision: z.number().int().min(0).describe("The report's `revision`: refused when the sheet was corrected since"),
+});
+
 export const BULK_UPLOAD_TYPES = ["CHORDPRO", "PDF", "MUSICXML"] as const;
 export type BulkUploadTypeValue = (typeof BULK_UPLOAD_TYPES)[number];
 

@@ -27,7 +27,7 @@ import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AttachmentsService } from "./attachments.service.js";
 import { AttachmentResponseDto, WaveformResponseDto } from "./dto/attachment-response.dto.js";
-import { AnswerRecordingAskDto, CorrectSheetDto, ProcessAttachmentDto, ReviewSheetDto, UpdateAttachmentDto, UploadAttachmentDto, UseTakeDto } from "./dto/upload-attachment.dto.js";
+import { AnswerRecordingAskDto, CorrectSheetDto, UndoSheetDto, ProcessAttachmentDto, ReviewSheetDto, UpdateAttachmentDto, UploadAttachmentDto, UseTakeDto } from "./dto/upload-attachment.dto.js";
 import { SheetReviewService } from "./sheet-review.service.js";
 import { sniffAudioType } from "./sniff-audio.js";
 import { FileLinksService } from "../files/file-links.service.js";
@@ -195,7 +195,7 @@ export class AttachmentsController {
 
   /** What a PDF to MusicXML converter said of the sheet (issue #1057): where its bars are on the PDF's pages, and the places to check. */
   @Get(":attachmentId/sheet-report")
-  @ApiOkResponse({ description: "The converter's report: `bars` and `places`, as its .review.json file. 404 for a file without one." })
+  @ApiOkResponse({ description: "The converter's report: `bars` and `places`, as its .review.json file, and how many saved corrections can be taken back (`undo`). 404 for a file without one." })
   async sheetReport(
     @Param("songVersionId") songVersionId: string,
     @Param("attachmentId") attachmentId: string,
@@ -230,6 +230,20 @@ export class AttachmentsController {
   ): ReturnType<SheetReviewService["correct"]> {
     await this.access.assertCanSeeSong(user, songVersionId);
     return this.sheetReview.correct(user, songVersionId, attachmentId, dto);
+  }
+
+  /** Takes back the corrections saved last (issue #1054); again, the ones before. */
+  @Post(":attachmentId/sheet-corrections/undo")
+  @UseGuards(SongverseGuard)
+  @ApiCreatedResponse({ type: AttachmentResponseDto, description: "The sheet as it was before them: a new file, with a new id. 404 when none can be taken back, 409 SHEET_CHANGED when it was corrected since `revision`." })
+  async undoSheet(
+    @Param("songVersionId") songVersionId: string,
+    @Param("attachmentId") attachmentId: string,
+    @SignedIn() user: AuthenticatedUser,
+    @Body() dto: UndoSheetDto,
+  ): ReturnType<SheetReviewService["undo"]> {
+    await this.access.assertCanSeeSong(user, songVersionId);
+    return this.sheetReview.undo(user, songVersionId, attachmentId, dto.revision);
   }
 
   /**

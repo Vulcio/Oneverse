@@ -133,6 +133,14 @@ export function moveBars(report: SheetReport, { bar, at, gone: removed }: BarsMo
   };
 }
 
+/** How many saved corrections of a sheet are kept to be taken back, the latest. */
+export const SHEET_VERSIONS_KEPT = 10;
+
+/** The report as it was before a correction taken back, with what was marked right or ignored since. */
+export function undoneReport(before: SheetReport, now: SheetReport): SheetReport {
+  return { ...before, revision: (now.revision ?? 0) + 1, places: before.places.map((place, index) => { const mark = now.places[index]?.mark; return mark === "corrected" ? place : { ...place, mark }; }) };
+}
+
 export const isSheetReport = (filename: string): boolean => filename.toLowerCase().endsWith(SHEET_REPORT_SUFFIX);
 
 /** What a sheet and its report share: "0217-Nous sommes" for both "0217-Nous sommes.musicxml" and "0217-Nous sommes.review.json". */

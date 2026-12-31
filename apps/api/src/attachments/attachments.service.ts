@@ -417,7 +417,7 @@ export class AttachmentsService {
     const row = await this.prisma.client.sheetReport.findUnique({ where: { attachmentId: attachment.id }, select: { report: true } });
     const report = row && readSheetReport(row.report);
     if (!report) throw new NotFoundException("This file has no report");
-    return report;
+    return { ...report, undo: await this.prisma.client.sheetVersion.count({ where: { attachmentId: attachment.id } }) };
   }
 
   /** A resized WebP rendition of an image attachment (see ImageService.resize for sizing rules). */

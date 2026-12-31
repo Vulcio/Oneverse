@@ -135,6 +135,29 @@ try {
     if (saved.revision !== 3 || saved.bars.length !== 4 || saved.places.filter((one) => one.mark === "corrected").length !== 3) throw new Error(JSON.stringify(saved));
   });
 
+  await step("saved corrections are taken back, the last ones first", async () => {
+    const before = await reportOf(songs[0]);
+    if (before.undo !== 3) throw new Error(`${before.undo} to take back`);
+    const press = async () => {
+      await page.getByTestId("review-undo-saved").getByRole("button", { name: "Take back the last corrections" }).click();
+      await page.getByTestId("review-undo-saved").getByRole("button", { name: "Take back what was saved last" }).click();
+    };
+    await press();
+    await page.getByText("1 place left to check").waitFor();
+    await until("three bars on both sides", async () => (await page.getByTestId("review-pdf-bar").count()) === 3 && (await page.getByTestId("review-sheet-bar").count()) === 3);
+    await press();
+    await page.getByText("2 places left to check").waitFor();
+    if (/>dominant</.test(await textOf(songs[0]))) throw new Error("the chord is still there");
+    await press();
+    await page.getByText("3 places left to check").waitFor();
+    await page.getByTestId("review-undo-saved").waitFor({ state: "detached" });
+    const now = await sheetOf(songs[0]);
+    const report = await reportOf(songs[0]);
+    if (now.sheetReport.corrected || report.undo !== 0 || report.revision !== 6) throw new Error(JSON.stringify(report));
+    const none = await call(admin, "POST", `/song-versions/${songs[0].id}/attachments/${now.id}/sheet-corrections/undo`, { revision: 6 });
+    if (none.status !== 404) throw new Error(`answered ${none.status}`);
+  });
+
   await step("the song is marked as checked, and the next one is a press away", async () => {
     await page.getByTestId("review-check").click();
     await page.getByTestId("review-checked").waitFor();

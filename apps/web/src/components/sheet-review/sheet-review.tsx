@@ -1,10 +1,11 @@
-import { ApiError, SheetEditError, correctSheet, markPlaces, moveBars, readSheetMusic, sheetMusicText, sheetStem, type Attachment, type PlaceMark, type SheetEdit, type SheetEditProblem, type SheetReport, type SongbookSheets, type XmlElement } from "@oneverse/core";
+import { ApiError, SheetEditError, correctSheet, SHEET_VERSIONS_KEPT, markPlaces, moveBars, readSheetMusic, sheetMusicText, sheetStem, type Attachment, type PlaceMark, type SheetEdit, type SheetEditProblem, type SheetReport, type SongbookSheets } from "@oneverse/core";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, CircleCheck, Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
+import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
 import { FieldError } from "@oneverse/ui/components/field";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
@@ -23,6 +24,14 @@ interface Song {
 /** The song's PDF the sheet was made from: the one named as it is, else its first. */
 const pdfOf = (files: Attachment[], sheet: Attachment) => files.find((file) => sheetStem(file.filename) === sheetStem(sheet.filename)) ?? files[0];
 
+/** The sheet and its report; null when it can't be read. */
+async function readSheet(songId: string, fileId: string) {
+  const [{ undo, ...report }, blob] = await Promise.all([apiClient.getSheetReport(songId, fileId), apiClient.downloadAttachment(songId, fileId)]);
+  const music = readSheetMusic(sheetMusicText(new Uint8Array(await blob.arrayBuffer())) ?? "");
+  return music && { report: report as SheetReport, root: music.root, undo };
+}
+type Read = NonNullable<Awaited<ReturnType<typeof readSheet>>>;
+
 /**
  * A converted sheet gone over beside the PDF it was made from (issue #1054):
  * the converter's places to check one after the other, shown on both sides,
@@ -30,15 +39,14 @@ const pdfOf = (files: Attachment[], sheet: Attachment) => files.find((file) => s
  */
 export function SheetReview({ song, file, files, songbookId }: { song: Song; file: Attachment; files: Attachment[]; /** The songbook being gone over: its next song is offered. */ songbookId?: string }) {
   const { t } = useTranslation();
-  const [read, setRead] = useState<{ report: SheetReport; root: XmlElement } | null>(null);
+  const [read, setRead] = useState<Read | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    Promise.all([apiClient.getSheetReport(song.id, file.id), apiClient.downloadAttachment(song.id, file.id).then((blob) => blob.arrayBuffer())]).then(
-      ([report, bytes]) => {
+    readSheet(song.id, file.id).then(
+      (found) => {
         if (cancelled) return;
-        const music = readSheetMusic(sheetMusicText(new Uint8Array(bytes)) ?? "");
-        if (music) setRead({ report, root: music.root });
+        if (found) setRead(found);
         else setError(t("sheetMusic.unreadable", { name: file.filename }));
       },
       (err) => !cancelled && setError(err instanceof Error ? err.message : String(err)),
@@ -53,7 +61,7 @@ export function SheetReview({ song, file, files, songbookId }: { song: Song; fil
   return <Review song={song} file={file} files={files} songbookId={songbookId} opened={read} />;
 }
 
-function Review({ song, file: openedFile, files, songbookId, opened }: { song: Song; file: Attachment; files: Attachment[]; songbookId?: string; opened: { report: SheetReport; root: XmlElement } }) {
+function Review({ song, file: openedFile, files, songbookId, opened }: { song: Song; file: Attachment; files: Attachment[]; songbookId?: string; opened: Read }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [file, setFile] = useState(openedFile);
@@ -168,12 +176,31 @@ function Review({ song, file: openedFile, files, songbookId, opened }: { song: S
       const next = await apiClient.correctSheet(song.id, file.id, { revision, edits: edits.map(({ edit }) => edit), places });
       const corrected = { ...markPlaces(report, places.map((index) => ({ place: index, mark: "corrected" as const }))), corrected: true, revision: revision + 1 };
       setFile(next);
-      setSaved({ root, report: corrected });
+      setSaved({ root, report: corrected, undo: Math.min(SHEET_VERSIONS_KEPT, saved.undo + 1) });
       setEdits([]);
       setUndone([]);
       if (picked.place !== null) goTo(nextPlace(corrected, picked.place), corrected);
-      // The corrected sheet is a file of its own: the address follows it.
-      void navigate({ to: "/library/$songVersionId/sheet-review/$attachmentId", params: { songVersionId: song.id, attachmentId: next.id }, search: { songbook: songbookId }, replace: true, resetScroll: false, ignoreBlocker: true });
+      follow(next);
+    } catch (err) {
+      failed(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+  /** The corrected sheet is a file of its own: the address follows it. */
+  const follow = (next: Attachment) =>
+    void navigate({ to: "/library/$songVersionId/sheet-review/$attachmentId", params: { songVersionId: song.id, attachmentId: next.id }, search: { songbook: songbookId }, replace: true, resetScroll: false, ignoreBlocker: true });
+  async function undoSaved() {
+    setBusy(true);
+    try {
+      const next = await apiClient.undoSheet(song.id, file.id, saved.report.revision ?? 0);
+      const found = await readSheet(song.id, next.id);
+      if (!found) throw new Error(t("sheetMusic.unreadable", { name: next.filename }));
+      setFile(next);
+      setSaved(found);
+      setUndone([]);
+      goTo(nextPlace(found.report, null), found.report);
+      follow(next);
     } catch (err) {
       failed(err);
     } finally {
@@ -303,6 +330,11 @@ function Review({ song, file: openedFile, files, songbookId, opened }: { song: S
               {busy ? <Spinner /> : null}
               {corrected && left > 1 ? t("sheetReview.saveNext") : t("sheetReview.save")}
             </Button>
+          </div>
+        ) : null}
+        {canChange && saved.undo > 0 && !edits.length ? (
+          <div className="self-start" data-testid="review-undo-saved">
+            <ConfirmButton label={t("sheetReview.undoSaved")} confirmLabel={t("sheetReview.undoSavedConfirm")} busyLabel={<Spinner />} cancelLabel={t("common.cancel")} busy={busy} onConfirm={undoSaved} />
           </div>
         ) : null}
         {information ? (

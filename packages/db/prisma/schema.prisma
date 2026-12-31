@@ -3088,6 +3088,7 @@ model Attachment {
   createdAt              DateTime             @default(now())
 
   sheetReport SheetReport?
+  sheetVersions SheetVersion[]
 
   songVersion       SongVersion @relation(fields: [songVersionId], references: [id], onDelete: Cascade)
   uploadedBy        User?       @relation("AttachmentUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
@@ -3121,6 +3122,21 @@ model SheetReport {
   updatedAt        DateTime @updatedAt
 
   attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+}
+
+/// A converted sheet as it was before a saved correction (issue #1054), the
+/// last few of them: taking the correction back puts it in its place again.
+model SheetVersion {
+  id           String   @id @default(cuid())
+  attachmentId String
+  /// The MusicXML itself: small, and gone with the sheet.
+  music        String
+  report       Json
+  createdAt    DateTime @default(now())
+
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+
+  @@index([attachmentId, createdAt])
 }
 
 /// An audio file's waveform (issue #388), worked out once by the Worker from

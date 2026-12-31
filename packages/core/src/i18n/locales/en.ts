@@ -1952,6 +1952,8 @@ const en = {
     join: "Join bars {{first}} and {{last}}",
     removeBar: "Remove bar {{bar}}",
     copyBar: "Add a bar like it",
+    undoSaved: "Take back the last corrections",
+    undoSavedConfirm: "Take back what was saved last",
     key: "Key signature from bar {{bar}}",
     noSharps: "No sharps or flats",
     undo: "Undo",

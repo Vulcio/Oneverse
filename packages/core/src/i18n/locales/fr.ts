@@ -1950,6 +1950,8 @@ const fr: Messages = {
     join: "Réunir les mesures {{first}} et {{last}}",
     removeBar: "Supprimer la mesure {{bar}}",
     copyBar: "Ajouter une mesure identique",
+    undoSaved: "Annuler les dernières corrections",
+    undoSavedConfirm: "Annuler ce qui a été enregistré en dernier",
     key: "Armure à partir de la mesure {{bar}}",
     noSharps: "Ni dièse ni bémol",
     undo: "Annuler",
