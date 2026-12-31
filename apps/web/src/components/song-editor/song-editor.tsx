@@ -43,6 +43,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@oneverse/ui/component
 import { apiClient } from "#/lib/api-client";
 import { attachmentTypeFor, isPdf } from "./attachment-types";
 import { RepeatsCard } from "./repeats-card";
+import { ChartFromSheetCard } from "./chart-from-sheet-card";
 import { ReplaceChartDialog } from "./replace-chart-dialog";
 import { SongContentCard, type SourceFile } from "./song-content";
 import {
@@ -215,6 +216,8 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
   const [chartMatch, setChartMatch] = useState<MetadataMatch | null>(null);
   const [sourceFile, setSourceFile] = useState<SourceFile | null>(null);
   const [replacing, setReplacing] = useState(false);
+  // The song's sheet music its chart is made from (issue #1045), as Replace opens.
+  const [fromSheet, setFromSheet] = useState<Attachment | null>(null);
   const [basedOn, setBasedOn] = useState<BasedOn | null>(props.mode === "create" && props.linkTo ? { ...props.linkTo, copied: false } : null);
   const [matches, setMatches] = useState<SongMatch[]>([]);
   const [dismissedTitle, setDismissedTitle] = useState<string | null>(null);
@@ -696,6 +699,7 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
                   onFormatChange={(format) => updateForm((current) => withContent(current, current.content, format))}
                   sourceFile={sourceFile}
                   onSourceFile={setSourceFile}
+                  songKey={form.key}
                   incoming={props.mode === "create" ? props.incoming : null}
                   onFileDetails={(details, fileName) => {
                     const { filled } = withFileDetails(form, details, fileName);
@@ -952,6 +956,15 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
           <fieldset disabled={saving} className="min-w-0">
             {/* Sections written out again (issue #231): linked as passes of the one they repeat. */}
             {edit && canChangeChart && !suggesting ? <RepeatsCard songVersionId={edit.version.id} revision={edit.version.documentJson.revision} sections={form.sections} dirty={dirty} /> : null}
+            {edit && canChangeChart && form.sections.every((section) => section.lines.every((line) => !line.text.trim() && line.chords.length === 0)) ? (
+              <ChartFromSheetCard
+                attachments={attachments}
+                onMake={(sheet) => {
+                  setFromSheet(sheet);
+                  setReplacing(true);
+                }}
+              />
+            ) : null}
             <Suspense fallback={<p className="py-8 text-center text-sm text-muted-foreground">{t("songEditor.loadingEditor")}</p>}>
               <StructuredEditor
                 sections={form.sections}
@@ -1015,10 +1028,20 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
 
       <ReplaceChartDialog
         open={replacing}
-        onOpenChange={setReplacing}
+        onOpenChange={(open) => {
+          setReplacing(open);
+          if (!open) setFromSheet(null);
+        }}
         song={{ title: form.title, artist: form.artists[0], language: form.language || undefined }}
         songVersionId={edit?.version.id}
         attachments={attachments}
+        readFirst={fromSheet}
+        songKey={form.key}
+        fillDetails={(details, now) => {
+          const { filled } = withFileDetails(form, details, "");
+          if (now) updateForm((current) => withFileDetails(current, details, "").form);
+          return filled.map((field) => t(`songEditor.fields.${field}`));
+        }}
         onReplace={(content, format, file) => {
           updateForm((current) => withContent(current, content, format));
           if (file) setSourceFile(file);

@@ -29,6 +29,25 @@ export const HYMN = score(
 export const pass = (id: string, text: string) => ({ section: { id }, lines: [{ kind: "lyric" as const, text }] });
 export const HYMN_PASSES = [pass("v1", "One happy day sung"), pass("v2", "Two days"), pass("v3", "Three")];
 
+const chord = (step: string, kind = "major", bass = "") => `<harmony><root><root-step>${step}</root-step></root><kind>${kind}</kind>${bass ? `<bass><bass-step>${bass}</bass-step><bass-alter>1</bass-alter></bass>` : ""}</harmony>`;
+
+/** Two verses under one another, then a chorus with one line of words, all of it repeated; a chord between two words, one over a rest. */
+export const VERSES_AND_CHORUS = score([
+  [
+    "Voice",
+    [
+      `<direction><sound tempo="96"/></direction>${start("G", 2)}${chord("G")}${note("G4", 2, lyric(1, "Morn", "begin") + lyric(2, "Eve", "begin"))}${note("A4", 2, lyric(1, "ing", "end") + lyric(2, "ning", "end"))}${note("B4", 2, lyric(1, "light") + lyric(2, "falls"))}`,
+      `${chord("D", "major", "F")}${note("A4", 4, lyric(1, "comes") + lyric(2, "on"))}${chord("E", "minor")}${note("G4", 2, lyric(1, "round,") + lyric(2, "down,"))}`,
+      `${chord("C")}${note("rest", 2)}${note("E4", 2, lyric(1, "Birds") + lyric(2, "Stars"))}${note("G4", 2, lyric(1, "sing") + lyric(2, "shine"))}`,
+      `${note("A4", 6, lyric(1, "out.") + lyric(2, "out."))}`,
+      `${chord("G")}${note("B4", 2, lyric(1, "Ring"))}${note("B4", 2, lyric(1, "the"))}${note("D5", 2, lyric(1, "bells"))}`,
+      `${chord("D")}${note("A4", 2, lyric(1, "a", "begin"))}${chord("G")}${note("G4", 4, lyric(1, "gain,", "end"))}`,
+      `${chord("C")}${note("E4", 2, lyric(1, "Ring"))}${note("E4", 2, lyric(1, "them"))}${note("G4", 2, lyric(1, "loud"))}`,
+      `${chord("D")}${note("A4", 2, lyric(1, "and"))}${chord("G")}${note("G4", 4, lyric(1, "long!"))}${again}`,
+    ],
+  ],
+]);
+
 /** A second voice on the first one's staff, in its first bar only, and a chord symbol over a held note. */
 export const TWO_VOICES = score([
   [

@@ -1,5 +1,6 @@
 import { decodeSongFile } from "../import-detection/decode.js";
 import { unzipSync } from "fflate";
+import { parseKey } from "../music-keys/transpose.js";
 import { playedOrder, type BarSigns } from "./order.js";
 import { childOf, childrenOf, numberOf, parseXml, textOf, within, type XmlElement } from "./xml.js";
 
@@ -247,6 +248,14 @@ export function readSheetMusic(text: string): SheetMusic | null {
   });
   const tempo = measures.flatMap((part) => part.flatMap((measure) => within(measure, "sound"))).map(({ attributes }) => Number(attributes.tempo)).find((one) => one > 0) ?? null;
   return { root, score: { time: time ?? { numerator: 4, denominator: 4 }, tempo, voices: voicesOf(root, parts), bars, order, verses: inOrder(bars.flatMap((bar) => bar.verses)) } };
+}
+
+/** Semitones from the key a sheet starts in to the song's, the short way round; null without one. By key signature: a sheet rarely says if it's minor. */
+export function stepsToKey({ bars }: SheetMusic["score"], songKey: string | null): number | null {
+  const key = songKey ? parseKey(songKey) : null;
+  if (!key) return null;
+  const major = key.semitone + (key.minor ? 3 : 0);
+  return nearestKey(major - 7 * bars[0]!.fifths);
 }
 
 /** The key signature with the fewest sharps or flats, of those that sound the same: 7 flats are 5 sharps. */

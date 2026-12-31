@@ -41,7 +41,8 @@ import { readSheetMusic } from "../sheet-music/read.js";
 import { sheetFollower, sheetSections, sheetStretches, type RecordingBeat } from "../sheet-music/follow.js";
 import { loopStretches, sheetClock, sheetLoop, sheetNotes, type SheetLoop } from "../sheet-music/play.js";
 import { fitVoices, sheetInstrumentOf, writeSheetMusic, type SheetChoice } from "../sheet-music/arrange.js";
-import { HYMN, HYMN_PASSES, TIED, TWO_VOICES, pass, signs } from "./sheets.js";
+import { sheetMusicChart } from "../sheet-music/chart.js";
+import { HYMN, HYMN_PASSES, TIED, TWO_VOICES, VERSES_AND_CHORUS, pass, signs } from "./sheets.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
 import { findBibleBook } from "../scriptures/books.js";
@@ -4434,6 +4435,16 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "a hymn's three verses", args: [HYMN] },
           { name: "a tie over the bar line, a grace note left out, two voices on a note", args: [TIED] },
           { name: "a second voice sings with the first where it has nothing", args: [TWO_VOICES] },
+        ],
+      },
+      sheetMusicChart: {
+        about: "A song's chart from its sheet music, as text a song is made from: whole words with the chords on their syllables, a verse for each time through, the words that come back as the chorus (its name alone when it comes back the same), \"[|]\" at the bar lines. In the song's key when it's given, else the sheet's. Empty without words or chords; what the sheet says of the song comes with it.",
+        params: ["text", "songKey"],
+        run: (text: string, songKey: string | null) => sheetMusicChart(readSheetMusic(text)!, songKey),
+        cases: [
+          { name: "two verses and a chorus", args: [VERSES_AND_CHORUS, null] },
+          { name: "in the song's key, with its flats", args: [VERSES_AND_CHORUS, "Bb"] },
+          { name: "neither words nor chords", args: [TIED, null] },
         ],
       },
       sheetSections: {

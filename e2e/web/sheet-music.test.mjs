@@ -43,6 +43,10 @@ const attach = async (songId, name, text, owner = me) => {
 const song = await makeSong("Sheet hymn");
 await attach(song.id, "Hymn.musicxml", hymn);
 const plain = await makeSong("Sheet none");
+// Sheet music with verses and a chorus, in G, on a song in B flat without a chart (issue #1045).
+const verses = cases.sheetMusicChart.cases[0].args[0];
+const chartless = await api(me, "POST", "/song-versions", { title: `Sheet chartless ${stamp}`, language: "en", artists: ["Someone"], content: "", contentFormat: "CHORDPRO", key: "Bb" });
+await attach(chartless.id, "Bells.musicxml", verses);
 // A recording of it that isn't sung as written: two bars before, the second verse, a bar of nothing, the first verse. Three beats a bar of 0.6 s.
 const recorded = await api(me, "POST", "/song-versions", { title: `Sheet recorded ${stamp}`, language: "en", artists: ["Someone"], content: "{start_of_verse}\n[G]One happy day sung\n{end_of_verse}\n\n{start_of_verse}\n[G]Two days\n{end_of_verse}\n", contentFormat: "CHORDPRO", key: "G", tempo: 100, timeSignature: "3/4" });
 await attach(recorded.id, "Hymn.musicxml", hymn);
@@ -408,6 +412,45 @@ try {
   });
   await page.context().close();
   page = mine;
+
+  /** A song's sections as saved: their kind, and their first line with its chords. */
+  const saved = async (id) => {
+    const { documentJson } = await api(me, "GET", `/song-versions/${id}`);
+    return JSON.stringify([documentJson.defaults.key, documentJson.defaults.tempo, documentJson.defaults.timeSignature, documentJson.flow.length, ...documentJson.sections.map(({ type, lines }) => `${type}: ${lines[0].text} (${lines[0].chords.map((chord) => chord.raw).join(" ")})`)]);
+  };
+  await step("a song with no chart has one made from its sheet music, in its key, looked over first", async () => {
+    await page.evaluate(() => localStorage.setItem("songverse.mode", "edit"));
+    await page.goto(`${WEB}/library/${chartless.id}?tab=editor`);
+    await page.getByTestId("chart-from-sheet-make").click();
+    const dialog = page.getByTestId("replace-chart");
+    await dialog.locator('[data-testid="pdf-state"][data-state="read"]').waitFor();
+    await dialog.getByText("Taken from the file: Tempo (BPM), Time signature.").waitFor();
+    const text = await dialog.locator("#song-content").inputValue();
+    if (!text.startsWith("Verse 1\n[|][Bb]Morning light [|][F/A]comes [Gm]round,")) throw new Error(text);
+    if (await dialog.getByText("Also keep this file under Files").count()) throw new Error("it asks about keeping the song's own file");
+    await page.screenshot({ path: `${SP}/sheet-chart.png` });
+    await page.getByTestId("replace-chart-confirm").click();
+    await page.getByTestId("chart-from-sheet").waitFor({ state: "detached" });
+    await page.locator('button[type="submit"]:visible').first().click();
+    await page.getByText("All changes saved").first().waitFor();
+    const now = await saved(chartless.id);
+    if (now !== JSON.stringify(["Bb", 96, { numerator: 3, denominator: 4 }, 4, "verse: Morning light comes round, (Bb F/A Gm)", "chorus: Ring the bells again, (Bb F Bb)", "verse: Evening falls on down, (Bb F/A Gm)"])) throw new Error(now);
+    // Already the song's own file: not added again.
+    if ((await api(me, "GET", `/song-versions/${chartless.id}/attachments`)).length !== 1) throw new Error("the file is there twice");
+  });
+
+  await step("a new song from a MusicXML file: its chart, key and tempo, the file kept as its sheet music", async () => {
+    await page.goto(`${WEB}/library/new`);
+    await page.getByTestId("source-file-input").setInputFiles({ name: "Ring the bells.musicxml", mimeType: "application/octet-stream", buffer: Buffer.from(verses) });
+    await page.getByTestId("file-details-filled").waitFor();
+    await page.locator('button[type="submit"]:visible').first().click();
+    await page.waitForURL(/\/library\/(?!new)[^/]+/);
+    const id = new URL(page.url()).pathname.split("/").pop();
+    const now = await saved(id);
+    if (!now.startsWith('["G",96,{"numerator":3,"denominator":4},4,"verse: Morning light')) throw new Error(now);
+    if ((await api(me, "GET", `/song-versions/${id}/attachments`))[0]?.type !== "MUSICXML") throw new Error("the file isn't kept");
+    await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
+  });
 
   await step("a file that isn't a score says so", async () => {
     await page.goto(`${WEB}/library/${broken.id}`);

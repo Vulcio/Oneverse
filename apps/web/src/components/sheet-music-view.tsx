@@ -1,4 +1,4 @@
-import { SHEET_INSTRUMENTS, chartNotation, fitVoices, formatChord, formatKey, nearestKey, parseKey, readSheetMusic, sheetMusicText, sheetClock, sheetInstrumentOf, shownVoices, writeSheetMusic, type Attachment, type ChordNotationValue, type DiagramPlayer, type SheetInstrumentKey, type SheetMusic, type SheetVoice } from "@oneverse/core";
+import { SHEET_INSTRUMENTS, chartNotation, fitVoices, formatChord, formatKey, parseKey, readSheetMusic, sheetMusicText, sheetClock, sheetInstrumentOf, shownVoices, stepsToKey, writeSheetMusic, type Attachment, type ChordNotationValue, type DiagramPlayer, type SheetInstrumentKey, type SheetMusic, type SheetVoice } from "@oneverse/core";
 import { Play, Printer, Repeat, SlidersHorizontal, Square, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,14 +22,6 @@ import { changeSheetChoices, changeSongSheet, useRegisterSheetView, useSheetChoi
 
 /** Kept out of the component: an empty list new on each render would restart the clock. */
 const NO_BARS: never[] = [];
-
-/** Semitones from the sheet's key to the one the song is played in, the short way round. By key signature: a sheet rarely says if it's minor. */
-function stepsTo(playedKey: string | null, fifths: number): number | null {
-  const key = playedKey ? parseKey(playedKey) : null;
-  if (!key) return null;
-  const major = key.semitone + (key.minor ? 3 : 0);
-  return nearestKey(major - 7 * fifths);
-}
 
 /** The sheet's chord symbols as the player reads chords; a number counts from the key its bar is in, a minor one's own note when the song is minor. */
 function chordNames(value: ChordNotationValue | undefined, written: string, minor: boolean): ChordName | undefined {
@@ -142,7 +134,7 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
   const instrument = picked === undefined ? sheetInstrumentOf(reader ?? {}) : picked;
   const { voices: chosen, verse, volumes } = songs[songVersionId] ?? {};
   const { score } = music;
-  const steps = stepsTo(playedKey, score.bars[0]!.fifths) ?? moved;
+  const steps = stepsToKey(score, playedKey) ?? moved;
   const shown = shownVoices(score.voices, chosen);
   const voiceName = (voice: SheetVoice) => voice.name ?? t("sheetMusic.voice", { number: score.voices.indexOf(voice) + 1 });
 

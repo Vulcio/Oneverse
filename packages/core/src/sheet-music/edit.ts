@@ -201,7 +201,7 @@ const KIND_TEXT: Record<string, string> = {
 };
 
 /** A chord symbol as musicians write it. */
-function harmonyText(harmony: XmlElement): string {
+export function harmonyText(harmony: XmlElement): string {
   const kind = childOf(harmony, "kind");
   if (kind?.text.trim() === "none") return "N.C.";
   const named = (one: "root" | "bass") => {

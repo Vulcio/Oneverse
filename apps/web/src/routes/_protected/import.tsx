@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
-import { attachmentTypeFor, isChartImage } from "#/components/song-editor/attachment-types";
+import { attachmentTypeFor, isChartImage, isSheetMusic } from "#/components/song-editor/attachment-types";
 import { apiClient } from "#/lib/api-client";
 import { formatBytes } from "@oneverse/ui/lib/format-bytes";
+import { useSheetMusicOpen } from "#/lib/sheet-view";
 import { handOver, isChartFile, onLaunchedFiles, takeShared, textAsFile, type Incoming } from "#/lib/incoming";
 import { SongPicker } from "#/components/song-picker";
 import { FieldError } from "@oneverse/ui/components/field";
@@ -83,7 +84,8 @@ function IncomingFile({ file }: { file: File }) {
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const chart = isChartFile(file);
+  const sheetMusicOpen = useSheetMusicOpen();
+  const chart = isChartFile(file) || (sheetMusicOpen && isSheetMusic(file));
   // A picture may be a chart's photo, read by OCR, or one for a song's Files.
   const picture = !chart && isChartImage(file);
 

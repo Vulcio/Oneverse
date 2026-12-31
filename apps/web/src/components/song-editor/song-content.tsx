@@ -1,4 +1,4 @@
-import { CHART_FILE_EXTENSIONS, decodeSongFile, detectImportFormatDetails, readSongFile, SUPPORTED_IMPORT_FORMATS, type SongFileDetails, type SupportedImportFormat } from "@oneverse/core";
+import { CHART_FILE_EXTENSIONS, decodeSongFile, detectImportFormatDetails, readSheetMusic, readSongFile, sheetMusicChart, sheetMusicText, SUPPORTED_IMPORT_FORMATS, type SongFileDetails, type SupportedImportFormat } from "@oneverse/core";
 import { ClipboardPaste, FileText, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,11 +8,13 @@ import { Textarea } from "@oneverse/ui/components/textarea";
 import { cn } from "@oneverse/ui/lib/utils";
 import { formatBytes } from "@oneverse/ui/lib/format-bytes";
 import { readChartOnDevice, readChartOnServer, type ReadProgress } from "#/lib/read-chart";
-import { isChartImage, isPdf } from "./attachment-types";
+import { useSheetMusicOpen } from "#/lib/sheet-view";
+import { isChartImage, isPdf, isSheetMusic } from "./attachment-types";
 import { FindChords } from "./find-chords";
 import type { ChordContent, MetadataMatch } from "@oneverse/core";
 import { FieldError } from "@oneverse/ui/components/field";
 
+const SHEET_FILE_ACCEPT = ".musicxml,.mxl,.xml";
 export const SOURCE_FILE_ACCEPT = [...CHART_FILE_EXTENSIONS, ".pdf", "text/plain", "application/pdf", ".png", ".jpg", ".jpeg", ".webp", "image/png", "image/jpeg", "image/webp"].join(",");
 const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
 
@@ -149,7 +151,9 @@ export function SongContentCard({
   onSourceFile,
   find,
   incoming,
+  incomingKept,
   onFileDetails,
+  songKey,
 }: {
   content: string;
   format: SupportedImportFormat | null;
@@ -161,14 +165,19 @@ export function SongContentCard({
   find?: { title: string; artist?: string; language?: string; onDetails?: (chart: ChordContent, match: MetadataMatch | null) => void };
   /** A file shared to Songverse or opened with it (issue #407): read as if dropped here. */
   incoming?: File | null;
+  /** It's one of the song's files already: nothing to ask about keeping it. */
+  incomingKept?: boolean;
   /** A file's details (its title, artist, key… issue #438): where they go, and the names of the fields they filled. */
   onFileDetails?: (details: SongFileDetails, fileName: string) => string[];
+  /** The song's key, when it has one: a chart made from sheet music is written in it. */
+  songKey?: string;
 }) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
-  // A PDF's or a picture's reading (issue #124): how far it got, and what came of it.
+  const sheetMusicOpen = useSheetMusicOpen();
+  // A PDF's or a picture's reading (issue #124), or sheet music's: how far it got, and what came of it.
   const [pdfState, setPdfState] = useState<"reading" | "read" | "noText" | "unreadable" | null>(null);
   const [progress, setProgress] = useState<ReadProgress | null>(null);
   const [readBy, setReadBy] = useState<{ ocr: boolean; server: boolean; dropped: number } | null>(null);
@@ -209,9 +218,28 @@ export function SongContentCard({
       }
       return;
     }
+    if (isSheetMusic(file) && sheetMusicOpen) {
+      onSourceFile({ file, keep: true });
+      setReadBy(null);
+      try {
+        const music = readSheetMusic(sheetMusicText(new Uint8Array(await file.arrayBuffer())) ?? "");
+        if (!music) return setPdfState("unreadable");
+        const { chart, details } = sheetMusicChart(music, songKey || null);
+        // The time signature first: the chart's bars are made with it.
+        if (onFileDetails) setFilled(onFileDetails(details, file.name));
+        if (chart) {
+          onContentChange(chart);
+          onFormatChange(null);
+        }
+        setPdfState(chart ? "read" : "noText");
+      } catch {
+        setPdfState("unreadable");
+      }
+      return;
+    }
     let text: string | null;
     try {
-      text = decodeSongFile(new Uint8Array(await file.arrayBuffer()));
+      text = isSheetMusic(file) ? null : decodeSongFile(new Uint8Array(await file.arrayBuffer()));
     } catch {
       setFileError(t("songEditor.fileUnreadable"));
       return;
@@ -276,10 +304,11 @@ export function SongContentCard({
           </button>
         </p>
         <p className="text-xs text-muted-foreground">{t("songEditor.sourceFileHint")}</p>
+        {sheetMusicOpen ? <p className="text-xs text-muted-foreground">{t("songEditor.sheetFileHint")}</p> : null}
         <input
           ref={inputRef}
           type="file"
-          accept={SOURCE_FILE_ACCEPT}
+          accept={sheetMusicOpen ? `${SOURCE_FILE_ACCEPT},${SHEET_FILE_ACCEPT}` : SOURCE_FILE_ACCEPT}
           className="sr-only"
           aria-label={t("songEditor.uploadSourceFile")}
           data-testid="source-file-input"
@@ -315,7 +344,7 @@ export function SongContentCard({
               {t("songEditor.fromFile.filled", { fields: filled.join(", ") })}
             </p>
           ) : null}
-          {isPdf(sourceFile.file) || isChartImage(sourceFile.file) ? (
+          {isPdf(sourceFile.file) || isChartImage(sourceFile.file) || isSheetMusic(sourceFile.file) ? (
             <p
               className="text-xs text-muted-foreground"
               data-testid="pdf-state"
@@ -326,13 +355,13 @@ export function SongContentCard({
             >
               {isPdf(sourceFile.file) ? t("songEditor.pdfKept") : null}
               {pdfState === "reading" ? ` ${progress?.ocr ? t("songEditor.pdfRecognising", { page: progress.page, pages: progress.pages }) : t("songEditor.pdfReading")}` : null}
-              {pdfState === "read" ? ` ${readBy?.ocr ? t("songEditor.pdfReadOcr") : t("songEditor.pdfRead")}` : null}
+              {pdfState === "read" ? ` ${isSheetMusic(sourceFile.file) ? t("songEditor.sheetRead") : readBy?.ocr ? t("songEditor.pdfReadOcr") : t("songEditor.pdfRead")}` : null}
               {pdfState === "read" && readBy?.dropped ? ` ${t("songEditor.pdfDropped", { count: readBy.dropped })}` : null}
               {pdfState === "noText" ? ` ${t("songEditor.pdfNoText")}` : null}
               {pdfState === "unreadable" ? ` ${t("songEditor.pdfUnreadable")}` : null}
             </p>
           ) : null}
-          {isPdf(sourceFile.file) ? null : (
+          {isPdf(sourceFile.file) || (incomingKept && sourceFile.file === incoming) ? null : (
             <label className="flex items-center gap-2 text-xs">
               <input type="checkbox" checked={sourceFile.keep} onChange={(event) => onSourceFile({ ...sourceFile, keep: event.target.checked })} />
               {t("songEditor.keepSourceFile")}
