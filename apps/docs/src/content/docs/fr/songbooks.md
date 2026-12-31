@@ -144,6 +144,8 @@ Quand le serveur Songverse Sonic d'un chant a le convertisseur de partitions (vo
 
 Quand la conversion n'aboutit pas, la raison est donnée, avec **Réessayer**. Quand le convertisseur s'est amélioré depuis qu'une partition a été faite, **Convertir de nouveau** en fait une nouvelle à sa place. Une partition que vous avez corrigée ou marquée comme vérifiée est gardée, et la nouvelle est placée à côté.
 
+Pour convertir tout un recueil, ouvrez sa page : **Partitions converties** dit combien de PDF de ses chants n'ont pas encore de partition, avec **Créer les partitions de … PDF**. Les chants qui ont déjà un fichier MusicXML venu d'ailleurs sont laissés tels quels. Les PDF sont convertis quelques-uns à la fois, et vous pouvez quitter la page. **Arrêter** abandonne ceux qui ne sont pas encore envoyés ; les quelques-uns déjà envoyés se terminent. Ceux qui n'ont pas pu être convertis sont listés avec la raison, et **Réessayer**. Quand le convertisseur s'est amélioré, **Convertir de nouveau … partitions** refait les partitions plus anciennes, sauf celles que vous avez corrigées ou vérifiées.
+
 </div>
 
 ### Vérifier une partition convertie

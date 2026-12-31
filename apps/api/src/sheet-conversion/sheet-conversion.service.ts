@@ -8,7 +8,7 @@ import { SHEET_CONVERSION_QUEUE } from "../jobs/jobs.constants.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { converterVersion, demucsHealth } from "../stem-separation/demucs-client.js";
 import { serverForSong, type SeparationServer } from "../stem-separation/sonic-servers.js";
-import { CONVERSION_JOB_OPTIONS, GIVEN_UP_AFTER_MS, TOOK_TOO_LONG, type SheetConversionJob } from "./sheet-conversion.processor.js";
+import { CONVERSION_JOB_OPTIONS, givenUp, TOOK_TOO_LONG, type SheetConversionJob } from "./sheet-conversion.processor.js";
 
 const ASKED_AGAIN_AFTER_MS = 60_000;
 
@@ -38,7 +38,7 @@ export class SheetConversionService {
     return {
       converterVersion: server && (await this.converterOf(server)),
       conversions: rows.map((row) => {
-        const lost = (row.status === "QUEUED" || row.status === "SUBMITTED") && givenUp(row.createdAt);
+        const lost = (row.status === "QUEUED" || row.status === "SUBMITTED") && givenUp(row.sentAt);
         return { id: row.id, sourceAttachmentId: row.sourceAttachmentId, status: lost ? "FAILED" : row.status, error: lost ? TOOK_TOO_LONG : row.error };
       }),
     };
@@ -51,7 +51,7 @@ export class SheetConversionService {
     const server = await serverForSong(songVersionId);
     if (!server || !(await this.converterOf(server))) throw new BadRequestException("The Sonic server can't make sheet music from a PDF: it needs version 1.12 or later, with its converter");
     const running = await this.prisma.client.sheetConversion.findFirst({ where: { sourceAttachmentId: attachmentId, status: { in: ["QUEUED", "SUBMITTED"] } }, orderBy: { createdAt: "desc" } });
-    if (running && !givenUp(running.createdAt)) throw new BadRequestException("This PDF is already being made into sheet music");
+    if (running && !givenUp(running.sentAt)) throw new BadRequestException("This PDF is already being made into sheet music");
     const conversion = await this.prisma.client.sheetConversion.create({
       data: { songVersionId, sourceAttachmentId: attachmentId, sourceFilename: attachment.filename, requestedByUserId: viewer.id, sonicServerId: server.id, ownServer: Boolean(server.owner) },
     });
@@ -59,7 +59,7 @@ export class SheetConversionService {
     return this.list(viewer, songVersionId);
   }
 
-  private converterOf(server: SeparationServer): Promise<string | null> {
+  converterOf(server: SeparationServer): Promise<string | null> {
     const key = server.id ?? `instance ${server.apiUrl}`;
     const known = this.converters.get(key);
     if (known && Date.now() - known.at < ASKED_AGAIN_AFTER_MS) return known.version;
@@ -68,5 +68,3 @@ export class SheetConversionService {
     return version;
   }
 }
-
-const givenUp = (startedAt: Date) => Date.now() - startedAt.getTime() > GIVEN_UP_AFTER_MS;

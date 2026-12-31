@@ -2792,6 +2792,8 @@ model Songbook {
   notes             Note[]
   // Its songs looked up again at the metadata providers (issue #353).
   songInfoRefreshes SongInfoRefresh[]
+  // Its PDFs being made into sheet music (issue #1086).
+  sheetConversions  SheetConversion[]
 
   @@index([ownerUserId])
   @@index([ownerOrganizationId])
@@ -3854,14 +3856,19 @@ model SheetConversion {
   sonicServerId      String?
   ownServer          Boolean               @default(false)
   error              String?
+  // Asked for with a whole songbook's (issue #1086): sent a few at a time, null until its turn.
+  songbookId         String?
+  sentAt             DateTime?             @default(now())
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
 
+  songbook    Songbook?    @relation(fields: [songbookId], references: [id], onDelete: Cascade)
   songVersion SongVersion  @relation(fields: [songVersionId], references: [id], onDelete: Cascade)
   requestedBy User?        @relation(fields: [requestedByUserId], references: [id], onDelete: SetNull)
   sonicServer SonicServer? @relation(fields: [sonicServerId], references: [id], onDelete: SetNull)
 
   @@index([songVersionId, createdAt])
+  @@index([songbookId, status])
   @@index([requestedByUserId])
   @@index([sonicServerId])
 }

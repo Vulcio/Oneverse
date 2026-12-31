@@ -119,4 +119,5 @@ export * from "./notes/index.js";
 export { songProviderOpenApi } from "./song-provider/openapi.js";
 export * from "./waveform/index.js";
 export * from "./sheet-music/index.js";
+export * from "./sheet-report/pdf-sheets.js";
 export * from "./sheet-report/index.js";

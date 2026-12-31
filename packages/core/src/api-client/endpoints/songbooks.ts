@@ -1,7 +1,7 @@
 import type { BulkUploadFileMatch } from "../../bulk-upload-matching/index.js";
 import type { SongInfoField } from "../../metadata/proposals.js";
-import type { ApplySongInfoRefreshRequest, StartSongInfoRefreshRequest } from "../../requests/songbooks.js";
-import type { BulkUploadCommitResult, BulkUploadContentType, CreateSongbookCatalogInput, CreateSongbookInput, ImportSongbookFromCatalogInput, SongInfoRefreshView, SongbookSheets, SongbookCatalogDetail, SongbookCatalogEntry, SongbookCatalogEntryInput, SongbookCatalogImportResult, SongbookCatalogLibrary, SongbookCatalogSummary, SongbookDetail, SongbookEntry, SongbookEntryHit, SongbookGiveResult, SongbookSong, SongbookSongInfo, SongbookSummary, UpdateSongbookCatalogInput, UpdateSongbookInput } from "../types/songbooks.js";
+import type { ApplySongInfoRefreshRequest, ConvertSongbookSheetsRequest, StartSongInfoRefreshRequest } from "../../requests/songbooks.js";
+import type { BulkUploadCommitResult, BulkUploadContentType, CreateSongbookCatalogInput, CreateSongbookInput, ImportSongbookFromCatalogInput, SongInfoRefreshView, SongbookSheetConversions, SongbookSheets, SongbookCatalogDetail, SongbookCatalogEntry, SongbookCatalogEntryInput, SongbookCatalogImportResult, SongbookCatalogLibrary, SongbookCatalogSummary, SongbookDetail, SongbookEntry, SongbookEntryHit, SongbookGiveResult, SongbookSong, SongbookSongInfo, SongbookSummary, UpdateSongbookCatalogInput, UpdateSongbookInput } from "../types/songbooks.js";
 import type { ShareByName, ShareTarget } from "../types/song-sharing.js";
 import { shareTargetPath, type EndpointContext } from "./context.js";
 
@@ -68,6 +68,11 @@ export function songbooksEndpoints({ request, baseUrl, getToken, failed }: Endpo
       });
     },
     /** Its converted sheets and how many places each has to check (issue #1057). */
+    /** Its PDFs made into sheet music at once (issue #1086): what there is to convert and how far it is, asking for them, and stopping those not sent yet. */
+    getSongbookSheetConversions: (songbookId: string) => request<SongbookSheetConversions>(`/songbooks/${songbookId}/sheet-conversions`),
+    convertSongbookSheets: (songbookId: string, which: ConvertSongbookSheetsRequest["which"]) =>
+      request<SongbookSheetConversions>(`/songbooks/${songbookId}/sheet-conversions`, { method: "POST", body: JSON.stringify({ which }) }),
+    stopSongbookSheetConversions: (songbookId: string) => request<SongbookSheetConversions>(`/songbooks/${songbookId}/sheet-conversions`, { method: "DELETE" }),
     getSongbookSheets: (songbookId: string) => request<SongbookSheets>(`/songbooks/${songbookId}/sheets`),
     removeSongbookEntry: (songbookId: string, entryId: string) =>
       request<void>(`/songbooks/${songbookId}/entries/${entryId}`, { method: "DELETE" }),

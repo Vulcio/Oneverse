@@ -1,4 +1,4 @@
-import type { Attachment, SheetConversions } from "@oneverse/core";
+import { pdfSheetVersion, type Attachment, type SheetConversions } from "@oneverse/core";
 import { useRouter } from "@tanstack/react-router";
 import { ListMusic, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -48,16 +48,6 @@ export function useSheetConversions(songVersionId: string, hasPdf: boolean) {
   return { state: enabled ? state : null, make: async (attachmentId: string) => show(await apiClient.makeSheetMusic(songVersionId, attachmentId)) };
 }
 
-/** The version of the converter that made the newest sheet of this PDF: they go by its name. Null: it has none. */
-function sheetVersion(pdf: Attachment, files: readonly Attachment[]): number | null {
-  const base = pdf.filename.replace(/\.pdf$/i, "").toLowerCase();
-  const versions = files.flatMap((file) => {
-    const name = file.filename.replace(/\.(musicxml|mxl|xml)$/i, "").toLowerCase();
-    return file.sheetReport && (name === base || name.startsWith(`${base} (`)) ? [Number(file.sheetReport.converterVersion) || 0] : [];
-  });
-  return versions.length ? Math.max(...versions) : null;
-}
-
 /** Under a PDF: made into sheet music, how that's going, or offered again when the converter has improved. */
 export function SheetConversionLine({ attachment, files, conversions }: { attachment: Attachment; files: readonly Attachment[]; conversions: ReturnType<typeof useSheetConversions> }) {
   const { t } = useTranslation();
@@ -74,7 +64,7 @@ export function SheetConversionLine({ attachment, files, conversions }: { attach
       </p>
     );
   }
-  const made = sheetVersion(attachment, files);
+  const made = pdfSheetVersion(attachment, files);
   const failed = last?.status === "FAILED";
   const newer = made !== null && Number(state.converterVersion) > made;
   if (!attachment.canChange || !state.converterVersion || (made !== null && !newer && !failed)) return null;

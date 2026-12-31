@@ -178,6 +178,22 @@ export interface SheetConversions {
   conversions: { id: string; sourceAttachmentId: string; status: "QUEUED" | "SUBMITTED" | "COMPLETED" | "FAILED"; error: string | null }[];
 }
 
+/** A songbook's PDFs made into sheet music at once (issue #1086), for those the viewer may change. */
+export interface SongbookSheetConversions {
+  /** Whether a Sonic server of its songs has the converter. */
+  available: boolean;
+  /** PDFs without a sheet, and sheets an earlier converter made that nobody corrected or checked. */
+  missing: number;
+  older: number;
+  /** Whose last conversion didn't work: how many, and the first hundred. */
+  failed: number;
+  failures: { songVersionId: string; entryCode: string | null; title: string; filename: string; error: string | null }[];
+  /** The ones asked for and not over yet, with those done meanwhile; null when there's nothing left. */
+  progress: { total: number; done: number; waiting: number } | null;
+  /** Why the waiting ones aren't sent: their server doesn't answer. They go on once it does. */
+  heldBack: string | null;
+}
+
 export type UpdateSongbookInput = UpdateSongbookRequest;
 
 /** Every field of the catalogue file format (see songbook-catalog-format), plus where "Original song" points. */

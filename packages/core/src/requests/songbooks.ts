@@ -183,3 +183,9 @@ export const ApplySongInfoRefreshSchema = z.strictObject({
     .max(2000),
 });
 export type ApplySongInfoRefreshRequest = z.input<typeof ApplySongInfoRefreshSchema>;
+
+/** POST /songbooks/:id/sheet-conversions (issue #1086): which of its PDFs are made into sheet music. */
+export const ConvertSongbookSheetsSchema = z.strictObject({
+  which: z.enum(["missing", "older", "failed"]),
+});
+export type ConvertSongbookSheetsRequest = z.input<typeof ConvertSongbookSheetsSchema>;

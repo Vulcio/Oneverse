@@ -1,6 +1,6 @@
-import type { Attachment, SheetReport, SongbookSheets } from "@oneverse/core";
+import type { Attachment, ConvertSongbookSheetsRequest, SheetReport, SongbookSheetConversions, SongbookSheets } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ListMusic } from "lucide-react";
+import { ChevronDown, ListMusic, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -65,10 +65,14 @@ export function SheetReportLine({ songVersionId, attachment }: { songVersionId: 
   );
 }
 
-/** A songbook's converted sheets (issue #1057): how many, and the songs with places to check. Nothing is shown until there are some. */
+const ASKED_AGAIN_AFTER_MS = 5000;
+
+/** A songbook's converted sheets (issue #1057): how many, and the songs with places to check; and its PDFs made into sheet music at once (issue #1086). Nothing is shown until there are some of either. */
 export function SongbookSheetsCard({ songbookId }: { songbookId: string }) {
   const { t } = useTranslation();
   const [sheets, setSheets] = useState<SongbookSheets | null>(null);
+  const [conversions, setConversions] = useState<SongbookSheetConversions | null>(null);
+  const done = conversions?.progress ? conversions.progress.done : -1;
   useEffect(() => {
     let current = true;
     apiClient.getSongbookSheets(songbookId).then(
@@ -79,8 +83,24 @@ export function SongbookSheetsCard({ songbookId }: { songbookId: string }) {
     return () => {
       current = false;
     };
-  }, [songbookId]);
-  if (!sheets?.sheets) return null;
+    // Again as each new sheet comes in.
+  }, [songbookId, done]);
+  useEffect(() => {
+    let current = true;
+    const ask = () =>
+      apiClient.getSongbookSheetConversions(songbookId).then(
+        (found) => current && setConversions(found),
+        () => current && setConversions((before) => before && { ...before }),
+      );
+    if (!conversions) void ask();
+    const timer = conversions?.progress ? setTimeout(() => void ask(), ASKED_AGAIN_AFTER_MS) : undefined;
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [songbookId, conversions]);
+  const toConvert = !!conversions && (!!conversions.progress || (conversions.available && conversions.missing + conversions.older + conversions.failed > 0));
+  if (!sheets?.sheets && !toConvert) return null;
   return (
     <Card data-testid="songbook-sheets">
       <CardHeader>
@@ -88,11 +108,14 @@ export function SongbookSheetsCard({ songbookId }: { songbookId: string }) {
           <ListMusic className="size-4" aria-hidden />
           {t("sheetReport.title")}
         </CardTitle>
-        <CardDescription>
-          {t("sheetReport.sheets", { count: sheets.sheets })} {sheets.toCheck ? t("sheetReport.toCheck", { count: sheets.toCheck }) : t("sheetReport.noneToCheck")} {t("sheetReport.notProof")}
-        </CardDescription>
+        {sheets?.sheets ? (
+          <CardDescription>
+            {t("sheetReport.sheets", { count: sheets.sheets })} {sheets.toCheck ? t("sheetReport.toCheck", { count: sheets.toCheck }) : t("sheetReport.noneToCheck")} {t("sheetReport.notProof")}
+          </CardDescription>
+        ) : null}
       </CardHeader>
-      {sheets.songs.length ? (
+      {toConvert ? <SongbookConversions songbookId={songbookId} conversions={conversions} onChange={setConversions} /> : null}
+      {sheets?.songs.length ? (
         <CardContent>
           <ul className="flex max-h-80 flex-col divide-y overflow-auto">
             {sheets.songs.map((song) => (
@@ -108,5 +131,90 @@ export function SongbookSheetsCard({ songbookId }: { songbookId: string }) {
         </CardContent>
       ) : null}
     </Card>
+  );
+}
+
+/** The songbook's PDFs made into sheet music (issue #1086): what there is to convert, how far it is, and what couldn't be. */
+function SongbookConversions({ songbookId, conversions, onChange }: { songbookId: string; conversions: SongbookSheetConversions; onChange: (next: SongbookSheetConversions) => void }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { progress, failures } = conversions;
+
+  async function ask(request: Promise<SongbookSheetConversions>) {
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await request);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const convert = (which: ConvertSongbookSheetsRequest["which"]) => () => void ask(apiClient.convertSongbookSheets(songbookId, which));
+
+  return (
+    <CardContent className="flex flex-col gap-3 text-sm" data-testid="songbook-conversions">
+      {progress ? (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="flex items-center gap-2" role="status">
+              <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />
+              {t("songbookConversions.progress", { done: progress.done, total: progress.total })}
+            </p>
+            {progress.waiting ? (
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void ask(apiClient.stopSongbookSheetConversions(songbookId))}>
+                {t("songbookConversions.stop")}
+              </Button>
+            ) : null}
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <div className="h-full bg-primary transition-[width]" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+          </div>
+          <p className="text-xs text-muted-foreground">{conversions.heldBack ? t("songbookConversions.heldBack", { why: conversions.heldBack }) : t("songbookConversions.leave")}</p>
+        </div>
+      ) : null}
+      {!progress && conversions.missing + conversions.older > 0 ? (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-2">
+            {conversions.missing ? (
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={convert("missing")}>
+                {t("songbookConversions.make", { count: conversions.missing })}
+              </Button>
+            ) : null}
+            {conversions.older ? (
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={convert("older")}>
+                {t("songbookConversions.again", { count: conversions.older })}
+              </Button>
+            ) : null}
+          </div>
+          <p className="text-xs text-muted-foreground">{conversions.older ? t("songbookConversions.newer") : t("songbookConversions.hint")}</p>
+        </div>
+      ) : null}
+      {failures.length ? (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p>{t("songbookConversions.failed", { count: conversions.failed })}</p>
+            {progress ? null : (
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={convert("failed")}>
+                {t("sheetConversion.retry")}
+              </Button>
+            )}
+          </div>
+          <ul className="flex max-h-48 flex-col gap-1 overflow-auto text-xs">
+            {failures.map((failure, index) => (
+              <li key={index}>
+                <Link to="/library/$songVersionId" params={{ songVersionId: failure.songVersionId }} search={{ tab: "files" }} className="font-medium hover:underline">
+                  {[failure.entryCode, failure.title].filter(Boolean).join(" ")}
+                </Link>{" "}
+                <span className="text-muted-foreground">{failure.error}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {error ? <FieldError>{error}</FieldError> : null}
+    </CardContent>
   );
 }

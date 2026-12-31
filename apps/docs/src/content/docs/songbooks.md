@@ -144,6 +144,8 @@ When the Songverse Sonic server a song uses has the sheet music converter (see [
 
 When it can't be converted, the reason is given, with **Try again**. When the converter has improved since a sheet was made, **Convert again** makes a new one in its place. A sheet you corrected or marked as checked is kept, and the new one is put beside it.
 
+To convert a whole songbook, open its page: **Converted sheet music** says how many of its songs' PDFs have no sheet yet, with **Make sheet music from … PDFs**. Songs that already have a MusicXML file from elsewhere are left alone. The PDFs are converted a few at a time, and you can leave the page. **Stop** drops those not sent yet; the few already sent finish. Those that couldn't be converted are listed with the reason, and **Try again**. When the converter has improved, **Convert … sheets again** makes the earlier sheets again, except those you corrected or checked.
+
 </div>
 
 ### Checking a converted sheet
