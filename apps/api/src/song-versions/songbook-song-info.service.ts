@@ -6,6 +6,7 @@ import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { SONG_INFO_QUEUE } from "../jobs/jobs.constants.js";
 import { MetadataService } from "../metadata/metadata.service.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { SongInfoJobData } from "./song-info.js";
 import { SongVersionsService } from "./song-versions.service.js";
@@ -50,6 +51,7 @@ export class SongbookSongInfoService {
     private readonly access: AccessPolicyService,
     private readonly songs: SongVersionsService,
     private readonly metadata: MetadataService,
+    private readonly notifications: NotificationsService,
     @InjectQueue(SONG_INFO_QUEUE) private readonly queue: Queue<SongInfoJobData | { refreshId: string }>,
   ) {}
 
@@ -183,11 +185,12 @@ export class SongbookSongInfoService {
 
   /** The Worker's part (SongInfoProcessor): each song looked up, its result kept as it goes. */
   async run(refreshId: string): Promise<{ found: number; total: number }> {
-    const refresh = await this.prisma.client.songInfoRefresh.findUnique({ where: { id: refreshId } });
+    const refresh = await this.prisma.client.songInfoRefresh.findUnique({ where: { id: refreshId }, include: { songbook: { select: { name: true } } } });
     if (!refresh) return { found: 0, total: 0 };
     await this.prisma.client.songInfoRefresh.update({ where: { id: refreshId }, data: { status: "running" } });
     const results = refresh.results as unknown as { songVersionId: string; outcome: string; match?: MetadataMatch }[];
     let found = 0;
+    const over = (failed: boolean) => this.notifications.taskOver(refresh.requestedById, { kind: "SONG_INFO", subject: refresh.songbook.name, failed, counts: failed ? undefined : { done: found, failed: results.length - found }, url: `/songbooks/${refresh.songbookId}` });
     try {
       for (let i = 0; i < results.length; i++) {
         results[i] = await this.lookUp(results[i]!.songVersionId);
@@ -195,8 +198,10 @@ export class SongbookSongInfoService {
         await this.prisma.client.songInfoRefresh.update({ where: { id: refreshId }, data: { done: i + 1, results: results as object[] } });
       }
       await this.prisma.client.songInfoRefresh.update({ where: { id: refreshId }, data: { status: "done", finishedAt: new Date() } });
+      await over(false);
     } catch (err) {
       await this.prisma.client.songInfoRefresh.update({ where: { id: refreshId }, data: { status: "failed", finishedAt: new Date() } });
+      await over(true);
       throw err;
     }
     return { found, total: results.length };

@@ -14,7 +14,7 @@ import { AppModule } from "./app.module.js";
 import { getAuth } from "./auth/better-auth.js";
 import { markClientAddress } from "./auth/auth-rate-limit.js";
 import { registerOAuthClients } from "./auth/oauth-clients.js";
-import { webOrigins } from "./common/utils/web-apps.js";
+import { keepWebAddresses, webOrigins } from "./common/utils/web-apps.js";
 import { apiDocsAllowed } from "./security/security-settings.js";
 import { requestMemoMiddleware } from "./common/request-memo.js";
 import { requirePostgres } from "./common/postgres-version.js";
@@ -157,6 +157,7 @@ async function bootstrap() {
   const port = process.env.PORT ? Number(process.env.PORT) : 3001;
   // What a crash left of the uploads it was taking in (issue #780).
   await sweepUploads().catch(() => undefined);
+  await keepWebAddresses();
   await app.listen(port);
   console.log(`Oneverse API listening on :${port} (docs at /api/docs)`);
   // Background jobs are the Worker's (issue #92); the API runs them too only with JOBS_IN_API (by default, out of production).

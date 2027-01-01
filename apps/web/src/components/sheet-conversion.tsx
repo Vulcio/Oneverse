@@ -1,3 +1,4 @@
+import { taskStarted } from "@oneverse/app/background-tasks";
 import { pdfSheetVersion, type Attachment, type SheetConversions } from "@oneverse/core";
 import { useRouter } from "@tanstack/react-router";
 import { ListMusic, LoaderCircle } from "lucide-react";
@@ -45,7 +46,13 @@ export function useSheetConversions(songVersionId: string, hasPdf: boolean) {
     };
   }, [songVersionId, enabled, state]);
 
-  return { state: enabled ? state : null, make: async (attachmentId: string) => show(await apiClient.makeSheetMusic(songVersionId, attachmentId)) };
+  return {
+    state: enabled ? state : null,
+    make: async (attachmentId: string) => {
+      show(await apiClient.makeSheetMusic(songVersionId, attachmentId));
+      taskStarted();
+    },
+  };
 }
 
 /** Under a PDF: made into sheet music, how that's going, or offered again when the converter has improved. */

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { STEM_PARTS } from "../stems/index.js";
 import { SheetEditSchema } from "../sheet-music/edit.js";
 import { PLACE_MARKS } from "../sheet-report/index.js";
-import { clearableText, optional } from "./fields.js";
+import { clearableText, optional, queryBoolean } from "./fields.js";
 
 export const ATTACHMENT_TYPES = ["PDF", "CHORDPRO", "MUSICXML", "ABC_NOTATION", "TEXT", "IMAGE", "AUDIO", "OTHER"] as const;
 export type AttachmentTypeValue = (typeof ATTACHMENT_TYPES)[number];
@@ -160,7 +160,11 @@ export const UndoSheetSchema = z.strictObject({
 export const BULK_UPLOAD_TYPES = ["CHORDPRO", "PDF", "MUSICXML"] as const;
 export type BulkUploadTypeValue = (typeof BULK_UPLOAD_TYPES)[number];
 
-export const BulkUploadCommitSchema = z.strictObject({ type: z.enum(BULK_UPLOAD_TYPES) });
+export const BulkUploadCommitSchema = z.strictObject({
+  type: z.enum(BULK_UPLOAD_TYPES),
+  bulkUploadId: optional(z.string().trim().min(1).max(64)).describe("The upload these files are more of, as its first part answered (issue #1098)"),
+  more: optional(queryBoolean()).describe("More parts of this upload follow: it's over, and its sender told, only after the last one"),
+});
 
 export const BulkUploadPreviewSchema = z.strictObject({
   filenames: z.array(z.string()).min(1),

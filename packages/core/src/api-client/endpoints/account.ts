@@ -5,7 +5,7 @@ import type { AttachmentTypeValue } from "../../requests/files.js";
 import type { AddressSuggestion, AppLink, AuthPublicConfig, ConnectedApp, ServerVersionInfo, SignupInvitationPreview, TransferPreview, UserProfile } from "../types/account.js";
 import type { DisplaySettings } from "../types/charts.js";
 import type { AwayDays, LineupPlace, MyEventDate, MyEventDateDetail, OpenPlace } from "../types/events.js";
-import type { MyNotificationPreferences, NotificationPage, PushDevice } from "../types/notifications.js";
+import type { MyBackgroundTasks, MyNotificationPreferences, NotificationPage, PushDevice } from "../types/notifications.js";
 import type { OfflinePin, OfflinePinKind, OfflineSyncCheck, OfflineSyncResponse, SongOfflineCopy } from "../types/offline.js";
 import type { PeopleOverview, Person } from "../types/song-sharing.js";
 import type { ArchiveOwnerRef, ContentArchive, StorageUsage } from "../types/storage.js";
@@ -101,6 +101,10 @@ export function accountEndpoints({ request, baseUrl }: EndpointContext) {
     removeMyPushDevice: (id: string) => request<void>(`/users/me/push-subscriptions/${id}`, { method: "DELETE" }),
     testMyPushDevices: () => request<void>("/users/me/push-subscriptions/test", { method: "POST" }),
     markMyNotificationsRead: (ids?: string[]) => request<{ unread: number }>("/users/me/notifications/read", { method: "POST", body: JSON.stringify(ids ? { ids } : {}) }),
+    /** One's background tasks still going, and those over to say in a toast (issue #1098). */
+    getMyTasks: () => request<MyBackgroundTasks>("/users/me/tasks"),
+    /** Takes finished tasks to say them in a toast: answers those this page is the one to say. They're not pushed to one's devices then. */
+    toastMyTasks: (ids: string[]) => request<{ ids: string[] }>("/users/me/tasks/toasted", { method: "POST", body: JSON.stringify({ ids }) }),
     /** What's running: the version, commit and latest migration (GET /health, issue #164). */
     getServerVersion: () => request<ServerVersionInfo & { status: string }>("/health"),
     syncOffline: (body: {

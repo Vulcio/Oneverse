@@ -16,6 +16,9 @@ export const MarkNotificationsReadSchema = z.strictObject({
   ids: optional(z.array(z.string().trim().min(1).max(64)).max(200)),
 });
 
+/** Finished background tasks a page is about to say in a toast (issue #1098). */
+export const ToastTasksSchema = z.strictObject({ ids: z.array(z.string().trim().min(1).max(64)).min(1).max(50) });
+
 /** How each kind of notification reaches someone: a choice left out stays as it was. */
 export const UpdateNotificationPreferencesSchema = z.strictObject({
   kinds: optional(z.partialRecord(z.enum(NOTIFICATION_KINDS), z.strictObject({ email: optional(z.boolean()), push: optional(z.boolean()) }))),

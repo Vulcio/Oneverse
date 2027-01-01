@@ -314,6 +314,11 @@ holds across the API's instances and the Worker. The Worker is deployed without
 build anything signed with it - a song's or artist's image address, a file
 link - so don't return a response DTO from a service method a job calls.
 
+A long thing a person starts is a background task (issue #1098): they can leave, the bell shows it going and a toast, or else a
+push, says it's over. A new one gets a kind in `BACKGROUND_TASK_KINDS` (core) with its words, its running rows in `TasksService`
+(`apps/api/src/tasks/`), one `NotificationsService.taskOver()` where its job ends or finally fails, and `taskStarted()`
+(`@oneverse/app/background-tasks`) where a page starts it. What nobody asked for, like the weekly backups, stays silent.
+
 ## Sync play
 
 Sync play (issue #13) shares a set's metronome and song between devices:

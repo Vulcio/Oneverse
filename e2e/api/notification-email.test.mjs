@@ -48,11 +48,11 @@ check("…or change it", r.status === 403, String(r.status));
 
 // --- one's own choices
 r = await call(singer, "GET", "/users/me/notifications/settings");
-// Announcements (issue #536) are pushed, not emailed, until one chooses.
-const announcementKinds = ["ANNOUNCEMENT", "ORGANIZATION_ANNOUNCEMENT", "TEAM_ANNOUNCEMENT"];
+// Announcements (issue #536) and background tasks (issue #1098) are pushed, not emailed, until one chooses.
+const notEmailedKinds = ["ANNOUNCEMENT", "ORGANIZATION_ANNOUNCEMENT", "TEAM_ANNOUNCEMENT", "TASK_DONE", "TASK_FAILED"];
 check(
-  "each kind by email until one chooses, but announcements; the server doesn't email yet",
-  r.status === 200 && Object.entries(r.body.kinds).every(([kind, on]) => on.email === !announcementKinds.includes(kind) && on.push === true) && r.body.emailAvailable === false,
+  "each kind by email until one chooses, but announcements and background tasks; the server doesn't email yet",
+  r.status === 200 && Object.entries(r.body.kinds).every(([kind, on]) => on.email === !notEmailedKinds.includes(kind) && on.push === true) && r.body.emailAvailable === false,
   JSON.stringify(r.body),
 );
 r = await call(singer, "PUT", "/users/me/notifications/settings", { kinds: { EVENT_DATE_CHANGED: { email: false } } });

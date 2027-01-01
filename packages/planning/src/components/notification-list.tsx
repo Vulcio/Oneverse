@@ -27,7 +27,9 @@ export function useOpenNotification() {
   const router = useRouter();
   return (url: string) => {
     // A whole address is another app's page (issue #921: a presentation, in Slides).
-    const href = /^https?:\/\//.test(url) ? url : links.notification(url);
+    const whole = /^https?:\/\//.test(url) ? url : links.notification(url);
+    // One of this app's own, whole: opened in place.
+    const href = whole.startsWith(`${window.location.origin}/`) ? whole.slice(window.location.origin.length) : whole;
     if (/^https?:\/\//.test(href)) window.location.href = href;
     else router.history.push(href);
   };

@@ -84,6 +84,10 @@ _Avoid_: role (for this), part, slot, Music leader (as a fixed job)
 A team or sub-team an event or event type needs people from; its members offer to fill the event's positions.
 _Avoid_: group needed, filling team
 
+**Background task**:
+Something long a person started that carries on while they're elsewhere (stems, sheet music, an import, a backup, slides from a file): shown in the bell while it runs, told once when it's over. What the server does on its own isn't one.
+_Avoid_: job (the queue's word), process, operation
+
 ## Songs
 
 **Song**:

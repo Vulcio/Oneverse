@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
+import { useBackgroundTasks } from "@oneverse/app/background-tasks";
 import { HostLink, usePlanning } from "../host";
-import { NotificationList } from "./notification-list";
+import { NotificationList, useOpenNotification } from "./notification-list";
+import { RunningTasks } from "./running-tasks";
 import { hidePushPrompt, usePushDevice, usePushPromptHidden } from "../use-push-device";
 import { Empty } from "@oneverse/ui/components/empty";
 
@@ -16,7 +18,9 @@ const POLL_MS = 60_000;
  * The bell in the top bar (issue #236): how many notifications are unread,
  * and the list of them, newest first, each opening what it's about. The
  * count is asked for every minute while the page is shown, and when it's
- * shown again - and at once where the app hears it live (issue #27).
+ * shown again - and at once where the app hears it live (issue #27). Above
+ * the list, the background tasks still going (issue #1098); one that ends is
+ * said in a toast.
  */
 export function NotificationBell() {
   const { api, links, watchNotifications } = usePlanning();
@@ -54,14 +58,20 @@ export function NotificationBell() {
     api.getMyNotificationPreferences().then((preferences) => setPushKey(preferences.pushKey), () => {});
   }, [open, pushKey, api]);
 
-  useEffect(() => {
-    if (!open) return;
+  const load = useCallback(() => {
     void api.listMyNotifications().then((page) => {
       setItems(page.items);
       setMore(page.more);
       setUnread(page.unread);
     });
-  }, [open, api]);
+  }, [api]);
+  useEffect(() => {
+    if (open) load();
+  }, [open, load]);
+
+  const openNotification = useOpenNotification();
+  const tasks = useBackgroundTasks({ api, open: openNotification, watch: watchNotifications, onOver: open ? load : refreshCount });
+  const label = [t("notifications.open"), unread ? t("notifications.unread", { count: unread }) : null, tasks.length ? t("notifications.tasks.running", { count: tasks.length }) : null].filter(Boolean).join(" - ");
 
   const markRead = async (ids?: string[]) => {
     const { unread: count } = await api.markMyNotificationsRead(ids);
@@ -72,9 +82,10 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        render={<Button variant="ghost" size="icon" className="relative" aria-label={unread ? `${t("notifications.open")} - ${t("notifications.unread", { count: unread })}` : t("notifications.open")} title={t("notifications.open")} data-testid="notification-bell" />}
+        render={<Button variant="ghost" size="icon" className="relative" aria-label={label} title={t("notifications.open")} data-testid="notification-bell" />}
       >
         <Bell />
+        {tasks.length > 0 ? <span className="pointer-events-none absolute inset-0.5 animate-spin rounded-full border-2 border-primary/20 border-t-primary motion-reduce:animate-none" aria-hidden data-testid="tasks-running" /> : null}
         {unread > 0 ? (
           <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-semibold text-primary-foreground" data-testid="notification-count">
             {unread > 99 ? "99+" : unread}
@@ -89,6 +100,13 @@ export function NotificationBell() {
             {t("notifications.markAllRead")}
           </Button>
         </div>
+        <RunningTasks
+          tasks={tasks}
+          onOpen={(url) => {
+            setOpen(false);
+            openNotification(url);
+          }}
+        />
         <PushHereRow pushKey={pushKey} />
         <div className="max-h-96 overflow-y-auto">
           {items === null ? null : items.length === 0 ? (

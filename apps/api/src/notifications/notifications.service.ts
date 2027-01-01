@@ -1,10 +1,10 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { ANNOUNCEMENT_KINDS, isPushEndpoint, notificationPreferences, quietHoursOf, withNotificationChanges, type CreatePushSubscriptionRequest, type NotificationData, type NotificationKind, type UpdateNotificationPreferencesRequest } from "@oneverse/core";
+import { ANNOUNCEMENT_KINDS, isPushEndpoint, TASK_NOTIFICATION_KINDS, type BackgroundTaskKind, notificationPreferences, quietHoursOf, withNotificationChanges, type CreatePushSubscriptionRequest, type NotificationData, type NotificationKind, type UpdateNotificationPreferencesRequest } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import { NOTIFICATIONS_QUEUE } from "../jobs/jobs.constants.js";
-import { oneverseUrl, planiverseUrl, songverseUrl } from "../common/utils/web-apps.js";
+import { planiverseUrl, songverseUrl, webAddresses } from "../common/utils/web-apps.js";
 import { redis } from "../jobs/redis.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { getEffectiveNotificationSettings, getPushConfig, pushTestOrigins } from "./notification-settings.js";
@@ -47,6 +47,24 @@ export interface NotificationInput {
   app?: NotificationApp;
 }
 
+/** A background task that's over (issue #1098). */
+export interface TaskOver {
+  kind: BackgroundTaskKind;
+  /** What it was about: a song's title, a songbook's or a file's name. */
+  subject: string;
+  failed?: boolean;
+  /** Why it failed, or what to know. */
+  note?: string | null;
+  /** Of several: how many it did, and couldn't. */
+  counts?: { done: number; failed: number };
+  /** A path of Songverse's, or a whole address. */
+  url: string | null;
+  app?: NotificationApp;
+}
+
+/** How long a page has to say a finished task in a toast before it goes to one's devices (issue #1098). */
+const TOAST_FIRST_MS = 20_000;
+
 /**
  * What Songverse tells people (issue #236). A notification is stored as its
  * kind and details; each client puts it into words in the reader's language
@@ -65,7 +83,7 @@ export class NotificationsService {
   ) {}
 
   /** Notifications sent: one each, to everyone but `except` (who made the change). */
-  async notify(notifications: NotificationInput[], except: string | null = null): Promise<number> {
+  async notify(notifications: NotificationInput[], except: string | null = null, delay = 0): Promise<number> {
     const sent = notifications.filter((one) => one.userId !== except);
     if (sent.length === 0) return 0;
     const teamIds = [...new Set(sent.flatMap((one) => (one.teamId && !one.app ? [one.teamId] : [])))];
@@ -80,10 +98,44 @@ export class NotificationsService {
     // Their bells, live (issue #27).
     await announceNotifications([...new Set(sent.map((one) => one.userId))]);
     // Already in the bell; the email can wait for the queue, but a queue that's down mustn't fail the change.
-    await this.queue.add("deliver", { ids: rows.map((row) => row.id), webUrl: songverseUrl(), planiverseUrl: planiverseUrl(), oneverseUrl: oneverseUrl() } satisfies DeliverJob, DELIVER_OPTIONS).catch((error: unknown) => {
+    const addresses = await webAddresses();
+    await this.queue.add("deliver", { ids: rows.map((row) => row.id), webUrl: addresses.songverse, planiverseUrl: addresses.planiverse, oneverseUrl: addresses.oneverse } satisfies DeliverJob, { ...DELIVER_OPTIONS, delay }).catch((error: unknown) => {
       this.logger.warn(`Notifications not queued for email: ${error instanceof Error ? error.message : String(error)}`);
     });
     return sent.length;
+  }
+
+  /**
+   * A background task is over (issue #1098): whoever started it is told, by
+   * a toast where they are, else on their devices a little later. Never
+   * fails the task: what it made is in.
+   */
+  async taskOver(userId: string | null, task: TaskOver): Promise<void> {
+    if (!userId) return;
+    const data: NotificationData = { task: task.kind, subject: task.subject, ...task.counts, ...(task.note && { note: task.note.slice(0, 300) }) };
+    await this.notify([{ userId, kind: task.failed ? "TASK_FAILED" : "TASK_DONE", data, url: task.url, app: task.app }], null, TOAST_FIRST_MS).catch((error: unknown) => {
+      this.logger.warn(`Not told that ${task.kind} is over: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  }
+
+  /** Finished tasks no page has said yet, oldest first: today's, unread. */
+  async tasksToToast(userId: string) {
+    const rows = await this.prisma.client.notification.findMany({
+      where: { userId, kind: { in: [...TASK_NOTIFICATION_KINDS] }, readAt: null, toastedAt: null, createdAt: { gt: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+      orderBy: { createdAt: "asc" },
+      take: 20,
+    });
+    return rows.map((row) => this.summary(row));
+  }
+
+  /** A page says these in a toast: each for one page only, and no longer for their devices or an email. */
+  async toasted(userId: string, ids: string[]): Promise<{ ids: string[] }> {
+    const now = new Date();
+    const taken = await this.prisma.client.notification.updateManyAndReturn({ where: { userId, id: { in: ids }, kind: { in: [...TASK_NOTIFICATION_KINDS] }, toastedAt: null }, data: { toastedAt: now }, select: { id: true } });
+    const mine = taken.map((row) => row.id);
+    await this.prisma.client.notification.updateMany({ where: { id: { in: mine }, pushedAt: null }, data: { pushedAt: now } });
+    await this.prisma.client.notification.updateMany({ where: { id: { in: mine }, emailedAt: null }, data: { emailedAt: now } });
+    return { ids: mine };
   }
 
   private summary(row: { id: string; kind: string; data: Prisma.JsonValue; url: string | null; readAt: Date | null; createdAt: Date }) {

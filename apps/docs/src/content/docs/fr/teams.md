@@ -238,6 +238,16 @@ En dehors des calendriers de vos équipes, vous êtes prévenu quand quelqu'un d
 
 Celui qui fait le changement n'en est pas prévenu. Elles peuvent aussi arriver par e-mail, comme vous le choisissez dans vos [paramètres](/fr/account/#notifications), quand le serveur les envoie.
 
+### Pendant qu'une tâche tourne
+
+Certaines choses prennent du temps : séparer un enregistrement en pistes, faire une partition à partir d'un PDF, remplir un recueil avec de nombreux fichiers, chercher les détails des chants, faire ou importer une sauvegarde, faire des diapositives à partir d'un fichier. Lancez-les et allez ailleurs : elles continuent.
+
+- Pendant ce temps, un anneau tourne autour de la cloche. Appuyez sur la cloche pour voir la tâche sous **En cours** : ce qu'elle fait, pour quel chant ou quel recueil, et où elle en est quand elle avance par étapes (**12 sur 40**).
+- Quand elle est terminée, un message le dit sur la page où vous êtes, dans n'importe quelle application, avec **Ouvrir** pour aller droit au résultat. Si elle n'a pas pu se terminer, le message dit pourquoi quand on le sait.
+- Si aucune page n'est ouverte pour le dire, c'est envoyé sur vos appareils (**Paramètres** > **Notifications** > **Tâches en arrière-plan**), et par e-mail si vous l'activez. Dans tous les cas, cela reste sous la cloche.
+
+Seul l'envoi de fichiers a besoin de l'onglet : **gardez cet onglet ouvert** s'affiche à côté jusqu'à ce qu'ils soient tous arrivés, et vous pouvez y aller sur d'autres pages en attendant. Les sauvegardes faites chaque semaine toutes seules ne vous préviennent pas à chaque fois.
+
 ## Membres et rôles
 
 - Les **Administrateurs** gèrent l'équipe : ils modifient ses chants, ses versions et ses déroulés, et invitent des personnes.

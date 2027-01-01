@@ -1,3 +1,4 @@
+import { taskStarted } from "@oneverse/app/background-tasks";
 import type { Attachment, ConvertSongbookSheetsRequest, SheetReport, SongbookSheetConversions, SongbookSheets } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ListMusic, LoaderCircle } from "lucide-react";
@@ -146,6 +147,7 @@ function SongbookConversions({ songbookId, conversions, onChange }: { songbookId
     setError(null);
     try {
       onChange(await request);
+      taskStarted();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

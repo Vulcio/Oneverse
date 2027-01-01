@@ -218,6 +218,8 @@ changed in Dokploy only reaches the container on the next deploy.
 
 It doesn't need `BETTER_AUTH_SECRET`, `AUTH_URL`, `WEB_URL`, the
 Resend/Google vars or `PORT`: it serves no HTTP traffic and signs nothing.
+(The apps' addresses its notifications link to, it reads from Redis, where the
+API keeps them as it starts.)
 The Worker also makes the nightly backups (#119): the image has `pg_dump` for
 them; see [5. Backups](#5-backups).
 Leave `JOBS_IN_API` unset (or `false`) on the API when you run a Worker.

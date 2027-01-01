@@ -1,4 +1,4 @@
-import type { AnnouncementTexts, NotificationData, NotificationKind, NotificationPreferences, QuietHours } from "../../notifications/index.js";
+import type { AnnouncementTexts, BackgroundTaskKind, NotificationData, NotificationKind, NotificationPreferences, QuietHours } from "../../notifications/index.js";
 import type { AnnouncementAudience } from "../../requests/announcements.js";
 import type { SecuritySetting } from "./admin.js";
 
@@ -10,6 +10,28 @@ export interface AppNotification {
   url: string | null;
   read: boolean;
   createdAt: string;
+}
+
+/** A background task one started that's still going (issue #1098). */
+export interface BackgroundTask {
+  id: string;
+  kind: BackgroundTaskKind;
+  /** What it's about: a song's title, a songbook's name, a file's. */
+  subject: string;
+  /** Where it's followed, as a notification's: a path of Songverse's, or a whole address. */
+  url: string | null;
+  /** "refining": what it makes can be used already, a finer version is coming. */
+  step: "waiting" | "working" | "refining";
+  /** How far, when it's counted. */
+  done: number | null;
+  total: number | null;
+  startedAt: string;
+}
+
+export interface MyBackgroundTasks {
+  running: BackgroundTask[];
+  /** Notifications of those over that no page has said in a toast yet, oldest first. */
+  over: AppNotification[];
 }
 
 export interface NotificationPage {

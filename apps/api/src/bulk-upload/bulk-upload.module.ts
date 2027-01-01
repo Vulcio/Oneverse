@@ -6,11 +6,12 @@ import { StorageModule } from "../storage/storage.module.js";
 import { BulkUploadController } from "./bulk-upload.controller.js";
 import { BulkUploadProcessor } from "./bulk-upload.processor.js";
 import { BulkUploadService } from "./bulk-upload.service.js";
+import { BulkUploadsService } from "./bulk-uploads.service.js";
 import { BULK_UPLOAD_QUEUE } from "./bulk-upload.types.js";
 
 @Module({
   imports: [BullModule.registerQueue({ name: BULK_UPLOAD_QUEUE }), StorageModule, SongbooksModule, SongVersionsModule],
   controllers: [BulkUploadController],
-  providers: [BulkUploadService, BulkUploadProcessor],
+  providers: [BulkUploadService, BulkUploadsService, BulkUploadProcessor],
 })
 export class BulkUploadModule {}

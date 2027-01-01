@@ -81,6 +81,8 @@ export async function startFakeDemucs({ port = FAKE_DEMUCS_PORT, key = FAKE_DEMU
   const offers = { analysis_only: true, hints: true, alternatives: true };
   /** Its sheet music converter (API 1.12, issue #1062): a suite gives its version (null: none), and what it makes of a PDF. */
   const scores = { version: null, make: null, received: [], jobs: new Map() };
+  /** How long its first pass takes: a suite that looks at what shows meanwhile makes it longer (issue #1098). */
+  const timing = { fastMs: 300 };
   let next = 1;
 
   const stage = (job, quality) => {
@@ -149,7 +151,7 @@ export async function startFakeDemucs({ port = FAKE_DEMUCS_PORT, key = FAKE_DEMU
         job.fast = "completed";
         job.status = job.hqEnabled ? "hq_scheduled" : "completed";
         void notify(job, "fast.completed");
-      }, 300);
+      }, timing.fastMs);
       return;
     }
     if (url.pathname === "/api/v1/scores" && req.method === "POST") {
@@ -200,6 +202,7 @@ export async function startFakeDemucs({ port = FAKE_DEMUCS_PORT, key = FAKE_DEMU
     analysis,
     offers,
     scores,
+    timing,
     /** The HQ pass done, as the night would. */
     async completeHq(jobId, { fail = false } = {}) {
       const job = jobs.get(jobId);

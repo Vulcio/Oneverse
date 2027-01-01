@@ -479,6 +479,7 @@ model User {
   organizationRequests         OrganizationRequest[] @relation("OrganizationRequestsMade")
   organizationRequestsReviewed OrganizationRequest[] @relation("OrganizationRequestsReviewed")
   songInfoRefreshes            SongInfoRefresh[]     @relation("SongInfoRefreshRequestedBy")
+  bulkUploads                  BulkUpload[]
   // Bookings asked for, and those decided as a room's or resource's manager (issue #565).
   bookingsRequested            BookingApproval[]     @relation("BookingRequestedBy")
   bookingsDecided              BookingApproval[]     @relation("BookingDecidedBy")
@@ -2160,6 +2161,8 @@ model Notification {
   emailedAt      DateTime?
   // When it went to their devices, or was looked at and not sent (no device, the person's choice, push not set up).
   pushedAt       DateTime?
+  // A background task's (issue #1098): when a page said it in a toast.
+  toastedAt      DateTime?
   // The announcement it brings (issue #536): its words are the announcement's, changed with it, gone with it.
   announcementId String?
   createdAt      DateTime  @default(now())
@@ -2794,6 +2797,8 @@ model Songbook {
   songInfoRefreshes SongInfoRefresh[]
   // Its PDFs being made into sheet music (issue #1086).
   sheetConversions  SheetConversion[]
+  // Files uploaded into it at once (issue #1098).
+  bulkUploads       BulkUpload[]
 
   @@index([ownerUserId])
   @@index([ownerOrganizationId])
@@ -5106,6 +5111,30 @@ enum OwnStorageProvider {
 enum OwnStorageState {
   ACTIVE
   LEAVING
+}
+
+// Files uploaded into a songbook at once (issue #1098): each is a job of its
+// own, counted here so whoever sent them sees how far it is and is told when
+// it's over.
+model BulkUpload {
+  id                String    @id @default(cuid())
+  songbookId        String
+  requestedByUserId String
+  // How many files are in so far: it's sent in parts, the last of which closes it.
+  total             Int       @default(0)
+  done              Int       @default(0)
+  failed            Int       @default(0)
+  closed            Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  // When the last of its files was dealt with, and they were told.
+  finishedAt        DateTime?
+
+  songbook    Songbook @relation(fields: [songbookId], references: [id], onDelete: Cascade)
+  requestedBy User     @relation(fields: [requestedByUserId], references: [id], onDelete: Cascade)
+
+  @@index([songbookId])
+  @@index([requestedByUserId, finishedAt])
 }
 
 // A songbook's songs looked up again at the metadata providers (issue

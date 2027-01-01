@@ -1,3 +1,4 @@
+import { taskStarted } from "@oneverse/app/background-tasks";
 import type { MoveDeckRequest } from "@oneverse/core";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
@@ -38,6 +39,7 @@ export async function importAsDeck(file: File, name: string, owner: MoveDeckRequ
   made?.(id);
   try {
     await apiClient.importIntoDeck(id, file, file.name);
+    taskStarted();
   } catch (error) {
     await apiClient.deleteDeck(id).catch(() => undefined);
     throw error;

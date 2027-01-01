@@ -1,3 +1,4 @@
+import { taskStarted } from "@oneverse/app/background-tasks";
 import { ApiError, HTML_DECK_LIMITS, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckElementFromMedia, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckJoinTopic, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, type DeckWidgetKind, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders, type MediaItem } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -761,6 +762,7 @@ function DeckPage() {
     unsettleChecks(deckId, "leftOut");
     try {
       const next = await apiClient.importIntoDeck(deckId, file, file.name);
+      taskStarted();
       // An HTML presentation is in at once (issue #768), a PDF or PowerPoint once it's read (below).
       if (next.importing?.state === "done" && saver.current?.isSaved) opened(next);
       else setDeck(next);

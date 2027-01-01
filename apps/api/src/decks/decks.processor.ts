@@ -17,6 +17,8 @@ import { PptxDeck, type PptxSlide } from "./pptx-deck.js";
 import { layoutFromPptx, pptxLayouts } from "./pptx-layouts.js";
 import { motionOf, withMotion } from "./pptx-motion.js";
 import { openPptx, PptxTooBig } from "./pptx-package.js";
+import { slidesDeckUrl } from "./deck-page.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -72,6 +74,7 @@ export class DecksProcessor extends WorkerHost {
     private readonly quota: StorageQuotaService,
     private readonly access: AccessPolicyService,
     private readonly calendars: DeckCalendarsService,
+    private readonly notifications: NotificationsService,
   ) {
     super();
   }
@@ -145,19 +148,27 @@ export class DecksProcessor extends WorkerHost {
       });
       made.loose.push(...replaced.storageKeys);
       await Promise.all(replaced.setlistIds.map(announceSetChanged));
+      await this.over(job.data);
       return { slides: made.added?.document.slides.length ?? made.slides.length };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Couldn't make slides from ${name}: ${message}`);
       // The pictures kept so far aren't: the deck is as it was.
       await this.discard(made.files);
-      await this.setImporting(deckId, { fileId, name, state: "failed", done: 0, pages: 0, error: error instanceof UnrecoverableError || error instanceof HttpException ? message : source.mimeType === IMPORT_TYPES.oneverse ? "This Oneverse presentation couldn't be read" : source.mimeType === ODP_TYPE ? "This presentation couldn't be read" : pptx ? "This PowerPoint couldn't be read" : "This PDF couldn't be read" }).catch(() => undefined);
+      const why = error instanceof UnrecoverableError || error instanceof HttpException ? message : source.mimeType === IMPORT_TYPES.oneverse ? "This Oneverse presentation couldn't be read" : source.mimeType === ODP_TYPE ? "This presentation couldn't be read" : pptx ? "This PowerPoint couldn't be read" : "This PDF couldn't be read";
+      await this.setImporting(deckId, { fileId, name, state: "failed", done: 0, pages: 0, error: why }).catch(() => undefined);
+      await this.over(job.data, why);
       await recordSlidesMade(this.prisma.client, deckId, { failed: true }).catch(() => undefined);
       // Read once: the same file won't read better a second time.
       throw new UnrecoverableError(message);
     } finally {
       await this.storage.deleteUnreferenced(made.loose).catch((error: unknown) => this.logger.warn(`Clean-up after ${name}: ${String(error)}`));
     }
+  }
+
+  /** Whoever imported it is told (issue #1098). */
+  private async over({ deckId, userId, name }: DeckImportJob, error?: string) {
+    await this.notifications.taskOver(userId, { kind: "SLIDES", subject: name, failed: error !== undefined, note: error, url: await slidesDeckUrl(deckId), app: "slides" });
   }
 
   private async discard(files: { id: string; storageKey: string }[]) {

@@ -63,6 +63,7 @@ Tout ce qu'on vous dit s'affiche sous la cloche en haut de chaque page (voir [No
 - **Chants et déroulés** - chants et recueils partagés avec vous, réponses à vos notes, vos suggestions et propositions au catalogue relues, une partie enregistrée dans votre multipiste.
 - **Personnes et équipes** - une demande de connexion, votre rôle dans une équipe.
 - **Organisations** - l'organisation que vous avez demandée, créée ou refusée.
+- **Tâches en arrière-plan** - ce que vous avez lancé avant d'aller ailleurs est terminé, ou n'a pas pu l'être (voir [Pendant qu'une tâche tourne](/fr/teams/#pendant-quune-tâche-tourne)).
 - **Nouvelles** - des administrateurs du serveur (une nouvelle version, voir les [Nouveautés](/fr/whats-new/)), de vos organisations et de vos équipes : envoyées sur vos appareils, mais pas par e-mail tant que vous n'activez pas **E-mail** pour elles.
 
 L'interrupteur **Appareils** ou **E-mail** de chaque section active ou coupe tous ses types d'un coup ; il indique **2 sur 5** quand seuls certains sont actifs. **Choisir une par une** ouvre la section pour cocher chaque type. **Tout**, en haut, active ou coupe toutes les sections d'un coup. Plusieurs à la fois arrivent en un seul e-mail, ou une seule notification. Quand le serveur n'en envoie pas par e-mail ou sur les appareils, la page l'indique.

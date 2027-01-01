@@ -1,3 +1,4 @@
+import { taskStarted } from "@oneverse/app/background-tasks";
 import { isAudioFilename, type BeatLevel, multitracksOf, newMultitrackId, stemPartFromFilename, type AnalyseRecordingRequest, type Attachment, type AttachmentAudience, type AttachmentType, type StemSeparationParts, type StorageUsage, type TeamSummary, type CueSection } from "@oneverse/core";
 import { useRouter } from "@tanstack/react-router";
 import { Download, FileAudio, Lock, LockOpen, Mic, Trash2, Upload } from "lucide-react";
@@ -361,6 +362,7 @@ export function AttachmentsTab({
     try {
       await apiClient.separateStems(songVersionId, file.id, parts, replace);
       separation.refresh();
+      taskStarted();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -371,6 +373,7 @@ export function AttachmentsTab({
     try {
       await apiClient.retryStemSeparation(id);
       separation.refresh();
+      taskStarted();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -382,6 +385,7 @@ export function AttachmentsTab({
     try {
       await apiClient.analyseRecording(songVersionId, stem.id, hints);
       separation.refresh();
+      taskStarted();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }

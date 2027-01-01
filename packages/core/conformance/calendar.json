@@ -1034,6 +1034,54 @@
           }
         },
         {
+          "name": "a background task done (issue #1098)",
+          "args": [
+            "TASK_DONE",
+            {
+              "task": "STEMS",
+              "subject": "Amazing Grace"
+            },
+            "en"
+          ],
+          "expected": {
+            "title": "Stems are ready",
+            "body": "Amazing Grace"
+          }
+        },
+        {
+          "name": "files imported, some not, in French",
+          "args": [
+            "TASK_DONE",
+            {
+              "task": "BULK_UPLOAD",
+              "subject": "Recueil",
+              "done": 38,
+              "failed": 2
+            },
+            "fr"
+          ],
+          "expected": {
+            "title": "Fichiers importés",
+            "body": "Recueil · Réussis : 38, échecs : 2"
+          }
+        },
+        {
+          "name": "a background task that failed, and why",
+          "args": [
+            "TASK_FAILED",
+            {
+              "task": "ARCHIVE_IMPORT",
+              "subject": "backup.zip",
+              "note": "This isn't a Oneverse archive"
+            },
+            "en"
+          ],
+          "expected": {
+            "title": "The backup couldn't be imported",
+            "body": "backup.zip · This isn't a Oneverse archive"
+          }
+        },
+        {
           "name": "the set is ready",
           "args": [
             "SET_READY",
@@ -1654,6 +1702,14 @@
               "email": true,
               "push": true
             },
+            "TASK_DONE": {
+              "email": false,
+              "push": true
+            },
+            "TASK_FAILED": {
+              "email": false,
+              "push": true
+            },
             "ANNOUNCEMENT": {
               "email": false,
               "push": true
@@ -2041,6 +2097,14 @@
             },
             "ORGANIZATION_DECLINED": {
               "email": true,
+              "push": true
+            },
+            "TASK_DONE": {
+              "email": false,
+              "push": true
+            },
+            "TASK_FAILED": {
+              "email": false,
               "push": true
             },
             "ANNOUNCEMENT": {
@@ -2438,6 +2502,14 @@
               },
               "ORGANIZATION_DECLINED": {
                 "email": true,
+                "push": true
+              },
+              "TASK_DONE": {
+                "email": false,
+                "push": true
+              },
+              "TASK_FAILED": {
+                "email": false,
                 "push": true
               },
               "ANNOUNCEMENT": {

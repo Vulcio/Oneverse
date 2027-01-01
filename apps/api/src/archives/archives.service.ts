@@ -9,6 +9,8 @@ import type { AuthenticatedUser } from "../common/types/authenticated-request.js
 import { isValidAddress, signAddress } from "../common/utils/signed-address.js";
 import { isJobGoing } from "../jobs/job-going.js";
 import { ARCHIVES_QUEUE } from "../jobs/jobs.constants.js";
+import { webAddresses } from "../common/utils/web-apps.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { SongHistoryService } from "../song-versions/song-history.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
@@ -70,6 +72,7 @@ export class ArchivesService {
     private readonly quota: StorageQuotaService,
     private readonly policy: AccessPolicyService,
     private readonly history: SongHistoryService,
+    private readonly notifications: NotificationsService,
     @InjectQueue(ARCHIVES_QUEUE) private readonly queue: Queue,
   ) {}
 
@@ -184,6 +187,7 @@ export class ArchivesService {
         },
       });
       if (row.trigger === "WEEKLY") await this.dropOlderWeekly(row);
+      await this.over(row.id);
       return archive.counts;
     } catch (error) {
       await this.fail(row.id, error);
@@ -222,6 +226,7 @@ export class ArchivesService {
       }
       const summary = await importArchiveContent({ prisma: this.prisma, storage: this.storage, quota: this.quota, policy: this.policy, history: this.history }, content, owner, importer.id, present);
       await this.prisma.client.contentArchive.update({ where: { id: row.id }, data: { status: "DONE", summary: summary as object, finishedAt: new Date(), storageKey: null } });
+      await this.over(row.id);
       return summary;
     } catch (error) {
       // Most often the archive's fault (not a zip, too new, over the storage limit): said on the archive, not a failed job for Admin.
@@ -267,6 +272,7 @@ export class ArchivesService {
     const db = this.prisma.client;
     const { count } = await db.contentArchive.updateMany({ where: { id: archiveId, status: { in: ["PENDING", "RUNNING"] } }, data: { status: "FAILED", error: "It stopped before it finished", finishedAt: new Date() } });
     if (count === 0) return;
+    await this.over(archiveId);
     const row = await db.contentArchive.findUnique({ where: { id: archiveId }, select: { kind: true, storageKey: true } });
     if (row?.kind !== "IMPORT" || !row.storageKey) return;
     await db.contentArchive.update({ where: { id: archiveId }, data: { storageKey: null } });
@@ -283,6 +289,14 @@ export class ArchivesService {
     const message = error instanceof Error ? (typeof (error as { getResponse?: () => unknown }).getResponse === "function" ? describeHttp(error) : error.message) : String(error);
     this.logger.warn(`Archive ${archiveId} failed: ${message}`);
     await this.prisma.client.contentArchive.update({ where: { id: archiveId }, data: { status: "FAILED", error: message.slice(0, 1000), finishedAt: new Date() } }).catch(() => undefined);
+    await this.over(archiveId);
+  }
+
+  /** Whoever asked for it is told (issue #1098); a weekly one says nothing. */
+  private async over(archiveId: string) {
+    const row = await this.prisma.client.contentArchive.findUnique({ where: { id: archiveId }, include: ARCHIVE_OWNER_NAMES });
+    if (!row || row.trigger === "WEEKLY") return;
+    await this.notifications.taskOver(row.requestedByUserId, { kind: row.kind === "EXPORT" ? "ARCHIVE_EXPORT" : "ARCHIVE_IMPORT", subject: archiveSubject(row), failed: row.status === "FAILED", note: row.error, url: archivePage(row, (await webAddresses()).oneverse) });
   }
 
   private async dropOlderWeekly(row: Row) {
@@ -331,6 +345,18 @@ export class ArchivesService {
       downloadPath,
     };
   }
+}
+
+export const ARCHIVE_OWNER_NAMES = { team: { select: { name: true } }, organization: { select: { name: true } } } as const;
+
+/** What an archive is about, in a word: the file imported, or whose it is. */
+export function archiveSubject(row: { kind: string; filename: string | null; team: { name: string } | null; organization: { name: string } | null }): string {
+  return (row.kind === "IMPORT" ? row.filename : null) ?? row.team?.name ?? row.organization?.name ?? "";
+}
+
+/** Where its owner's backups are: one's own in Oneverse's settings. */
+export function archivePage(row: { teamId: string | null; organizationId: string | null }, oneverse: string | null): string {
+  return row.teamId ? `/teams/${row.teamId}` : row.organizationId ? `/organizations/${row.organizationId}` : `${oneverse ?? ""}/settings/backups`;
 }
 
 function ownerColumns(owner: ArchiveOwner) {

@@ -26,13 +26,10 @@ import { SectionsEditor } from "#/components/sections-editor";
 import { SongbookSheetsCard } from "#/components/sheet-report";
 import { useSheetMusicOpen } from "#/lib/sheet-view";
 import { SongbookSongInfoCard } from "#/components/songbook-song-info";
+import { clearBulkUpload, startBulkUpload, useBulkUpload } from "#/lib/bulk-uploads";
 import { deviceStorage } from "#/lib/offline-data";
 import { FieldError } from "@oneverse/ui/components/field";
 import { SongbookSongs, type SongbookRow } from "./-songbook-songs";
-
-/** A bulk upload's files go in batches of at most this many files and bytes (issue #202): within the API's limit per request, and its memory. */
-const BULK_UPLOAD_BATCH_FILES = 100;
-const BULK_UPLOAD_BATCH_BYTES = 50 * 1024 * 1024;
 
 export const Route = createFileRoute("/_protected/songbooks/$songbookId")({
   // Offline, the copy kept with "Keep a local copy" (issue #52), read-only.
@@ -122,10 +119,8 @@ function SongbookDetail() {
   const [bulkUploadFiles, setBulkUploadFiles] = useState<File[]>([]);
   const [bulkUploadPreview, setBulkUploadPreview] = useState<BulkUploadFileMatch[] | null>(null);
   const [previewingBulkUpload, setPreviewingBulkUpload] = useState(false);
-  const [committingBulkUpload, setCommittingBulkUpload] = useState(false);
-  const [bulkUploadResult, setBulkUploadResult] = useState<{ queued: number; skipped: string[] } | null>(null);
   const [bulkUploadError, setBulkUploadError] = useState<string | null>(null);
-  const [bulkUploadProgress, setBulkUploadProgress] = useState<{ done: number; of: number } | null>(null);
+  const { sending, result: bulkUploadResult, error: bulkUploadStopped } = useBulkUpload(songbook.id);
   const [bulkUploadDragOver, setBulkUploadDragOver] = useState(false);
 
   // Songs already in the book aren't offered again.
@@ -221,7 +216,7 @@ function SongbookDetail() {
     // A .zip, a Word document or one text file of many songs, opened into one file per song (issue #1031).
     const files = await openPacks(chosen.filter((file) => !isWorkingFile(file.webkitRelativePath))).catch(() => chosen);
     setBulkUploadFiles(files);
-    setBulkUploadResult(null);
+    clearBulkUpload(songbook.id);
     setBulkUploadError(null);
     setBulkUploadPreview(null);
     if (files.length === 0) return;
@@ -240,7 +235,8 @@ function SongbookDetail() {
     }
   }
 
-  async function commitBulkUpload() {
+  /** Sent from here on whatever page one goes to (issue #1098). */
+  function commitBulkUpload() {
     if (!bulkUploadPreview) return;
     const matchedFilenames = new Set(
       bulkUploadPreview.filter((match) => match.status === "MATCHED").map((match) => match.filename),
@@ -257,36 +253,13 @@ function SongbookDetail() {
     const withReport = (file: File) => [file, ...(reports.has(file.name) ? [reports.get(file.name)!] : [])];
     if (filesToUpload.length === 0) return;
 
-    setCommittingBulkUpload(true);
     setBulkUploadError(null);
-    // In batches (issue #202): the API takes so many files, and so many MB, per request.
-    const batches: File[][] = [];
-    for (const file of filesToUpload) {
-      const last = batches.at(-1);
-      if (!last || last.length >= BULK_UPLOAD_BATCH_FILES || last.reduce((total, one) => total + one.size, 0) + file.size > BULK_UPLOAD_BATCH_BYTES) batches.push([file]);
-      else last.push(file);
-    }
-    const total = { queued: 0, skipped: [] as string[] };
-    setBulkUploadProgress({ done: 0, of: filesToUpload.length });
-    try {
-      for (const batch of batches) {
-        const result = await apiClient.commitBulkUpload(songbook.id, bulkUploadType, batch.flatMap(withReport));
-        total.queued += result.queued;
-        total.skipped.push(...result.skipped);
-        setBulkUploadProgress((progress) => progress && { ...progress, done: progress.done + batch.length });
-      }
-      setBulkUploadResult(total);
+    void startBulkUpload(songbook, bulkUploadType, filesToUpload, withReport, t("notifications.tasks.kinds.BULK_UPLOAD.failed")).then((sent) => {
+      // Stopped, they stay picked: to send again.
+      if (!sent) return;
       setBulkUploadFiles([]);
       setBulkUploadPreview(null);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      // What was already sent stays queued: said, so it isn't sent twice.
-      setBulkUploadError(total.queued ? t("songbooks.bulkUploadPartly", { queued: total.queued, message }) : message);
-      if (total.queued) setBulkUploadResult(total);
-    } finally {
-      setCommittingBulkUpload(false);
-      setBulkUploadProgress(null);
-    }
+    });
   }
 
   async function saveSections(next: SongbookSection[]) {
@@ -641,7 +614,7 @@ function SongbookDetail() {
                   multiple
                   // The chosen kind's files, in the picker (issue #201).
                   accept={[...BULK_UPLOAD_EXTENSIONS[bulkUploadType], ...(bulkUploadType === "MUSICXML" ? [".json"] : []), ...PACK_EXTENSIONS].join(",")}
-                  disabled={previewingBulkUpload || committingBulkUpload}
+                  disabled={previewingBulkUpload || !!sending}
                   onChange={(e) => {
                     const files = Array.from(e.target.files ?? []);
                     e.target.value = "";
@@ -657,7 +630,7 @@ function SongbookDetail() {
                   id="bulk-upload-folder"
                   type="file"
                   {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
-                  disabled={previewingBulkUpload || committingBulkUpload}
+                  disabled={previewingBulkUpload || !!sending}
                   onChange={(e) => {
                     const files = Array.from(e.target.files ?? []);
                     e.target.value = "";
@@ -681,7 +654,7 @@ function SongbookDetail() {
               onDrop={(e) => {
                 e.preventDefault();
                 setBulkUploadDragOver(false);
-                if (previewingBulkUpload || committingBulkUpload) return;
+                if (previewingBulkUpload || !!sending) return;
                 void droppedFiles(e.dataTransfer, isWorkingFolder).then((files) => {
                   if (files.length) void selectBulkUploadFiles(files);
                 });
@@ -746,12 +719,19 @@ function SongbookDetail() {
                   ))}
                 </ul>
                 <Button
-                  onClick={() => void commitBulkUpload()}
-                  disabled={committingBulkUpload || !bulkUploadPreview.some((match) => match.status === "MATCHED")}
+                  onClick={commitBulkUpload}
+                  disabled={!!sending || !bulkUploadPreview.some((match) => match.status === "MATCHED")}
                   className="self-start"
                 >
-                  {committingBulkUpload ? (bulkUploadProgress && bulkUploadProgress.of > BULK_UPLOAD_BATCH_FILES ? t("songbooks.bulkUploadUploadingOf", { done: bulkUploadProgress.done, of: bulkUploadProgress.of }) : t("songbooks.bulkUploadUploading")) : t("songbooks.bulkUploadConfirm")}
+                  {sending ? t("songbooks.bulkUploadUploading") : t("songbooks.bulkUploadConfirm")}
                 </Button>
+              </div>
+            ) : null}
+
+            {sending ? (
+              <div className="flex flex-col gap-1 text-sm" role="status" data-testid="bulk-upload-sending">
+                <p>{t("songbooks.bulkUploadUploadingOf", { done: sending.done, of: sending.of })}</p>
+                <p className="text-xs text-muted-foreground">{t("songbooks.bulkUploadLeave")}</p>
               </div>
             ) : null}
 
@@ -767,6 +747,8 @@ function SongbookDetail() {
             ) : null}
 
             {bulkUploadError ? <FieldError>{bulkUploadError}</FieldError> : null}
+            {/* What was already sent stays queued: said, so it isn't sent twice. */}
+            {bulkUploadStopped ? <FieldError>{bulkUploadResult ? t("songbooks.bulkUploadPartly", { queued: bulkUploadResult.queued, message: bulkUploadStopped }) : bulkUploadStopped}</FieldError> : null}
           </CardContent>
         </Card>
       ) : null}

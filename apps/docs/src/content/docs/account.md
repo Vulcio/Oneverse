@@ -63,6 +63,7 @@ Everything you're told shows under the bell at the top of every page (see [Notif
 - **Songs and sets** - songs and songbooks shared with you, replies to your notes, your suggestions and catalogue submissions reviewed, a part recorded in your multitrack.
 - **People and teams** - a request to connect, your role in a team.
 - **Organisations** - the organisation you asked for, made or declined.
+- **Background tasks** - something you started and left is done, or couldn't be finished (see [While something runs](/teams/#while-something-runs)).
 - **News** - from this server's admins (a new version, see [What's new](/whats-new/)), your organisations and your teams: pushed, but not emailed until you turn **Email** on for it.
 
 Each section's **Push** and **Email** switch turns all its kinds on or off at once; it reads **2 of 5** when only some are on. **Choose one by one** opens the section to tick each kind. **Everything**, at the top, turns every section on or off at once. Several at once come as one email, or one notification. When the server doesn't send them by email or to devices, the page says so.

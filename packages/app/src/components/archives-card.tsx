@@ -1,4 +1,5 @@
 import type { ApiClient, ArchiveImportSummary, ArchiveOwnerRef, ContentArchive } from "@oneverse/core";
+import { taskStarted } from "../background-tasks";
 import { Archive, Download, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -76,7 +77,7 @@ export function ArchivesCard({ api, owner }: { api: ApiClient; owner: ArchiveOwn
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" size="sm" disabled={busy || going} onClick={() => act(() => api.makeArchive(owner))} data-testid="archive-make">
+          <Button type="button" size="sm" disabled={busy || going} onClick={() => act(() => api.makeArchive(owner).then(taskStarted))} data-testid="archive-make">
             {t("archives.make")}
           </Button>
           <label className="flex items-center gap-2 text-sm">
@@ -137,7 +138,7 @@ export function ArchivesCard({ api, owner }: { api: ApiClient; owner: ArchiveOwn
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
-              if (file) act(() => api.importArchive(owner, file, file.name));
+              if (file) act(() => api.importArchive(owner, file, file.name).then(taskStarted));
             }}
             data-testid="archive-import-input"
           />
