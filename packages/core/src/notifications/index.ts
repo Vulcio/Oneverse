@@ -158,6 +158,9 @@ export const NOTIFICATION_KINDS = [
   // The organisation one asked for is made, or declined (with the reviewer's reason).
   "ORGANIZATION_APPROVED",
   "ORGANIZATION_DECLINED",
+  // A background task one started is over (issue #1098): done, or failed.
+  "TASK_DONE",
+  "TASK_FAILED",
   // News from the server's admins: a new version, new features (issue #536).
   "ANNOUNCEMENT",
   // News from the admins of an organisation one is in (issue #536).
@@ -180,6 +183,7 @@ export const NOTIFICATION_SECTIONS = [
   { key: "songs", kinds: ["SONG_SHARED", "SONGBOOK_SHARED", "SET_SHARED", "DECK_SHARED", "SONGBOOK_ACCESS_GRANTED", "SONGBOOK_ACCESS_DECLINED", "NOTE_REPLY", "PART_RECORDED", "RECORDING_ASKED", "RECORDING_ASK_ACCEPTED", "RECORDING_ASK_DECLINED", "SUGGESTION_ACCEPTED", "SUGGESTION_DECLINED", "SUGGESTION_RECEIVED", "SUBMISSION_PUBLISHED", "SUBMISSION_RETURNED", "SET_EDIT_GRANTED", "SET_EDIT_DECLINED", "SONG_REQUEST_ADDED", "SONG_REQUEST_DECLINED", "SONG_REQUEST_FULFILLED", "SONG_REQUEST_REFUSED", "SONG_REQUEST_SENT_BACK"] },
   { key: "people", kinds: ["CONNECTION_REQUESTED", "CONNECTION_ACCEPTED", "TEAM_ROLE_CHANGED", "TEAM_JOIN_ACCEPTED", "TEAM_JOIN_DECLINED", "TEAM_INVITED"] },
   { key: "organizations", kinds: ["ORGANIZATION_REQUESTED", "ORGANIZATION_APPROVED", "ORGANIZATION_DECLINED"] },
+  { key: "tasks", kinds: ["TASK_DONE", "TASK_FAILED"] },
   { key: "news", kinds: ["ANNOUNCEMENT", "ORGANIZATION_ANNOUNCEMENT", "TEAM_ANNOUNCEMENT"] },
 ] as const satisfies readonly { key: string; kinds: readonly NotificationKind[] }[];
 export type NotificationSectionKey = (typeof NOTIFICATION_SECTIONS)[number]["key"];
@@ -191,6 +195,19 @@ export function notificationSectionsFor(who: { runsTeams: boolean; serverAdmin: 
     kinds: (section.kinds as readonly NotificationKind[]).filter((kind) => kind !== "ORGANIZATION_REQUESTED" || who.serverAdmin),
   }));
 }
+
+/**
+ * What a person starts and the server carries on with (issue #1098), while
+ * they go elsewhere: shown while it runs, told when it's over. STEMS and
+ * ANALYSIS are a recording's, SHEET a PDF made into sheet music and
+ * SONGBOOK_SHEETS a whole songbook's, SHEET_CHARTS a songbook's charts filled
+ * in from its sheet music, SLIDES a file made into slides.
+ */
+export const BACKGROUND_TASK_KINDS = ["STEMS", "ANALYSIS", "SHEET", "SONGBOOK_SHEETS", "SHEET_CHARTS", "BULK_UPLOAD", "SONG_INFO", "ARCHIVE_EXPORT", "ARCHIVE_IMPORT", "SLIDES"] as const;
+export type BackgroundTaskKind = (typeof BACKGROUND_TASK_KINDS)[number];
+
+/** The kinds that say a background task is over. */
+export const TASK_NOTIFICATION_KINDS: readonly NotificationKind[] = ["TASK_DONE", "TASK_FAILED"];
 
 /** A part as a notification names it: an instrument or role key, or its own name. */
 export type NotificationPart = Pick<NotificationData, "part" | "partName">;
@@ -252,6 +269,11 @@ export interface NotificationData {
   /** Its team's id, to tell an accepted invitation from one taken back once it's gone. */
   teamId?: string;
   invitationAnswer?: "accepted" | "declined" | "gone";
+  /** A background task (issue #1098): which, what it's about (a song, a songbook, a file), and how many it did and couldn't, when it's several. */
+  task?: BackgroundTaskKind;
+  subject?: string;
+  done?: number;
+  failed?: number;
   /** An announcement's own words (issue #536), by language ("en", "fr"): the reader's, else English, else the first. */
   texts?: AnnouncementTexts;
 }
@@ -307,6 +329,16 @@ function partWords(data: NotificationPart, messages: Messages): string {
   return data.partName ?? data.part ?? "";
 }
 
+/** A background task that's over, in words (issue #1098): "Stems are ready", and under it what it's about, how many, and why it failed. */
+function taskText(kind: NotificationKind, data: NotificationData, messages: Messages): { title: string; body: string } {
+  const { kinds, counted, countedFailed } = messages.notifications.tasks;
+  const words = data.task && kinds[data.task];
+  if (!words) return { title: "", body: "" };
+  const counts = { done: String(data.done ?? 0), failed: String(data.failed ?? 0) };
+  const count = data.done === undefined ? "" : fill(data.failed ? countedFailed : counted, counts);
+  return { title: kind === "TASK_FAILED" ? words.failed : words.done, body: [data.subject, count, data.note].filter(Boolean).join(" · ") };
+}
+
 /** A notification in words: its title and a line under it, in the language of `messages` (`locale` formats the date). */
 export function notificationText(kind: NotificationKind, data: NotificationData, messages: Messages, locale: string): { title: string; body: string } {
   const words = messages.notifications.kinds[kind];
@@ -351,6 +383,7 @@ export function notificationText(kind: NotificationKind, data: NotificationData,
     // An announcement's own words (issue #536), in the reader's language.
     ...(ANNOUNCEMENT_KINDS.includes(kind) ? { title: announcementText(data.texts, locale)?.title ?? "", body: announcementText(data.texts, locale)?.body ?? "" } : {}),
   };
+  if (TASK_NOTIFICATION_KINDS.includes(kind)) return taskText(kind, data, messages);
   const body = fill(words.body, values);
   // An announcement without a text: its organisation's or team's name alone, not "Grace Church · ".
   return { title: fill(words.title, values), body: ANNOUNCEMENT_KINDS.includes(kind) ? body.replace(/ · $/, "") : body };
@@ -363,10 +396,10 @@ export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
 /** For each kind, whether it goes by each channel. */
 export type NotificationPreferences = Record<NotificationKind, Record<NotificationChannel, boolean>>;
 
-/** Until someone chooses: every kind by every channel - they're few, and about dates one plays - except announcements by email (issue #536): pushed, not mailed. */
+/** Until someone chooses: every kind by every channel - they're few, and about dates one plays - except announcements (issue #536) and background tasks (issue #1098) by email: pushed, not mailed. */
 export function defaultNotificationPreferences(): NotificationPreferences {
   return Object.fromEntries(
-    NOTIFICATION_KINDS.map((kind) => [kind, Object.fromEntries(NOTIFICATION_CHANNELS.map((channel) => [channel, !(channel === "email" && ANNOUNCEMENT_KINDS.includes(kind))]))]),
+    NOTIFICATION_KINDS.map((kind) => [kind, Object.fromEntries(NOTIFICATION_CHANNELS.map((channel) => [channel, !(channel === "email" && (ANNOUNCEMENT_KINDS.includes(kind) || TASK_NOTIFICATION_KINDS.includes(kind)))]))]),
   ) as NotificationPreferences;
 }
 

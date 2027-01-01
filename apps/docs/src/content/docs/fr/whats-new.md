@@ -13,6 +13,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Se repérer
 
+- Les tâches longues ne vous retiennent plus sur leur page : lancez des pistes, une partition, les fichiers d'un recueil, une sauvegarde ou des diapositives, puis allez ailleurs. La cloche montre où elles en sont, et un message avec **Ouvrir** vous prévient quand c'est terminé, sur votre téléphone si vous avez fermé la page. Voir [Pendant qu'une tâche tourne](/fr/teams/#pendant-quune-tâche-tourne).
 - Le **Métronome** est dans la barre latérale de Songverse, sur chaque page, et en haut de la page sur un téléphone : son tempo, sa mesure et **Démarrer** sont à portée de doigt, et il clignote sur les temps pendant qu'il joue. Voir [Métronome](/fr/metronome/).
 - **Plein écran** pour le PDF d'un chant, en Session et en Live : il ne reste que ses pages, à faire défiler ou à tourner une par une, et un bouton dans le coin ramène Songverse. Voir [Jouer un déroulé en Live](/fr/sets/#jouer-un-déroulé-en-live).
 - **Transitions d'accords**, un nouvel outil : choisissez deux tonalités et voyez les accords qui mènent de l'une à l'autre, dessinés pour votre instrument, chacun écouté en le touchant. Voir [Transitions d'accords](/fr/chord-transitions/).

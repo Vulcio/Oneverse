@@ -38,6 +38,7 @@ import { PrismaModule } from "./prisma/prisma.module.js";
 import { SectionImagesModule } from "./section-images/section-images.module.js";
 import { SongbookCatalogModule } from "./songbook-catalog/songbook-catalog.module.js";
 import { NotificationsModule } from "./notifications/notifications.module.js";
+import { TasksModule } from "./tasks/tasks.module.js";
 import { AnnouncementsModule } from "./announcements/announcements.module.js";
 import { OfflineModule } from "./offline/offline.module.js";
 import { SetlistsModule } from "./setlists/setlists.module.js";
@@ -100,6 +101,7 @@ import { LookupsModule } from "./lookups/lookups.module.js";
     TeamEventsModule,
     RegistrationsModule,
     NotificationsModule,
+    TasksModule,
     AnnouncementsModule,
     WorksModule,
     SongVersionsModule,

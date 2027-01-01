@@ -58,9 +58,11 @@ export function songbooksEndpoints({ request, baseUrl, getToken, failed }: Endpo
         method: "POST",
         body: JSON.stringify({ filenames, ...(type && { type }) }),
       }),
-    commitBulkUpload: (songbookId: string, type: BulkUploadContentType, files: File[]) => {
+    commitBulkUpload: (songbookId: string, type: BulkUploadContentType, files: File[], part: { bulkUploadId?: string; more?: boolean } = {}) => {
       const form = new FormData();
       form.append("type", type);
+      if (part.bulkUploadId) form.append("bulkUploadId", part.bulkUploadId);
+      if (part.more) form.append("more", "true");
       for (const file of files) form.append("files", file);
       return request<BulkUploadCommitResult>(`/songbooks/${songbookId}/bulk-upload`, {
         method: "POST",

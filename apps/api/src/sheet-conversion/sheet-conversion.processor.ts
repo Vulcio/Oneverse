@@ -3,7 +3,9 @@ import { ForbiddenException, Injectable, Logger, type OnModuleInit } from "@nest
 import { parseSheetReport, readSheetMusic, readSongDocument, SHEET_REPORT_MAX_BYTES, sheetMusicText } from "@oneverse/core";
 import { UnrecoverableError, type Job, type Queue } from "bullmq";
 import { keepSheet } from "../attachments/sheet-reports.js";
+import { redis } from "../jobs/redis.js";
 import { JOB_WORKER_OPTIONS, SHEET_CONVERSION_QUEUE } from "../jobs/jobs.constants.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { SongVersionsService } from "../song-versions/song-versions.service.js";
 import { converterVersion, DemucsError, demucsHealth, downloadDemucsFile, getScore, submitScore, type SonicScore } from "../stem-separation/demucs-client.js";
@@ -56,6 +58,7 @@ export class SheetConversionProcessor extends WorkerHost {
     private readonly storage: StorageService,
     private readonly quota: StorageQuotaService,
     private readonly songs: SongVersionsService,
+    private readonly notifications: NotificationsService,
     @InjectQueue(SHEET_CONVERSION_QUEUE) private readonly queue: Queue,
   ) {
     super();
@@ -90,9 +93,29 @@ export class SheetConversionProcessor extends WorkerHost {
   }
 
   private async fail(id: string, error: string) {
-    const { songbookId } = await this.prisma.client.sheetConversion.update({ where: { id }, data: { status: "FAILED", error: error.slice(0, 500) } });
-    if (songbookId) await this.feedLater();
+    const conversion = await this.prisma.client.sheetConversion.update({ where: { id }, data: { status: "FAILED", error: error.slice(0, 500) } });
+    if (conversion.songbookId) await this.feedLater();
+    await this.over(conversion, error);
     return { failed: error };
+  }
+
+  /** Whoever asked for it is told (issue #1098): of a songbook's, once, when the last of those asked for together is over. */
+  private async over({ songVersionId, songbookId, requestedByUserId, sourceFilename, createdAt }: Pick<Conversion, "songVersionId" | "songbookId" | "requestedByUserId" | "sourceFilename" | "createdAt">, error?: string) {
+    const client = this.prisma.client;
+    if (!songbookId) {
+      const song = await client.songVersion.findUnique({ where: { id: songVersionId }, select: { title: true } });
+      return this.notifications.taskOver(requestedByUserId, { kind: "SHEET", subject: song?.title ?? sourceFilename, failed: error !== undefined, note: error, url: `/library/${songVersionId}?tab=files` });
+    }
+    // Asked for together: made at the same moment (SongbookSheetConversionService.start).
+    const states = await client.sheetConversion.groupBy({ by: ["status"], where: { songbookId, requestedByUserId, createdAt }, _count: true });
+    const count = (status: string) => states.find((one) => one.status === status)?._count ?? 0;
+    if (count("QUEUED") + count("SUBMITTED") > 0) return;
+    // Two ending at once both see the last one over: said by one.
+    const first = await redis().set(`songverse:sheets-over:${songbookId}:${createdAt.getTime()}`, "1", "EX", 24 * 60 * 60, "NX").catch(() => "OK");
+    if (first !== "OK") return;
+    const songbook = await client.songbook.findUnique({ where: { id: songbookId }, select: { name: true } });
+    const counts = { done: count("COMPLETED"), failed: count("FAILED") };
+    await this.notifications.taskOver(requestedByUserId, { kind: "SONGBOOK_SHEETS", subject: songbook?.name ?? "", failed: counts.done === 0, counts, url: `/songbooks/${songbookId}` });
   }
 
   /** Waiting for its turn again, with why; the feed every 5 minutes tries it. */
@@ -113,7 +136,9 @@ export class SheetConversionProcessor extends WorkerHost {
     for (const at of await client.sheetConversion.findMany({ where: waiting, distinct: ["sonicServerId", "ownServer"], select: { sonicServerId: true, ownServer: true } })) {
       const server = await serverOfSeparation(at);
       if (!server) {
-        await client.sheetConversion.updateMany({ where: { ...waiting, ...at }, data: { status: "FAILED", error: NOT_CONNECTED } });
+        const failed = await client.sheetConversion.updateManyAndReturn({ where: { ...waiting, ...at }, data: { status: "FAILED", error: NOT_CONNECTED } });
+        const together = new Map(failed.map((row) => [`${row.songbookId}:${row.createdAt.getTime()}`, row]));
+        for (const row of together.values()) await this.over(row, NOT_CONNECTED);
         continue;
       }
       const trouble = await demucsHealth(server).then(
@@ -227,6 +252,7 @@ export class SheetConversionProcessor extends WorkerHost {
     await this.storage.deleteUnreferencedFiles(unused);
     await this.prisma.client.sheetConversion.update({ where: { id: conversion.id }, data: { status: "COMPLETED", error: null } });
     if (conversion.songbookId) await this.feedLater();
+    await this.over(conversion);
     this.logger.log(`Made sheet music from ${conversion.sourceFilename}`);
     return { bars: report.bars.length };
   }

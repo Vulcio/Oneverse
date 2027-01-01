@@ -13,6 +13,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Finding your way
 
+- Long tasks no longer keep you on their page: start stems, sheet music, a songbook's files, a backup or slides, then go elsewhere. The bell shows how far they are, and a message with **Open** tells you when they're done, on your phone if you've closed the page. See [While something runs](/teams/#while-something-runs).
 - The **Metronome** is in Songverse's sidebar, on every page, and at the top of the page on a phone: its tempo, time signature and **Start** are one tap away, and it flashes with the beat while it plays. See [Metronome](/metronome/).
 - **Full screen** for a song's PDF, in Practice and in Live: only its pages stay, scrolled or turned a whole page at a time, and a button in the corner brings Songverse back. See [Playing a set live](/sets/#playing-a-set-live).
 - **Chord transitions**, a new tool: choose two keys and see the chords that take you from one into the other, drawn for your instrument, each heard with a tap. See [Chord transitions](/chord-transitions/).

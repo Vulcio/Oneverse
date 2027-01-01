@@ -59,6 +59,8 @@ try {
 
   await step("they take it, in the background; the one with other words is left, and said", async () => {
     await card.getByRole("button", { name: "Fill in 5 songs" }).click();
+    // Said like any background task's end (issue #1098).
+    await page.getByText("Charts filled in from sheet music").first().waitFor({ timeout: 30_000 });
     await card.getByText("4 songs were filled in from their sheet music.").waitFor({ timeout: 30_000 });
     await card.getByText("Its words and its sheet music's are too different.").waitFor();
     await card.getByRole("link", { name: `5 Other words ${stamp}` }).waitFor();
@@ -92,6 +94,15 @@ try {
     // And they can be filled in again.
     await card.getByRole("button", { name: "Fill in 4 songs" }).waitFor();
     await card.screenshot({ path: ".artifacts/sheet-charts-undone.png" });
+  });
+
+  await step("whoever asked was told once, with how many; taking it back says nothing", async () => {
+    const { items } = await api(admin, "GET", "/users/me/notifications");
+    const told = items.filter((item) => item.data.task === "SHEET_CHARTS");
+    const [one] = told;
+    if (told.length !== 1 || one.kind !== "TASK_DONE" || one.data.done !== 4 || one.data.failed !== 1 || one.data.subject !== book.name || one.url !== `/songbooks/${book.id}`) throw new Error(JSON.stringify(told));
+    const { running } = await api(admin, "GET", "/users/me/tasks");
+    if (running.length) throw new Error(JSON.stringify(running));
   });
 
   await step("someone who can't edit the songbook can't", async () => {

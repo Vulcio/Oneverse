@@ -1,3 +1,4 @@
+import { taskStarted } from "@oneverse/app/background-tasks";
 import type { SongbookSheetCharts } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
 import { FileMusic, LoaderCircle } from "lucide-react";
@@ -98,7 +99,7 @@ export function SongbookSheetChartsCard({ songbookId }: { songbookId: string }) 
         {!working && todo ? (
           <div className="flex flex-col items-start gap-2">
             <ul className="flex flex-col gap-1">{TAKEN.map((took) => (state[took] ? <li key={took}>{t(`sheetCharts.${took}`, { count: state[took] })}</li> : null))}</ul>
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void ask(apiClient.makeSongbookSheetCharts(songbookId))}>
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void ask(apiClient.makeSongbookSheetCharts(songbookId)).then(taskStarted)}>
               {t("sheetCharts.start", { count: todo })}
             </Button>
           </div>

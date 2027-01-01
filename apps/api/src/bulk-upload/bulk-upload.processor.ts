@@ -9,7 +9,8 @@ import { SongInfoService } from "../song-versions/song-info.js";
 import { SongVersionsService } from "../song-versions/song-versions.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { keepSheet } from "../attachments/sheet-reports.js";
-import { BULK_UPLOAD_QUEUE, type BulkUploadJobData } from "./bulk-upload.types.js";
+import { BulkUploadsService } from "./bulk-uploads.service.js";
+import { BULK_UPLOAD_QUEUE, CLOSE_BULK_UPLOAD, type BulkUploadJobData, type CloseBulkUploadJob } from "./bulk-upload.types.js";
 
 /**
  * One job per file (see bulk-upload.types.ts for why the payload stays
@@ -29,12 +30,28 @@ export class BulkUploadProcessor extends WorkerHost {
     private readonly songVersionsService: SongVersionsService,
     private readonly storage: StorageService,
     private readonly songInfo: SongInfoService,
+    private readonly uploads: BulkUploadsService,
   ) {
     super();
   }
 
-  async process(job: Job<BulkUploadJobData>): Promise<void> {
-    const { songbookId, entryCode, type, filename, mimeType, storageKey, sizeBytes, reportKey, uploadedByUserId } = job.data;
+  async process(job: Job<BulkUploadJobData | CloseBulkUploadJob>): Promise<void> {
+    if (job.name === CLOSE_BULK_UPLOAD) {
+      const { bulkUploadId, total } = job.data as CloseBulkUploadJob;
+      return this.uploads.close(bulkUploadId, total);
+    }
+    const data = job.data as BulkUploadJobData;
+    let added = false;
+    try {
+      added = await this.bringIn(data);
+    } finally {
+      if (data.bulkUploadId) await this.uploads.count(data.bulkUploadId, added ? "done" : "failed");
+    }
+  }
+
+  /** The file put on its song; false when no entry has its number (any more). */
+  private async bringIn(data: BulkUploadJobData): Promise<boolean> {
+    const { songbookId, entryCode, type, filename, mimeType, storageKey, sizeBytes, reportKey, uploadedByUserId } = data;
     const report = reportKey ? await this.takeReport(reportKey, filename) : null;
 
     const target = await this.songbooksService.ensureEntryForCode(songbookId, entryCode);
@@ -43,7 +60,7 @@ export class BulkUploadProcessor extends WorkerHost {
       // Stored for nothing: gone, unless something else has the same bytes.
       await this.storage.release(storageKey);
       await this.storage.deleteUnreferenced([storageKey]);
-      return;
+      return false;
     }
 
     if (type === "CHORDPRO") {
@@ -70,6 +87,7 @@ export class BulkUploadProcessor extends WorkerHost {
     }
     // What the song doesn't have yet, from the metadata providers (issue #352): a job of its own, one at a time.
     await this.songInfo.fill(target.songVersionId, uploadedByUserId ?? null);
+    return true;
   }
 
   /** Reads a sheet's report, stored only to get here; null when it can't be read: the sheet comes in without it. */

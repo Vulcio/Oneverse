@@ -1,3 +1,4 @@
+import { taskStarted } from "@oneverse/app/background-tasks";
 import type { TFunction } from "i18next";
 import { formatDuration, genreName, splitNames, type SongbookSongInfo, type SongInfoField, type SongInfoRefreshView, type SongInfoValue, type UpdateSongVersionInput } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
@@ -229,6 +230,7 @@ function SongInfoRefreshPanel({ songbookId, onApplied }: { songbookId: string; o
     setMessage(null);
     try {
       take(await apiClient.startSongInfoRefresh(songbookId));
+      taskStarted();
     } catch (err) {
       setMessage({ kind: "error", text: err instanceof Error && err.message ? err.message : t("songbooks.refreshFailed") });
     } finally {

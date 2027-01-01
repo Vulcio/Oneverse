@@ -236,6 +236,16 @@ Besides your teams' calendars, you're told when someone asks to connect with you
 
 Whoever made the change isn't told about it. They can also come by email, as you choose in your [settings](/account/#notifications), when the server sends them.
 
+### While something runs
+
+Some things take a while: separating a recording into stems, making sheet music from a PDF, filling in charts from sheet music, filling a songbook from many files, looking up song details, making or importing a backup, making slides from a file. Start one and go elsewhere: it carries on.
+
+- While it runs, a ring turns around the bell. Press the bell to see it under **In progress**: what it is, which song or songbook it's for, and how far it is when it goes in steps (**12 of 40**).
+- When it's done, a message says so on the page you're on, whichever app that is, with **Open** to go straight to the result. If it couldn't be finished, the message says why when it's known.
+- If no page is open to say it, it's sent to your devices instead (**Settings** > **Notifications** > **Background tasks**), and by email if you turn that on. Either way it stays under the bell.
+
+Files being sent are the one thing that needs the tab: **keep this tab open** shows beside them until they're all in, and you can go to other pages in it meanwhile. Backups made every week on their own don't tell you each time.
+
 ## Members and roles
 
 - **Admins** manage the team: they change its songs, versions and sets, and invite people.

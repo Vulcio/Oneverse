@@ -198,7 +198,7 @@ export class NotificationsProcessor extends WorkerHost {
       const own = plans && job.oneverseUrl && ONEVERSE_PATHS.test(path) && !(await planShown(this.prisma.client, { id: first.userId, isGlobalAdmin: user.isGlobalAdmin })) ? job.oneverseUrl : null;
       await sendNotificationEmail(user.email, {
         ...email,
-        open: messages.notifications.email.open.replace("{{app}}", own ? "Oneverse" : plans ? "Oneverse Plan" : first.app === "slides" && first.url ? "Oneverse Slides" : "Songverse"),
+        open: messages.notifications.email.open.replace("{{app}}", own || (job.oneverseUrl && path.startsWith(job.oneverseUrl)) ? "Oneverse" : plans ? "Oneverse Plan" : first.app === "slides" && first.url ? "Oneverse Slides" : "Songverse"),
         url: own ? `${own}${path}` : linkOf(job, first.app, path),
         why: messages.notifications.email.why,
         settingsUrl: `${own ?? appUrl(job, first.app)}/settings/notifications`,

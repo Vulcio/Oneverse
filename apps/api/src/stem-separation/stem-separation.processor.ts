@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { JOB_WORKER_OPTIONS, STEM_SEPARATION_QUEUE, WAVEFORMS_QUEUE } from "../jobs/jobs.constants.js";
 import { waveformsSoon } from "../waveforms/waveforms.processor.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { encodeStem, FfmpegMissingError } from "../recordings/ffmpeg.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
@@ -66,6 +67,7 @@ export class StemSeparationProcessor extends WorkerHost {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly quota: StorageQuotaService,
+    private readonly notifications: NotificationsService,
     @InjectQueue(STEM_SEPARATION_QUEUE) private readonly queue: Queue,
     @InjectQueue(WAVEFORMS_QUEUE) private readonly waveforms: Queue,
   ) {
@@ -95,7 +97,17 @@ export class StemSeparationProcessor extends WorkerHost {
   }
 
   private async fail(separationId: string, error: string) {
+    const before = await this.prisma.client.stemSeparation.findUnique({ where: { id: separationId }, select: { status: true } });
     await this.prisma.client.stemSeparation.update({ where: { id: separationId }, data: { status: "FAILED", error: error.slice(0, 500) } });
+    // Its first stems are in, and said: only the finer ones won't come.
+    if (before?.status !== "FAST_READY") await this.over(separationId, error);
+  }
+
+  /** Whoever asked for it is told (issue #1098); not of an analysis nobody asked for. */
+  private async over(separationId: string, error?: string) {
+    const separation = await this.prisma.client.stemSeparation.findUnique({ where: { id: separationId }, include: { songVersion: { select: { title: true } } } });
+    if (!separation || sectionsAgainOf(separation.hints) === "words") return;
+    await this.notifications.taskOver(separation.requestedByUserId, { kind: separation.analysisOnly ? "ANALYSIS" : "STEMS", subject: separation.songVersion.title, failed: error !== undefined, note: error, url: `/library/${separation.songVersionId}?tab=audio` });
   }
 
   private async submit(job: Job<SubmitSeparationJob>) {
@@ -393,6 +405,7 @@ export class StemSeparationProcessor extends WorkerHost {
       }),
     ]);
     if (earlierStems.length) await this.storage.deleteUnreferencedFiles(earlierStems);
+    await this.over(separation.id);
     this.logger.log(`Separated ${base}: ${stems.length} stems (${bytes} bytes)${earlierStems.length ? `, replacing ${earlierStems.length}` : ""}`);
     return { imported: stems.length, replaced: earlierStems.length };
   }
@@ -482,6 +495,7 @@ export class StemSeparationProcessor extends WorkerHost {
       });
     });
     await this.prisma.client.$transaction([...updates, this.prisma.client.stemSeparation.update({ where: { id: separation.id }, data: { status: "COMPLETED", error: null } })]);
+    await this.over(separation.id);
     this.logger.log(`Analysed again with ${JSON.stringify(hints)}: ${stems.length} stems updated`);
     return { analysed: stems.length };
   }

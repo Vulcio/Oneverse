@@ -160,6 +160,8 @@ export type ImportSongbookFromCatalogInput = z.input<typeof ImportSongbookFromCa
 export type BulkUploadContentType = "CHORDPRO" | "PDF" | "MUSICXML";
 
 export interface BulkUploadCommitResult {
+  /** Given with the next part, when the files are sent in several (issue #1098). */
+  bulkUploadId: string;
   queued: number;
   skipped: string[];
 }

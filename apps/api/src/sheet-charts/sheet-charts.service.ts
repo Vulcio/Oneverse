@@ -4,6 +4,7 @@ import { compareEntryCodes, parseSongDocumentV2, readSheetMusic, readSongDocumen
 import type { Queue } from "bullmq";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
 import { SHEET_CHARTS_QUEUE } from "../jobs/jobs.constants.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { SongVersionsService } from "../song-versions/song-versions.service.js";
 import { StorageService } from "../storage/storage.service.js";
@@ -39,6 +40,7 @@ export class SheetChartsService {
     private readonly access: AccessPolicyService,
     private readonly songs: SongVersionsService,
     private readonly storage: StorageService,
+    private readonly notifications: NotificationsService,
     @InjectQueue(SHEET_CHARTS_QUEUE) private readonly queue: Queue<SheetChartsJob>,
   ) {}
 
@@ -161,8 +163,18 @@ export class SheetChartsService {
       await client.sheetChart.updateMany({ where: { id: song.id }, data: { outcome: result.outcome, revision: result.revision, ...(result.before && { before: result.before as object }) } });
       if (TAKEN.includes(result.outcome)) made++;
     }
-    await client.sheetChartRun.updateMany({ where: { id: runId, status: "running" }, data: { status: "done", finishedAt: new Date() } });
+    const ended = await client.sheetChartRun.updateMany({ where: { id: runId, status: "running" }, data: { status: "done", finishedAt: new Date() } });
+    if (ended.count) await this.over(runId);
     return { made };
+  }
+
+  /** Whoever started it is told (issue #1098); not when they stopped it or took it back themselves. */
+  private async over(runId: string) {
+    const client = this.prisma.client;
+    const run = await client.sheetChartRun.findUnique({ where: { id: runId }, select: { requestedById: true, songbookId: true, songbook: { select: { name: true } } } });
+    if (!run) return;
+    const [all, done] = await Promise.all([client.sheetChart.count({ where: { runId } }), client.sheetChart.count({ where: { runId, outcome: { in: [...TAKEN] } } })]);
+    await this.notifications.taskOver(run.requestedById, { kind: "SHEET_CHARTS", subject: run.songbook.name, failed: done === 0, counts: { done, failed: all - done }, url: `/songbooks/${run.songbookId}` });
   }
 
   private async takeFrom(songVersionId: string, attachmentId: string, authorUserId: string | null, again = true): Promise<{ outcome: FromSheet | Why; revision: number | null; before?: SongDocumentV2 }> {
@@ -220,6 +232,10 @@ export class SheetChartsService {
 
   /** Its job failed for good: what was done stays, and can be taken back. */
   async failed(runId: string) {
-    await this.prisma.client.sheetChartRun.updateMany({ where: { id: runId, status: { in: WORKING } }, data: { status: "failed", finishedAt: new Date() } });
+    const runs = this.prisma.client.sheetChartRun;
+    const failed = { status: "failed", finishedAt: new Date() };
+    const making = await runs.updateMany({ where: { id: runId, status: { in: ["queued", "running"] } }, data: failed });
+    if (making.count) await this.over(runId);
+    else await runs.updateMany({ where: { id: runId, status: "undoing" }, data: failed });
   }
 }

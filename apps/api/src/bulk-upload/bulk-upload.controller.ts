@@ -49,6 +49,6 @@ export class BulkUploadController {
     const limitMb = (await fileSizeLimitsFor(user))[dto.type];
     const tooBig = (files ?? []).find((file) => file.size > limitMb * BYTES_PER_MB);
     if (tooBig) throw new PayloadTooLargeException(`${tooBig.originalname}: ${KIND_NAMES[dto.type]} files can be up to ${limitMb} MB`);
-    return this.bulkUploadService.commit(user.id, songbookId, dto.type, files ?? []);
+    return this.bulkUploadService.commit(user.id, songbookId, dto.type, files ?? [], { bulkUploadId: dto.bulkUploadId, more: dto.more });
   }
 }

@@ -16,6 +16,7 @@ export class BulkUploadFileMatchDto {
 }
 
 export class BulkUploadCommitResultDto {
+  @ApiProperty({ description: "Given with the next part, when the files are sent in several" }) bulkUploadId!: string;
   @ApiProperty({ description: "Number of files queued for background processing" }) queued!: number;
   @ApiProperty({ type: String, isArray: true, description: "Filenames skipped (unmatched, duplicate or of another kind)" })
   skipped!: string[];
