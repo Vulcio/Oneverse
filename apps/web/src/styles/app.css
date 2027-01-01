@@ -770,7 +770,19 @@ body.sv-dragging {
 }
 
 
-/* A PDF full screen (issue #1013, lib/pdf-full-screen.ts): in the app, only what's marked to stay, what holds it and
+/* Sheet music light or dark (issue #1095), whatever the page is: what's drawn over it takes colours that show on it. */
+[data-sheet-paper="light"] {
+  --primary: oklch(0.52 0.14 245);
+  background: white;
+  color: black;
+}
+[data-sheet-paper="dark"] {
+  --primary: oklch(0.8 0.12 240);
+  background: oklch(0.17 0.012 262);
+  color: oklch(0.96 0 0);
+}
+
+/* A PDF or sheet music full screen (issues #1013 and #1095, lib/pdf-full-screen.ts): in the app, only what's marked to stay, what holds it and
    what's in it - from edge to edge. */
 [data-pdf-full-screen] [data-slot="sidebar-wrapper"] :not([data-full-screen-keep], [data-full-screen-keep] *, :has([data-full-screen-keep])) {
   display: none !important;
@@ -783,10 +795,25 @@ body.sv-dragging {
 [data-pdf-full-screen] [data-testid="pdf-view"] {
   margin: 0 !important;
 }
+[data-pdf-full-screen] [data-sheet-paper] {
+  min-height: 100dvh;
+  margin: 0 !important;
+  padding: env(safe-area-inset-top) 0.5rem 1rem !important;
+  border-radius: 0;
+}
+[data-pdf-full-screen] [data-testid="sheet-loop-bar"] {
+  top: 3.5rem;
+  margin-inline: 0.5rem;
+}
 /* Read a whole page at a time: each takes the screen, and the scroll (the page's, or Live's own) stops only at their tops. */
 [data-pdf-full-screen="pages"],
 [data-pdf-full-screen="pages"] [data-testid="live-scroll"] {
   scroll-snap-type: y mandatory;
+}
+/* Sheet music has no whole pages to stop at. */
+[data-pdf-full-screen="pages"]:has([data-sheet-paper]),
+[data-pdf-full-screen="pages"] [data-testid="live-scroll"]:has([data-sheet-paper]) {
+  scroll-snap-type: none;
 }
 [data-pdf-full-screen="pages"] [data-testid="pdf-view"] > div {
   gap: 0;

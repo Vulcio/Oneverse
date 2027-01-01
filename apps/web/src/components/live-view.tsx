@@ -557,8 +557,8 @@ export function LiveView({
         {/* On a phone, Search is at the end of the view menu. */}
         <CommandSearch look={headerRoom === "narrow" && song.reading ? "hidden" : "icon"} />
         <DisplayPanel mode="LIVE" settings={display} player={head.player} compact className="size-10 border-0 text-muted-foreground [&_svg]:size-5" />
-        {/* With a PDF, only its pages stay: Songverse goes too, on a phone as well. */}
-        {pdf ? (
+        {/* With a PDF or sheet music, only its pages stay: Songverse goes too, on a phone as well. */}
+        {pdf || song.reading?.sheet ? (
           <IconButton label={t("live.fullScreen")} onClick={() => setPdfFullScreen(true)} testId="pdf-full-screen">
             <Expand />
           </IconButton>
@@ -761,7 +761,7 @@ function LiveSongSection({
   ].filter(Boolean);
   const id = (name: string) => (current ? name : undefined);
   return (
-    <section ref={ref} className="flex flex-col in-data-pdf-full-screen:data-full-screen-keep:p-4" data-full-screen-keep={pdf ? undefined : ""} data-testid="live-song" data-item={song.id} data-current={current ? "" : undefined}>
+    <section ref={ref} className="flex flex-col in-data-pdf-full-screen:data-full-screen-keep:p-4" data-full-screen-keep={pdf || sheet ? undefined : ""} data-testid="live-song" data-item={song.id} data-current={current ? "" : undefined}>
       {/* The text size takes the chart's own sizes (chords, headings, notes) with it. */}
       {/* Sheet music is drawn at its size instead. A PDF isn't scaled: its pages fit the width (on a phone, edge to edge). */}
       <Scaled by={pdf || sheet ? 1 : display.textSize} className="flex flex-col gap-4">
@@ -798,7 +798,7 @@ function LiveSongSection({
         {pdf && song.reading ? (
           <PdfPages key={pdf.id} source={() => song.reading!.source(pdf)} name={pdf.filename} className="max-sm:-mx-4" />
         ) : sheet ? (
-          <SheetMusicView key={song.id} songVersionId={song.songVersionId!} songId={song.id} files={song.reading!.sheets} open={song.reading!.bytes} playedKey={chart?.key ?? null} steps={song.keyShift + extraSteps} size={display.textSize} notation={display.chordNotation} player={song.player} chart={chart} recordings={song.reading!.files} />
+          <SheetMusicView key={song.id} songVersionId={song.songVersionId!} songId={song.id} files={song.reading!.sheets} open={song.reading!.bytes} playedKey={chart?.key ?? null} steps={song.keyShift + extraSteps} size={display.textSize} notation={display.chordNotation} player={song.player} title={song.title} chart={chart} recordings={song.reading!.files} />
         ) : chart && song.reading?.grid ? (
           // Its chords in bars (issue #238), following the music as the bars row does.
           <ChordGrid songId={song.id} chart={chart} document={song.notes?.document} chordColors={display.chordColors} barsPerRow={display.gridBarsPerRow} emptyText={t("sets.noChart")} />

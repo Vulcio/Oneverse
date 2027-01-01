@@ -22,20 +22,23 @@ let turning: { scroller: HTMLElement; top: number; until: number } | null = null
 function viewOf(sheet: HTMLElement): Span & { scroller: HTMLElement } {
   const scroller = scrollerOf(sheet);
   const whole = scroller === document.scrollingElement;
-  const screen = whole ? { top: HEADER, bottom: window.innerHeight - dockHeight() } : scroller.getBoundingClientRect();
+  const full = document.documentElement.hasAttribute("data-pdf-full-screen");
+  const box = whole ? { top: full ? 0 : HEADER, bottom: window.innerHeight - dockHeight() } : scroller.getBoundingClientRect();
+  // Full screen, its buttons are where the header was.
+  const screen = { top: box.top + (full ? HEADER : 0), bottom: box.bottom };
   // The loop's bar stays over the sheet.
-  const over = sheet.parentElement?.querySelector<HTMLElement>("[data-testid=sheet-loop-bar]")?.offsetHeight ?? 0;
+  const over = sheet.closest("[data-testid=sheet-music]")?.querySelector<HTMLElement>("[data-testid=sheet-loop-bar]")?.offsetHeight ?? 0;
   const ahead = turning && turning.scroller === scroller && performance.now() < turning.until ? turning.top - scroller.scrollTop : 0;
   const from = sheet.getBoundingClientRect().top - ahead;
   return { scroller, top: screen.top + over + MARGIN - from, bottom: screen.bottom - from };
 }
 
-function putOnTop(sheet: HTMLElement, row: Span): void {
+function putOnTop(sheet: HTMLElement, row: Span, behavior: ScrollBehavior = "smooth"): void {
   const { scroller, top: seenFrom } = viewOf(sheet);
   const from = turning && turning.scroller === scroller && performance.now() < turning.until ? turning.top : scroller.scrollTop;
   const top = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, from + row.top - seenFrom));
-  turning = { scroller, top, until: performance.now() + 600 };
-  scroller.scrollTo({ top, behavior: "smooth" });
+  turning = behavior === "smooth" ? { scroller, top, until: performance.now() + 600 } : null;
+  scroller.scrollTo({ top, behavior });
 }
 
 /** Turned ahead of the music, going from a line to another. */
@@ -77,6 +80,29 @@ function onKey(event: KeyboardEvent) {
   }
 }
 
+/** The bar a sheet is being read from, to come back to once it's drawn at another width. */
+let reading: { sheet: HTMLElement; bar: number; until: number } | null = null;
+
+/** The sheet kept where it's read as it goes full screen or comes back: at once, and again once it's drawn for its new width. */
+export function keepSheetPlace(): () => void {
+  for (const [sheet, { rows, rowOf }] of sheets) {
+    const { top, bottom } = viewOf(sheet);
+    const row = rows.findIndex((one) => one.bottom > top + 1);
+    if (row < 0 || rows[row]!.top >= bottom) continue;
+    // Not read into yet: from the start.
+    const bar = row === 0 ? -1 : rowOf.indexOf(row);
+    reading = { sheet, bar, until: performance.now() + 3_000 };
+    return () => backToPlace(sheet, { rows, rowOf });
+  }
+  return () => {};
+}
+
+function backToPlace(sheet: HTMLElement, { rows, rowOf }: SheetRows): void {
+  if (!reading || reading.sheet !== sheet || performance.now() > reading.until) return;
+  if (reading.bar < 0) scrollerOf(sheet).scrollTo({ top: 0, behavior: "instant" });
+  else putOnTop(sheet, rows[rowOf[reading.bar]!]!, "instant");
+}
+
 /** A sheet's lines, its pages turned by the page keys while it's there. */
 export function useSheetRows(sheet: () => HTMLElement | null, bars: DrawnBar[]): SheetRows {
   const rows = useMemo(() => sheetRows(bars, sheet()?.offsetHeight ?? 0), [bars]);
@@ -85,6 +111,7 @@ export function useSheetRows(sheet: () => HTMLElement | null, bars: DrawnBar[]):
     if (!element || rows.rows.length === 0) return;
     if (sheets.size === 0) window.addEventListener("keydown", onKey, true);
     sheets.set(element, rows);
+    backToPlace(element, rows);
     return () => {
       sheets.delete(element);
       if (sheets.size === 0) window.removeEventListener("keydown", onKey, true);

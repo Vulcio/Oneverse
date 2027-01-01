@@ -1,6 +1,7 @@
 import { SHEET_INSTRUMENTS, chartNotation, fitVoices, formatChord, formatKey, parseKey, readSheetMusic, sheetMusicText, sheetClock, sheetInstrumentOf, shownVoices, stepsToKey, writeSheetMusic, type Attachment, type ChordNotationValue, type DiagramPlayer, type SheetInstrumentKey, type SheetMusic, type SheetRows, type SheetVoice } from "@oneverse/core";
-import { Play, Printer, Repeat, SlidersHorizontal, Square, Volume2, VolumeX, X } from "lucide-react";
+import { Expand, Play, Printer, Repeat, SlidersHorizontal, Square, SunMoon, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Label } from "@oneverse/ui/components/label";
@@ -12,13 +13,17 @@ import { groupText } from "@oneverse/ui/lib/texts";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useBarsClock } from "#/lib/bars-clock";
 import { useFollowMusic } from "#/lib/follow-music";
+import { setPdfFullScreen, usePdfFullScreen } from "#/lib/pdf-full-screen";
 import { sheetBeat, updateMetronome, useMetronome } from "#/lib/metronome-engine";
 import { SheetPrint } from "#/components/sheet-print";
 import { openSheetDrawing, type ChordName, type DrawnBar, type SheetDrawing } from "#/lib/sheet-drawing";
 import { useSheetRecording, type SheetChart, type SheetRecording } from "#/lib/sheet-recording";
 import { leadPages, pageFollower, useSheetRows } from "#/lib/sheet-pages";
 import { useSheetPlayer, type SheetRange, type SheetTempo } from "#/lib/sheet-player";
-import { changeSheetChoices, changeSongSheet, useRegisterSheetView, useSheetChoices } from "#/lib/sheet-view";
+import { changeSheetChoices, changeSongSheet, switchSheetPaper, useRegisterSheetView, useSheetChoices } from "#/lib/sheet-view";
+
+/** A button over the music, full screen: see-through, so it shows under it. */
+export const FULL_SCREEN_BUTTON = "flex size-11 items-center justify-center rounded-full border bg-card/60 text-foreground shadow-md backdrop-blur-sm hover:bg-card [&_svg]:size-5";
 
 /** Kept out of the component: an empty list new on each render would restart the clock. */
 const NO_BARS: never[] = [];
@@ -53,8 +58,10 @@ export interface SheetMusicProps {
   notation?: ChordNotationValue;
   /** Who reads it: their instrument's sheet until they choose one. */
   player?: DiagramPlayer;
+  /** The song's title, over the music when it has the whole screen. */
+  title: string;
   /** What a printed sheet says above the music; left out, it isn't printed from here (Live). */
-  print?: { title: string; credits: string | null };
+  print?: { credits: string | null };
 }
 
 /**
@@ -76,6 +83,7 @@ export function SheetMusicView({
   recordings,
   notation,
   player,
+  title,
   print,
 }: SheetMusicProps) {
   const { t } = useTranslation();
@@ -112,7 +120,7 @@ export function SheetMusicView({
           ))}
         </NativeSelect>
       ) : null}
-      {music === undefined ? <Opening name={file.filename} /> : music && music.score.voices.length ? <Score key={file.id} songVersionId={songVersionId} songId={songId} music={music} name={file.filename} playedKey={playedKey} moved={steps} size={size} tempo={tempo} chart={chart} recordings={recordings} notation={notation} reader={player} print={print} /> : <p className="text-sm text-destructive">{t("sheetMusic.unreadable", { name: file.filename })}</p>}
+      {music === undefined ? <Opening name={file.filename} /> : music && music.score.voices.length ? <Score key={file.id} songVersionId={songVersionId} songId={songId} music={music} name={file.filename} playedKey={playedKey} moved={steps} size={size} tempo={tempo} chart={chart} recordings={recordings} notation={notation} reader={player} title={title} print={print} /> : <p className="text-sm text-destructive">{t("sheetMusic.unreadable", { name: file.filename })}</p>}
     </div>
   );
 }
@@ -127,9 +135,11 @@ function Opening({ name }: { name: string }) {
   );
 }
 
-function Score({ songVersionId, songId, music, name, playedKey, moved, size, tempo, chart, recordings, notation, reader, print }: { music: SheetMusic; name: string; moved: number; reader?: DiagramPlayer } & Pick<SheetMusicProps, "songVersionId" | "songId" | "playedKey" | "size" | "tempo" | "chart" | "recordings" | "notation" | "print">) {
+function Score({ songVersionId, songId, music, name, playedKey, moved, size, tempo, chart, recordings, notation: onCharts, reader, title, print }: { music: SheetMusic; name: string; moved: number; reader?: DiagramPlayer } & Pick<SheetMusicProps, "songVersionId" | "songId" | "playedKey" | "size" | "tempo" | "chart" | "recordings" | "notation" | "title" | "print">) {
   const { t } = useTranslation();
-  const { instrument: picked, staves, songs } = useSheetChoices();
+  const { instrument: picked, staves, chordNames: chordsAs, paper, songs } = useSheetChoices();
+  const notation = chordsAs ?? onCharts;
+  const fullScreen = usePdfFullScreen();
   // Theirs until they choose; "Voices or piano" is a choice too.
   const instrument = picked === undefined ? sheetInstrumentOf(reader ?? {}) : picked;
   const { voices: chosen, verse, volumes } = songs[songVersionId] ?? {};
@@ -257,56 +267,78 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
             })}
           </div>
         ) : null}
-        {print ? (
-          <Button type="button" variant="outline" size="icon" className="ml-auto size-8 pointer-coarse:size-10" aria-label={t("sheetMusic.print")} title={t("sheetMusic.print")} disabled={printing || failed} onClick={() => setPrinting(true)} data-testid="sheet-print">
-            <Printer />
+        <div className="ml-auto flex items-center gap-1.5">
+          <Button type="button" variant="outline" size="icon" className="size-8 pointer-coarse:size-10" aria-label={t("sheetMusic.paper")} title={t("sheetMusic.paper")} onClick={switchSheetPaper} data-testid="sheet-paper-switch">
+            <SunMoon />
           </Button>
-        ) : null}
-        <Popover>
-          <PopoverTrigger render={<Button type="button" variant="outline" size="sm" className={cn("pointer-coarse:h-10", !print && "ml-auto")} data-testid="sheet-options" />}>
-            <SlidersHorizontal />
-            {instrument ? groupText(t, "sheetMusic.instruments", instrument) : t("sheetMusic.options")}
-          </PopoverTrigger>
-          <PopoverContent align="end" className="flex w-72 flex-col gap-4">
-            <Choice label={t("sheetMusic.instrument")} hint={t("sheetMusic.instrumentHint")}>
-              {(id) => (
-                <NativeSelect id={id} value={instrument ?? ""} onChange={(event) => changeSheetChoices({ instrument: (event.target.value || null) as SheetInstrumentKey | null })} data-testid="sheet-instrument">
-                  <option value="">{t("sheetMusic.asWritten")}</option>
-                  {Object.keys(SHEET_INSTRUMENTS).map((key) => (
-                    <option key={key} value={key}>
-                      {groupText(t, "sheetMusic.instruments", key)}
-                    </option>
-                  ))}
-                </NativeSelect>
-              )}
-            </Choice>
-            {score.voices.length > 1 && !instrument ? (
-              <Choice label={t("sheetMusic.staves")}>
+          {print ? (
+            <Button type="button" variant="outline" size="icon" className="size-8 pointer-coarse:size-10" aria-label={t("sheetMusic.print")} title={t("sheetMusic.print")} disabled={printing || failed} onClick={() => setPrinting(true)} data-testid="sheet-print">
+              <Printer />
+            </Button>
+          ) : null}
+          {/* Live's is in its header. */}
+          {tempo ? (
+            <Button type="button" variant="outline" size="icon" className="size-8 pointer-coarse:size-10" aria-label={t("live.fullScreen")} title={t("live.fullScreen")} onClick={() => setPdfFullScreen(true)} data-testid="pdf-full-screen">
+              <Expand />
+            </Button>
+          ) : null}
+          <Popover>
+            <PopoverTrigger render={<Button type="button" variant="outline" size="sm" className="pointer-coarse:h-10" data-testid="sheet-options" />}>
+              <SlidersHorizontal />
+              {instrument ? groupText(t, "sheetMusic.instruments", instrument) : t("sheetMusic.options")}
+            </PopoverTrigger>
+            <PopoverContent align="end" className="flex w-72 flex-col gap-4">
+              <Choice label={t("sheetMusic.instrument")} hint={t("sheetMusic.instrumentHint")}>
                 {(id) => (
-                  <NativeSelect id={id} value={staves ?? "together"} onChange={(event) => changeSheetChoices({ staves: event.target.value === "apart" ? "apart" : "together" })} data-testid="sheet-staves">
-                    <option value="together">{t("sheetMusic.stavesTogether")}</option>
-                    <option value="apart">{t("sheetMusic.stavesApart")}</option>
-                  </NativeSelect>
-                )}
-              </Choice>
-            ) : null}
-            {score.verses.length > 1 ? (
-              <Choice label={t("sheetMusic.verses")}>
-                {(id) => (
-                  <NativeSelect id={id} value={verse === "sung" ? verse : (verseShown ?? "")} onChange={(event) => changeSongSheet(songVersionId, { verse: event.target.value || undefined })} data-testid="sheet-verse">
-                    <option value="">{t("sheetMusic.versesAll")}</option>
-                    <option value="sung">{t("sheetMusic.versesSung")}</option>
-                    {score.verses.map((one) => (
-                      <option key={one} value={one}>
-                        {t("sheetMusic.verse", { verse: one })}
+                  <NativeSelect id={id} value={instrument ?? ""} onChange={(event) => changeSheetChoices({ instrument: (event.target.value || null) as SheetInstrumentKey | null })} data-testid="sheet-instrument">
+                    <option value="">{t("sheetMusic.asWritten")}</option>
+                    {Object.keys(SHEET_INSTRUMENTS).map((key) => (
+                      <option key={key} value={key}>
+                        {groupText(t, "sheetMusic.instruments", key)}
                       </option>
                     ))}
                   </NativeSelect>
                 )}
               </Choice>
-            ) : null}
-          </PopoverContent>
-        </Popover>
+              <Choice label={t("sheetMusic.chordNames")}>
+                {(id) => (
+                  <NativeSelect id={id} value={chordsAs ?? ""} onChange={(event) => changeSheetChoices({ chordNames: (event.target.value || undefined) as ChordNotationValue | undefined })} data-testid="sheet-chord-names">
+                    <option value="">{t("sheetMusic.chordNamesOwn")}</option>
+                    <option value="LETTERS">{t("dashboard.notationLetters")}</option>
+                    <option value="SOLFEGE">{t("dashboard.notationSolfege")}</option>
+                    <option value="NASHVILLE">{t("dashboard.notationNashville")}</option>
+                    <option value="ROMAN">{t("dashboard.notationRoman")}</option>
+                  </NativeSelect>
+                )}
+              </Choice>
+              {score.voices.length > 1 && !instrument ? (
+                <Choice label={t("sheetMusic.staves")}>
+                  {(id) => (
+                    <NativeSelect id={id} value={staves ?? "together"} onChange={(event) => changeSheetChoices({ staves: event.target.value === "apart" ? "apart" : "together" })} data-testid="sheet-staves">
+                      <option value="together">{t("sheetMusic.stavesTogether")}</option>
+                      <option value="apart">{t("sheetMusic.stavesApart")}</option>
+                    </NativeSelect>
+                  )}
+                </Choice>
+              ) : null}
+              {score.verses.length > 1 ? (
+                <Choice label={t("sheetMusic.verses")}>
+                  {(id) => (
+                    <NativeSelect id={id} value={verse === "sung" ? verse : (verseShown ?? "")} onChange={(event) => changeSongSheet(songVersionId, { verse: event.target.value || undefined })} data-testid="sheet-verse">
+                      <option value="">{t("sheetMusic.versesAll")}</option>
+                      <option value="sung">{t("sheetMusic.versesSung")}</option>
+                      {score.verses.map((one) => (
+                        <option key={one} value={one}>
+                          {t("sheetMusic.verse", { verse: one })}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  )}
+                </Choice>
+              ) : null}
+            </PopoverContent>
+          </Popover>
+        </div>
       </div>
       {notices.length ? (
         <p className="text-sm text-muted-foreground" role="status" data-testid="sheet-notice">
@@ -319,7 +351,7 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
         </p>
       ) : null}
       {looped || choosing ? (
-        <div className="sticky top-(--grid-sticky-top,0px) z-20 flex items-center gap-2 rounded-md border border-amber-500/60 bg-card px-2 py-1.5 text-sm" data-testid="sheet-loop-bar">
+        <div className="sticky top-(--grid-sticky-top,0px) z-20 flex items-center gap-2 rounded-md border border-amber-500/60 bg-card px-2 py-1.5 text-sm" data-full-screen-keep data-testid="sheet-loop-bar">
           <Repeat className="size-4 shrink-0 text-amber-500" aria-hidden />
           <span className="mr-auto" role="status">
             {choosing ? `${choosing.missing ? `${t("sheetMusic.loopMissing")} ` : ""}${choosing.first === null ? t("chordGrid.loopFirst") : t("chordGrid.loopLast", { n: barNumber(choosing.first) })}` : t("chordGrid.looping", { first: barNumber(looped!.first), last: barNumber(looped!.last) })}
@@ -331,10 +363,23 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
         </div>
       ) : null}
       {failed ? <p className="text-sm text-destructive">{t("sheetMusic.undrawn", { name })}</p> : bars.length === 0 ? <Opening name={name} /> : null}
-      {/* To the screen's edges on a phone. Drawn in black: turned over in the dark. */}
+      {/* Full screen, Play is all that stays of what's above: in the corner across from the way back. */}
+      {fullScreen && tempo
+        ? createPortal(
+            <button type="button" onClick={() => (player.playing ? player.stop() : player.playFrom(pianoLoop?.first ?? null, pianoLoop))} disabled={player.disabled} aria-label={t(player.playing ? "sheetMusic.stop" : "sheetMusic.play")} title={t(player.playing ? "sheetMusic.stop" : "sheetMusic.play")} className={cn("fixed top-[calc(0.5rem+env(safe-area-inset-top))] left-[calc(0.5rem+env(safe-area-inset-left))] z-50 disabled:opacity-50", FULL_SCREEN_BUTTON)} data-testid="sheet-full-screen-play">
+              {player.playing ? <Square /> : <Play />}
+            </button>,
+            document.body,
+          )
+        : null}
+      {/* To the screen's edges on a phone. */}
+      <div className={cn("max-sm:-mx-(--gutter)", paper && "py-2 sm:rounded-md sm:px-2")} data-sheet-paper={paper ?? "app"} data-full-screen-keep>
+      <p className="hidden h-14 items-center justify-center px-28 font-semibold in-data-pdf-full-screen:flex" data-testid="sheet-full-screen-title">
+        <span className="truncate">{title}</span>
+      </p>
       <div
         ref={sheet}
-        className={cn("relative max-sm:-mx-(--gutter)", failed && "hidden", tempo && !player.disabled && "cursor-pointer")}
+        className={cn("relative", failed && "hidden", tempo && !player.disabled && "cursor-pointer")}
         // A bar tapped plays from there: the next time it comes, when it's played several times.
         onClick={(event) => {
           if (!tempo) return;
@@ -368,14 +413,16 @@ function Score({ songVersionId, songId, music, name, playedKey, moved, size, tem
         {(looped || (choosing && choosing.first !== null)) &&
           [...new Set(score.order.slice(looped?.first ?? choosing!.first!, (looped?.last ?? choosing!.first!) + 1).map(({ bar }) => bar))].map((bar) => bars[bar] && <div key={bar} className="absolute border-b-3 border-amber-500 bg-amber-500/10" style={{ left: bars[bar].left, top: bars[bar].top - 12, width: bars[bar].width, height: bars[bar].height + 24 }} data-testid="sheet-looped" data-bar={bar + 1} />)}
         {light}
-        <div ref={host} className="relative dark:invert" role="img" aria-label={t("sheetMusic.label", { name })} />
+        {/* Drawn in black: turned over in the dark. */}
+        <div ref={host} className={cn("relative", paper ? paper === "dark" && "invert" : "dark:invert")} role="img" aria-label={t("sheetMusic.label", { name })} />
+      </div>
       </div>
       {printing && print ? (
         <SheetPrint
           written={written}
           chordName={chordName}
           size={size}
-          title={print.title}
+          title={title}
           credits={print.credits}
           // Whose part it is, on the paper: the instrument, and the voices when some are hidden.
           part={[instrument && groupText(t, "sheetMusic.instruments", instrument), shown.length < score.voices.length && shown.map(voiceName).join(", ")].filter(Boolean).join(" · ")}

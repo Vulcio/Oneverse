@@ -303,6 +303,86 @@ try {
     await page.screenshot({ path: `${SP}/sheet-music-live.png` });
   });
 
+  /** What Songverse shows around the music. */
+  const around = () => page.locator("header:visible, [data-testid=chart-view]:visible, [data-testid=sheet-voice]:visible").count();
+  const leave = page.getByTestId("pdf-leave-full-screen");
+  const inverted = () => sheet.getByRole("img", { name: /^Sheet music/ }).evaluate((drawing) => getComputedStyle(drawing).filter.includes("invert"));
+  const paper = () => page.locator("[data-sheet-paper]").evaluate((element) => getComputedStyle(element).backgroundColor);
+
+  await step("full screen in Live: the music and its title, light in the dark, and back (issue #1095)", async () => {
+    if (!(await inverted())) throw new Error("black notes in the dark");
+    await page.getByTestId("pdf-full-screen").click();
+    await leave.waitFor();
+    if (await around()) throw new Error("Songverse still there");
+    if ((await page.getByTestId("sheet-full-screen-title").innerText()).trim() !== song.title) throw new Error("the song isn't named");
+    await page.getByTestId("sheet-full-screen-paper").click();
+    await page.locator('[data-sheet-paper="light"]').waitFor();
+    if ((await inverted()) || (await paper()) !== "rgb(255, 255, 255)") throw new Error(`not black on white: ${await paper()}`);
+    await page.screenshot({ path: `${SP}/sheet-music-full-screen-live.png` });
+    await leave.click();
+    await leave.waitFor({ state: "detached" });
+    if (!(await around())) throw new Error("Songverse isn't back");
+  });
+
+  await step("full screen in Practice: light there too, played from there, left with Escape; dark again", async () => {
+    await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
+    await page.goto(`${WEB}/library/${song.id}`);
+    await drawn();
+    await page.locator('[data-sheet-paper="light"]').waitFor();
+    await page.getByTestId("pdf-full-screen").click();
+    await leave.waitFor();
+    if (await around()) throw new Error("Songverse still there");
+    if (await page.getByTestId("pdf-reading").count()) throw new Error("a PDF's page turning is offered");
+    await page.getByTestId("sheet-full-screen-play").click();
+    await page.getByTestId("sheet-now").waitFor();
+    await page.screenshot({ path: `${SP}/sheet-music-full-screen.png` });
+    await page.getByTestId("sheet-full-screen-play").click();
+    await page.keyboard.press("Escape");
+    await leave.waitFor({ state: "detached" });
+    await page.getByTestId("sheet-paper-switch").click();
+    await page.locator('[data-sheet-paper="dark"]').waitFor();
+    if (!(await inverted())) throw new Error("black on black");
+    await page.screenshot({ path: `${SP}/sheet-music-dark.png` });
+  });
+
+  await step("its chords in do ré mi, whatever the charts say, then as they say", async () => {
+    await options(() => page.getByTestId("sheet-chord-names").selectOption("SOLFEGE"));
+    await has("Sol");
+    await has("G", false);
+    await page.reload();
+    await drawn();
+    await has("Sol");
+    await options(() => page.getByTestId("sheet-chord-names").selectOption(""));
+    await has("G");
+  });
+
+  await step("full screen keeps the line being read, there and back", async () => {
+    await page.setViewportSize({ width: 390, height: 520 });
+    await page.goto(`${WEB}/library/${chartless.id}`);
+    await chooseView(page, "sheet");
+    await drawn();
+    // Bigger, for more lines than the screen shows.
+    for (let size = 0; size < 4; size++) await page.getByTestId("chart-bigger").click();
+    /** The first bar whose staff is whole under what's over the music. */
+    const firstBar = () => page.evaluate(() => [...document.querySelectorAll('[data-testid="sheet-page"] svg .vf-stave')].findIndex((stave) => stave.getBoundingClientRect().top >= 56));
+    // To the sheet's first lines, then past them.
+    for (let turn = 0; turn < 2; turn++) {
+      await page.keyboard.press("PageDown");
+      await page.waitForTimeout(900);
+    }
+    const read = await firstBar();
+    if (read < 1) throw new Error(`the page isn't turned: bar ${read}`);
+    await page.getByTestId("pdf-full-screen").evaluate((button) => button.click());
+    await leave.waitFor();
+    await page.waitForTimeout(700);
+    if ((await firstBar()) !== read) throw new Error(`bar ${await firstBar()}, not ${read}`);
+    await leave.click();
+    await page.waitForTimeout(700);
+    if ((await firstBar()) !== read) throw new Error(`back: bar ${await firstBar()}, not ${read}`);
+    for (let size = 0; size < 4; size++) await page.getByTestId("chart-smaller").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+
   await step("Loop bars with the recording: it goes over them", async () => {
     await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
     await page.goto(`${WEB}/library/${recorded.id}`);

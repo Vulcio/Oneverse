@@ -1,4 +1,4 @@
-import type { SheetChoice } from "@oneverse/core";
+import type { ChordNotationValue, SheetChoice } from "@oneverse/core";
 import { useRouteContext } from "@tanstack/react-router";
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 import { createOnScreen } from "#/lib/on-screen";
@@ -26,6 +26,10 @@ interface SongSheetChoice {
 interface SheetChoices {
   instrument?: SheetChoice["instrument"];
   staves?: SheetChoice["staves"];
+  /** How its chords are named, when not as on their charts. */
+  chordNames?: ChordNotationValue;
+  /** Black on white or white on black, whatever the app's look; as the app when left out. */
+  paper?: "light" | "dark";
   songs: Record<string, SongSheetChoice>;
 }
 
@@ -39,6 +43,11 @@ const choices = createDeviceStore<SheetChoices>("songverse.sheetMusic", {
 });
 
 export const useSheetChoices = choices.use;
+/** The other look than the one shown: the sheet's own, or the app's until one is chosen. */
+export function switchSheetPaper() {
+  const dark = (choices.get().paper ?? (document.documentElement.classList.contains("dark") ? "dark" : "light")) === "dark";
+  changeSheetChoices({ paper: dark ? "light" : "dark" });
+}
 export const changeSheetChoices = (change: Omit<Partial<SheetChoices>, "songs">) => choices.set({ ...choices.get(), ...change });
 export function changeSongSheet(songVersionId: string, change: SongSheetChoice) {
   const { [songVersionId]: before, ...others } = choices.get().songs;

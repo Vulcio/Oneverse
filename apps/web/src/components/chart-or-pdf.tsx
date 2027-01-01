@@ -1,5 +1,5 @@
 import type { AppModeValue, Attachment, ChartPreferences, EffectiveDisplaySettings, LiveViewValue } from "@oneverse/core";
-import { AArrowDown, AArrowUp, AudioLines, BookOpen, ListMusic, ChevronDown, Drum, Expand, FileText, LayoutGrid, MicVocal, MoveVertical, Music, Shrink, type LucideIcon } from "lucide-react";
+import { AArrowDown, AArrowUp, AudioLines, BookOpen, ListMusic, ChevronDown, Drum, Expand, FileText, LayoutGrid, MicVocal, MoveVertical, Music, Shrink, SunMoon, type LucideIcon } from "lucide-react";
 import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -9,8 +9,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { Button } from "@oneverse/ui/components/button";
 import { apiClient } from "#/lib/api-client";
 import { changeDisplaySettings, stepChartSizes } from "#/lib/display-settings";
-import { SheetMusicView, type SheetMusicProps } from "#/components/sheet-music-view";
-import { useSheetMusicOpen } from "#/lib/sheet-view";
+import { FULL_SCREEN_BUTTON, SheetMusicView, type SheetMusicProps } from "#/components/sheet-music-view";
+import { switchSheetPaper, useSheetMusicOpen, useSheetOnScreen } from "#/lib/sheet-view";
 import { useBarsOpen } from "#/lib/bars-open";
 import { setPdfFullScreen, setPdfReading, usePdfFullScreen, usePdfFullScreenWhile, usePdfReading } from "#/lib/pdf-full-screen";
 import { loadPdfjs, pdfjsWasmUrl } from "#/lib/pdfjs";
@@ -300,7 +300,7 @@ export function ChartOrPdf({
   /** What a drummer needs (issue #107): its own sections and beat, so no sections bar over it. */
   drums?: ReactNode;
   /** Its sheet music (issue #1043): the key it's played in, or without one the semitones it's moved by, and what the metronome is started as. */
-  sheet: Pick<SheetMusicProps, "playedKey" | "steps" | "songId" | "tempo" | "chart" | "player" | "print">;
+  sheet: Pick<SheetMusicProps, "playedKey" | "steps" | "songId" | "tempo" | "chart" | "player" | "title" | "print">;
   /** The sections bar (issue #416), over the chart, the grid and the words. */
   structure?: ReactNode;
   /** Its parts as lanes (issue #374), where the song has stems. */
@@ -317,7 +317,7 @@ export function ChartOrPdf({
   const [onTracks, setOnTracks] = useTracksChoice(songVersionId);
   const [aside, setAside] = useState<HTMLElement | null>(null);
   const onPdf = !!shown && !(tracks && onTracks);
-  usePdfFullScreenWhile(onPdf);
+  usePdfFullScreenWhile(onPdf || (reading.sheet && !(tracks && onTracks)));
   const switching: ReadingView = {
     ...reading,
     choose: (view, pdfId) => {
@@ -332,6 +332,7 @@ export function ChartOrPdf({
         <span ref={setAside} className="ml-auto flex items-center" />
         {/* The drums fill the page, a PDF is zoomed by the browser, the tracks have their own zoom. */}
         {display && !shown && !(reading.drums && drums) && !(tracks && onTracks) ? <ChartSizes {...display} words={reading.words && !!words} /> : null}
+        {/* Sheet music has its own, with its other buttons: no room here on a phone. */}
         {onPdf ? (
           <Button type="button" variant="ghost" size="icon" className="pointer-coarse:size-11 [&_svg]:size-5" onClick={() => setPdfFullScreen(true)} aria-label={t("live.fullScreen")} title={t("live.fullScreen")} data-testid="pdf-full-screen">
             <Expand />
@@ -371,18 +372,25 @@ export function ChartOrPdf({
   );
 }
 
-/** On a PDF full screen (lib/pdf-full-screen.ts), always there in the corner, see-through so the music shows under them: scrolling or turning pages, and the way back. */
+/** On a PDF or sheet music full screen (lib/pdf-full-screen.ts), always there in the corner: a PDF's scrolling or turning pages, or the sheet's light or dark, and the way back. */
 export function LeavePdfFullScreen() {
   const { t } = useTranslation();
   const pages = usePdfReading() === "pages";
+  const sheet = useSheetOnScreen();
   if (!usePdfFullScreen()) return null;
-  const look = "flex size-11 items-center justify-center rounded-full border bg-card/60 text-foreground shadow-md backdrop-blur-sm hover:bg-card [&_svg]:size-5";
+  const look = FULL_SCREEN_BUTTON;
   const other = t(pages ? "chartView.scroll" : "chartView.turnPages");
   return createPortal(
     <div className="fixed top-[calc(0.5rem+env(safe-area-inset-top))] right-[calc(0.5rem+env(safe-area-inset-right))] z-50 flex gap-2">
-    <button type="button" onClick={() => setPdfReading(pages ? "scroll" : "pages")} aria-label={other} title={other} className={look} data-testid="pdf-reading">
-      {pages ? <MoveVertical /> : <BookOpen />}
-    </button>
+    {sheet ? (
+      <button type="button" onClick={switchSheetPaper} aria-label={t("sheetMusic.paper")} title={t("sheetMusic.paper")} className={look} data-testid="sheet-full-screen-paper">
+        <SunMoon />
+      </button>
+    ) : (
+      <button type="button" onClick={() => setPdfReading(pages ? "scroll" : "pages")} aria-label={other} title={other} className={look} data-testid="pdf-reading">
+        {pages ? <MoveVertical /> : <BookOpen />}
+      </button>
+    )}
     <button
       type="button"
       onClick={() => setPdfFullScreen(false)}

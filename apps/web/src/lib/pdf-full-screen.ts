@@ -2,14 +2,17 @@ import { useEffect, useSyncExternalStore } from "react";
 import { dialogOpen } from "@oneverse/ui/lib/open-dialog";
 import { deviceChoice } from "@oneverse/ui/lib/device-store";
 import { scrollerOf } from "#/lib/pinch-zoom";
+import { keepSheetPlace } from "#/lib/sheet-pages";
+import { useSheetOnScreen } from "#/lib/sheet-view";
 
 /**
- * A PDF full screen (issue #1013): Songverse's own interface goes, only the
+ * A PDF full screen (issue #1013), or sheet music (issue #1095): Songverse's own interface goes, only the
  * pages stay. The page is the same one underneath - what isn't marked
  * `data-full-screen-keep` is hidden (styles/app.css) - so scrolling,
  * autoscroll, swipes and pedals go on as they were. Read as one long scroll,
  * or a whole page at a time: each page then takes the screen, the scroll
- * stopping only at their tops, and a tap, a swipe or a key turns them.
+ * stopping only at their tops, and a tap, a swipe or a key turns them. Sheet
+ * music turns its own pages (lib/sheet-pages.ts), and a tap plays from a bar.
  */
 const ATTRIBUTE = "data-pdf-full-screen";
 
@@ -94,8 +97,8 @@ function topOf(element: HTMLElement): number {
 function placeRead(): () => void {
   const pages = [...document.querySelectorAll<HTMLElement>("[data-testid=pdf-page]")];
   const page = pages.find((one) => topOf(one) + one.offsetHeight > 5);
+  if (!page) return keepSheetPlace();
   // Not read into yet: from the start.
-  if (!page) return () => {};
   if (page === pages[0] && topOf(page) >= 0) return () => scrollerOf(page).scrollTo({ top: 0, behavior: "instant" });
   const through = Math.max(0, -topOf(page) / page.offsetHeight);
   return () => scrollerOf(page).scrollBy({ top: topOf(page) + (on && reading.get() === "pages" ? 0 : through * page.offsetHeight), behavior: "instant" });
@@ -158,13 +161,14 @@ export function setPdfReading(next: "scroll" | "pages") {
 
 export const usePdfReading = reading.use;
 
-/** Whole pages are being turned: autoscroll waits, as there's nothing to scroll. */
+/** Whole pages of a PDF are being turned: autoscroll waits, as there's nothing to scroll. */
 export function usePdfPageTurns(): boolean {
   const pages = reading.use() === "pages";
-  return usePdfFullScreen() && pages;
+  const sheet = useSheetOnScreen();
+  return usePdfFullScreen() && pages && !sheet;
 }
 
-/** Songverse comes back when what `shown` says is over: the PDF closed in Practice, Live left. */
+/** Songverse comes back when what `shown` says is over: the PDF or the sheet closed in Practice, Live left. */
 export function usePdfFullScreenWhile(shown: boolean) {
   useEffect(() => {
     if (!shown) return;
