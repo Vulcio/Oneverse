@@ -43,6 +43,7 @@ import { loopStretches, sheetClock, sheetLoop, sheetNotes, type SheetLoop } from
 import { fitVoices, sheetInstrumentOf, writeSheetMusic, type SheetChoice } from "../sheet-music/arrange.js";
 import { lineAfter, rowAhead, rowTurned, sheetRows } from "../sheet-music/pages.js";
 import { sheetMusicChart } from "../sheet-music/chart.js";
+import { chartWithLyrics } from "../sheet-music/lyrics.js";
 import { HYMN, HYMN_PASSES, TIED, TWO_VOICES, VERSES_AND_CHORUS, pass, signs } from "./sheets.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
@@ -66,6 +67,9 @@ import type { z } from "zod";
 import type { StemPart } from "../stems/index.js";
 import { readWaveform, waveformPeakBetween, waveformSlices } from "../waveform/index.js";
 import { defaultPlaybackSource, filesForSource, playbackSourcesOf, resolvePlaybackSource, type PlaybackSource } from "../playback/index.js";
+
+/** A chart as sheetMusicChart writes it: words cut and joined as on the sheet, a capital missing, an interlude. */
+const SHEET_CHART = "Verse 1\n[|][G] [|][C]\n[|][G]O nuit, aude[D]là des jours l'é[|][C]toile [G]veille, [D]\n\nChorus\n[|][C]Chantez, chan[D]tez en[|][G]core! [|] [|]\n\nVerse 2\n[|][G]O jour, tu re[D]viens sur nous le [|][C]coeur s'é[G]veille.\n\nChorus";
 
 /**
  * The shared test cases (issue #170): what @oneverse/core does, by area,
@@ -4491,6 +4495,20 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "two verses and a chorus", args: [VERSES_AND_CHORUS, null] },
           { name: "in the song's key, with its flats", args: [VERSES_AND_CHORUS, "Bb"] },
           { name: "neither words nor chords", args: [TIED, null] },
+        ],
+      },
+      chartWithLyrics: {
+        about: "A chart made from sheet music (sheetMusicChart's text) with the song's own lyrics: their lines, spelling and order as they are, each chord and bar line on the letter it's on in the sheet. Lines are matched by their letters, a few of which may differ. Lyrics without any section name take the sheet's, and its chorus again where it's sung again. Then what the two don't share.",
+        params: ["chart", "lyrics"],
+        run: chartWithLyrics,
+        cases: [
+          { name: "the song's own sections, spelling and lines", args: [SHEET_CHART, "{start_of_verse: Strophe 1}\nÔ nuit, au-delà des jours,\nl'étoile veille,\n{end_of_verse}\n\n{start_of_chorus}\n« Chantez, chantez encore ! »\n{end_of_chorus}"] },
+          { name: "pasted, without section names: the sheet's, its chorus again", args: [SHEET_CHART, "Ô nuit, au-delà des jours, l'étoile veille,\n\nChantez, chantez encore !\n\nÔ jour, tu reviens sur nous,\nle cœur s'éveille."] },
+          { name: "a line not on the sheet, and the sheet's left out", args: [SHEET_CHART, "Verse 1\nÔ nuit, au-delà des jours,\nUne ligne de plus\nl'étoile veille,"] },
+          { name: "chords of its own go, a line sung twice says so", args: [SHEET_CHART, "Refrain\n[D]Chantez, [A]chantez encore ! (bis)"] },
+          { name: "a word written as a sign", args: ["Chorus\n[|][C]Ring them loud [|][D]and [G]long!", "Ring them loud & long!"] },
+          { name: "no words, and no chart", args: [SHEET_CHART, ""] },
+          { name: "nothing on the sheet", args: ["", "Ô nuit"] },
         ],
       },
       sheetSections: {

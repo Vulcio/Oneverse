@@ -1,4 +1,4 @@
-import { CHART_FILE_EXTENSIONS, decodeSongFile, detectImportFormatDetails, readSheetMusic, readSongFile, sheetMusicChart, sheetMusicText, SUPPORTED_IMPORT_FORMATS, type SongFileDetails, type SupportedImportFormat } from "@oneverse/core";
+import { chartWithLyrics, CHART_FILE_EXTENSIONS, decodeSongFile, detectImportFormatDetails, readSheetMusic, readSongFile, sheetMusicChart, sheetMusicText, SUPPORTED_IMPORT_FORMATS, type SongFileDetails, type SupportedImportFormat } from "@oneverse/core";
 import { ClipboardPaste, FileText, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,6 +11,7 @@ import { readChartOnDevice, readChartOnServer, type ReadProgress } from "#/lib/r
 import { useSheetMusicOpen } from "#/lib/sheet-view";
 import { isChartImage, isPdf, isSheetMusic } from "./attachment-types";
 import { FindChords } from "./find-chords";
+import { SheetLyrics, sheetRead, type SheetRead } from "./sheet-lyrics";
 import type { ChordContent, MetadataMatch } from "@oneverse/core";
 import { FieldError } from "@oneverse/ui/components/field";
 
@@ -154,6 +155,7 @@ export function SongContentCard({
   incomingKept,
   onFileDetails,
   songKey,
+  words,
 }: {
   content: string;
   format: SupportedImportFormat | null;
@@ -171,6 +173,8 @@ export function SongContentCard({
   onFileDetails?: (details: SongFileDetails, fileName: string) => string[];
   /** The song's key, when it has one: a chart made from sheet music is written in it. */
   songKey?: string;
+  /** The words the song has, when they aren't in the text box: kept when the chart's read from sheet music (issue #750). */
+  words?: string;
 }) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -183,11 +187,27 @@ export function SongContentCard({
   const [readBy, setReadBy] = useState<{ ocr: boolean; server: boolean; dropped: number } | null>(null);
   // The fields the last file filled, said under it.
   const [filled, setFilled] = useState<string[]>([]);
+  // The chart as sheet music gives it, with the words the song had: which of the two is used is chosen under the file.
+  const [sheet, setSheet] = useState<SheetRead | null>(null);
+  // What the last file put in the text box: not words of the song's own.
+  const fromFile = useRef("");
+  const put = (text: string) => {
+    fromFile.current = text;
+    onContentChange(text);
+    onFormatChange(null);
+  };
+  function putSheet(chart: string) {
+    const own = words ?? (content === fromFile.current ? (sheet?.own ?? "") : content);
+    const read = sheetRead(chart, own);
+    setSheet(read);
+    put(read.keepOwn ? chartWithLyrics(chart, own).chart : chart);
+  }
 
   async function take(file: File) {
     setFileError(null);
     setPdfState(null);
     setFilled([]);
+    setSheet(null);
     if (file.size > MAX_SOURCE_BYTES) {
       setFileError(t("songEditor.fileTooBig", { size: "10 MB" }));
       return;
@@ -206,8 +226,8 @@ export function SongContentCard({
           return readChartOnServer(file, setProgress);
         });
         if (!chart.chart) return setPdfState("noText");
-        onContentChange(chart.chart);
-        onFormatChange(null);
+        if (chart.sheetMusic) putSheet(chart.chart);
+        else put(chart.chart);
         setReadBy({ ocr: chart.ocr, server, dropped: chart.dropped.length });
         if (onFileDetails) setFilled(onFileDetails(chart.details, file.name));
         setPdfState("read");
@@ -227,10 +247,7 @@ export function SongContentCard({
         const { chart, details } = sheetMusicChart(music, songKey || null);
         // The time signature first: the chart's bars are made with it.
         if (onFileDetails) setFilled(onFileDetails(details, file.name));
-        if (chart) {
-          onContentChange(chart);
-          onFormatChange(null);
-        }
+        if (chart) putSheet(chart);
         setPdfState(chart ? "read" : "noText");
       } catch {
         setPdfState("unreadable");
@@ -246,8 +263,7 @@ export function SongContentCard({
     }
     // Not text: a ProPresenter 7 ".pro", an image renamed.
     if (text === null) return setFileError(t("songEditor.fileNotText"));
-    onContentChange(text);
-    onFormatChange(null);
+    put(text);
     onSourceFile({ file, keep: true });
     if (onFileDetails) setFilled(onFileDetails(readSongFile(text).details, file.name));
   }
@@ -370,6 +386,7 @@ export function SongContentCard({
         </div>
       ) : null}
 
+      {sourceFile && sheet ? <SheetLyrics key={sheet.id} sheet={sheet} onChart={put} /> : null}
       <ContentTextarea id="song-content" content={content} format={format} onChange={onContentChange} rows={12} />
       <FormatToggle content={content} format={format} onChange={onFormatChange} />
       <p className="text-xs text-muted-foreground">{t("songEditor.contentHint")}</p>

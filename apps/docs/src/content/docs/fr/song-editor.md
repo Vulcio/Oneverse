@@ -131,6 +131,8 @@ Sur une ligne d'accords au-dessus des paroles, un `|` est une barre de mesure, c
 
 Un PDF ou une photo de la grille déjà dans les **Fichiers** du chant y est proposé aussi : choisissez-le pour en lire la grille, scans et photos compris, sans l'envoyer à nouveau.
 
+Lue depuis une partition (les notes sur des portées, les paroles en syllabes dessous), la grille garde les paroles et les lignes du chant, et ne prend que les accords et les mesures de la partition. Avant de confirmer, vous voyez quelles lignes des paroles ne sont pas sur la partition, donc sans accords, et quelles lignes de la partition ne sont pas dans les paroles, donc laissées de côté. Décochez **Garder les paroles du chant** pour avoir plutôt celles de la partition ; un chant sans paroles a une zone où les coller, **Les paroles telles qu'elles s'écrivent (facultatif)**.
+
 ## Enregistrer
 
 **Enregistrer le chant** enregistre la grille et les détails du chant ensemble. Si quelqu'un d'autre a enregistré le chant après que vous l'avez ouvert, Songverse vous le dit au lieu d'écraser ses modifications.

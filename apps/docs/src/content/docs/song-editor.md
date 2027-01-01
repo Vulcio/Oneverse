@@ -131,6 +131,8 @@ The toolbar's **Replace from a file or paste…** reads a new chart in for the w
 
 A PDF or a picture of the chart already under the song's **Files** is listed there too: pick it to read the chart from it, scans and photos included, without uploading it again.
 
+Read from sheet music (the notes on staves, with the words in syllables under them), the chart keeps the song's own words and lines, and takes only the chords and the bars from the sheet. Before you confirm, you see which lines of the lyrics aren't on the sheet, so get no chords, and which lines of the sheet aren't in the lyrics, so are left out. Untick **Keep the song's own words** to have the sheet's words instead; a song without any has a box to paste them, **Lyrics as written (optional)**.
+
 ## Saving
 
 **Save song** saves the chart and the song's details together. If someone else saved the song after you opened it, Songverse tells you instead of overwriting their changes.

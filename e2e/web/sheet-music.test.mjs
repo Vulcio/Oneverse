@@ -47,6 +47,8 @@ const plain = await makeSong("Sheet none");
 const verses = cases.sheetMusicChart.cases[0].args[0];
 const chartless = await api(me, "POST", "/song-versions", { title: `Sheet chartless ${stamp}`, language: "en", artists: ["Someone"], content: "", contentFormat: "CHORDPRO", key: "Bb" });
 await attach(chartless.id, "Bells.musicxml", verses);
+const worded = await api(me, "POST", "/song-versions", { title: `Sheet worded ${stamp}`, language: "en", artists: ["Someone"], content: "Chorus\nRing the bells again -\nRing them loud & long!\n\nVerse 1\nMorning-light comes 'round,\nBirds sing out.\nAnd a line of our own\n", contentFormat: "RAW_TEXT", key: "G" });
+await attach(worded.id, "Bells.musicxml", verses);
 // A recording of it that isn't sung as written: two bars before, the second verse, a bar of nothing, the first verse. Three beats a bar of 0.6 s.
 const recorded = await api(me, "POST", "/song-versions", { title: `Sheet recorded ${stamp}`, language: "en", artists: ["Someone"], content: "{start_of_verse}\n[G]One happy day sung\n{end_of_verse}\n\n{start_of_verse}\n[G]Two days\n{end_of_verse}\n", contentFormat: "CHORDPRO", key: "G", tempo: 100, timeSignature: "3/4" });
 await attach(recorded.id, "Hymn.musicxml", hymn);
@@ -449,6 +451,50 @@ try {
     const now = await saved(id);
     if (!now.startsWith('["G",96,{"numerator":3,"denominator":4},4,"verse: Morning light')) throw new Error(now);
     if ((await api(me, "GET", `/song-versions/${id}/attachments`))[0]?.type !== "MUSICXML") throw new Error("the file isn't kept");
+    await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
+  });
+
+  await step("a song with words and no chords keeps them as they are, with the sheet's chords and bars", async () => {
+    const before = (await api(me, "GET", `/song-versions/${worded.id}`)).documentJson;
+    await page.evaluate(() => localStorage.setItem("songverse.mode", "edit"));
+    await page.goto(`${WEB}/library/${worded.id}?tab=editor`);
+    await page.getByText("This song has sheet music, and no chords yet.").waitFor();
+    await page.getByTestId("chart-from-sheet-make").click();
+    const dialog = page.getByTestId("replace-chart");
+    const result = dialog.getByTestId("sheet-lyrics-result");
+    await result.waitFor();
+    // What the two don't share, before anything changes.
+    const said = await result.innerText();
+    for (const one of ["1 line of the lyrics isn't on the sheet", "And a line of our own", "2 lines of the sheet aren't in the lyrics", "Evening falls on down,"]) if (!said.includes(one)) throw new Error(said);
+    await page.screenshot({ path: `${SP}/sheet-lyrics.png`, animations: "disabled" });
+    // Or the sheet's own words.
+    const text = dialog.locator("#song-content");
+    await dialog.getByTestId("sheet-lyrics-keep").uncheck();
+    if (!(await text.inputValue()).startsWith("Verse 1\n[|][G]Morning light")) throw new Error(await text.inputValue());
+    await dialog.getByTestId("sheet-lyrics-keep").check();
+    await page.getByTestId("replace-chart-confirm").click();
+    await page.getByTestId("chart-from-sheet").waitFor({ state: "detached" });
+    await page.locator('button[type="submit"]:visible').first().click();
+    await page.getByText("All changes saved").first().waitFor();
+    const after = (await api(me, "GET", `/song-versions/${worded.id}`)).documentJson;
+    const words = (song) => JSON.stringify([song.flow.map((item) => item.sectionId), song.sections.map((section) => [section.id, section.type, section.lines.map((line) => [line.id, line.text])])]);
+    if (words(after) !== words(before)) throw new Error(`${words(before)}\n${words(after)}`);
+    const chords = after.sections.map((section) => `${section.rhythm?.bars.length}: ${section.lines.map((line) => line.chords.map((chord) => `${chord.at}${chord.raw}`).join(" ")).join(" / ")}`);
+    if (chords.join("\n") !== "4: 0G 15D 16G / 0C 15D 17G\n4: 0G 14D/F# 20Em / 0C / ") throw new Error(chords.join("\n"));
+  });
+
+  await step("a new song from a MusicXML file takes the lyrics pasted for it", async () => {
+    await page.goto(`${WEB}/library/new`);
+    await page.getByTestId("source-file-input").setInputFiles({ name: "Ring the bells.musicxml", mimeType: "application/octet-stream", buffer: Buffer.from(verses) });
+    await page.getByTestId("file-details-filled").waitFor();
+    const text = page.locator("#song-content");
+    const sheets = await text.inputValue();
+    await page.getByLabel("Lyrics as written (optional)").fill("Morning-light comes round,\nbirds sing out.\n\nRing the bells again,\nring them loud and long!\n\nEvening falls on down,\nstars shine out.");
+    await page.getByText("Every line is on the sheet.").waitFor();
+    const now = await text.inputValue();
+    if (now !== "Verse 1\n[|][G]Morning-light [|][D/F#]comes [Em]round,\n[|][C]birds sing [|]out.\n\nChorus\n[|][G]Ring the bells [|][D]a[G]gain,\n[|][C]ring them loud [|][D]and [G]long!\n\nVerse 2\n[|][G]Evening falls [|][D/F#]on [Em]down,\n[|][C]stars shine [|]out.\n\nChorus") throw new Error(now);
+    await page.getByLabel("Lyrics as written (optional)").fill("");
+    if ((await text.inputValue()) !== sheets) throw new Error("the sheet's words aren't back");
     await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
   });
 

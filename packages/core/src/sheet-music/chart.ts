@@ -234,7 +234,7 @@ function detailsOf({ root, score }: SheetMusic): SongFileDetails {
 }
 
 /** A chorus that comes back as it was: its name alone, which a song reads as the same section again. */
-function named(chart: string): string {
+export function named(chart: string): string {
   let last = "";
   return chart
     .split("\n\n")

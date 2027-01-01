@@ -371,7 +371,7 @@ export function readSheetMusic(items: PdfTextItem[], rules: PdfRule[] = []): Pdf
   const { details, dropped } = sheetDetails(text, staffed, lyricSize);
   const time = ordered[0]?.marks ? timeSignature(ordered[0].marks.staff, music) : null;
   if (time) details.timeSignature ??= time;
-  return { chart, details, dropped };
+  return { chart, details, dropped, sheetMusic: true };
 }
 
 /**

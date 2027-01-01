@@ -992,6 +992,122 @@
         }
       ]
     },
+    "chartWithLyrics": {
+      "about": "A chart made from sheet music (sheetMusicChart's text) with the song's own lyrics: their lines, spelling and order as they are, each chord and bar line on the letter it's on in the sheet. Lines are matched by their letters, a few of which may differ. Lyrics without any section name take the sheet's, and its chorus again where it's sung again. Then what the two don't share.",
+      "params": [
+        "chart",
+        "lyrics"
+      ],
+      "cases": [
+        {
+          "name": "the song's own sections, spelling and lines",
+          "args": [
+            "Verse 1\n[|][G] [|][C]\n[|][G]O nuit, aude[D]là des jours l'é[|][C]toile [G]veille, [D]\n\nChorus\n[|][C]Chantez, chan[D]tez en[|][G]core! [|] [|]\n\nVerse 2\n[|][G]O jour, tu re[D]viens sur nous le [|][C]coeur s'é[G]veille.\n\nChorus",
+            "{start_of_verse: Strophe 1}\nÔ nuit, au-delà des jours,\nl'étoile veille,\n{end_of_verse}\n\n{start_of_chorus}\n« Chantez, chantez encore ! »\n{end_of_chorus}"
+          ],
+          "expected": {
+            "chart": "{start_of_verse: Strophe 1}\n[|][G] [|][C]\n[|][G]Ô nuit, au-de[D]là des jours,\nl'é[|][C]toile [G]veille, [D]\n{end_of_verse}\n\n{start_of_chorus}\n[|][C]« Chantez, chan[D]tez en[|][G]core ! » [|] [|]\n{end_of_chorus}",
+            "onSheet": 3,
+            "notOnSheet": [],
+            "notInLyrics": [
+              "O jour, tu reviens sur nous le coeur s'éveille."
+            ]
+          }
+        },
+        {
+          "name": "pasted, without section names: the sheet's, its chorus again",
+          "args": [
+            "Verse 1\n[|][G] [|][C]\n[|][G]O nuit, aude[D]là des jours l'é[|][C]toile [G]veille, [D]\n\nChorus\n[|][C]Chantez, chan[D]tez en[|][G]core! [|] [|]\n\nVerse 2\n[|][G]O jour, tu re[D]viens sur nous le [|][C]coeur s'é[G]veille.\n\nChorus",
+            "Ô nuit, au-delà des jours, l'étoile veille,\n\nChantez, chantez encore !\n\nÔ jour, tu reviens sur nous,\nle cœur s'éveille."
+          ],
+          "expected": {
+            "chart": "Verse 1\n[|][G] [|][C]\n[|][G]Ô nuit, au-de[D]là des jours, l'é[|][C]toile [G]veille, [D]\n\nChorus\n[|][C]Chantez, chan[D]tez en[|][G]core ! [|] [|]\n\nVerse 2\n[|][G]Ô jour, tu re[D]viens sur nous,\nle [|][C]cœur s'é[G]veille.\n\nChorus",
+            "onSheet": 4,
+            "notOnSheet": [],
+            "notInLyrics": []
+          }
+        },
+        {
+          "name": "a line not on the sheet, and the sheet's left out",
+          "args": [
+            "Verse 1\n[|][G] [|][C]\n[|][G]O nuit, aude[D]là des jours l'é[|][C]toile [G]veille, [D]\n\nChorus\n[|][C]Chantez, chan[D]tez en[|][G]core! [|] [|]\n\nVerse 2\n[|][G]O jour, tu re[D]viens sur nous le [|][C]coeur s'é[G]veille.\n\nChorus",
+            "Verse 1\nÔ nuit, au-delà des jours,\nUne ligne de plus\nl'étoile veille,"
+          ],
+          "expected": {
+            "chart": "Verse 1\n[|][G] [|][C]\n[|][G]Ô nuit, au-de[D]là des jours,\nUne ligne de plus\nl'é[|][C]toile [G]veille, [D]",
+            "onSheet": 2,
+            "notOnSheet": [
+              "Une ligne de plus"
+            ],
+            "notInLyrics": [
+              "Chantez, chantez encore!",
+              "O jour, tu reviens sur nous le coeur s'éveille."
+            ]
+          }
+        },
+        {
+          "name": "chords of its own go, a line sung twice says so",
+          "args": [
+            "Verse 1\n[|][G] [|][C]\n[|][G]O nuit, aude[D]là des jours l'é[|][C]toile [G]veille, [D]\n\nChorus\n[|][C]Chantez, chan[D]tez en[|][G]core! [|] [|]\n\nVerse 2\n[|][G]O jour, tu re[D]viens sur nous le [|][C]coeur s'é[G]veille.\n\nChorus",
+            "Refrain\n[D]Chantez, [A]chantez encore ! (bis)"
+          ],
+          "expected": {
+            "chart": "Refrain\n[|][C]Chantez, chan[D]tez en[|][G]core ! (bis) [|] [|]",
+            "onSheet": 1,
+            "notOnSheet": [],
+            "notInLyrics": [
+              "O nuit, audelà des jours l'étoile veille,",
+              "O jour, tu reviens sur nous le coeur s'éveille."
+            ]
+          }
+        },
+        {
+          "name": "a word written as a sign",
+          "args": [
+            "Chorus\n[|][C]Ring them loud [|][D]and [G]long!",
+            "Ring them loud & long!"
+          ],
+          "expected": {
+            "chart": "Chorus\n[|][C]Ring them loud [|][D]& [G]long!",
+            "onSheet": 1,
+            "notOnSheet": [],
+            "notInLyrics": []
+          }
+        },
+        {
+          "name": "no words, and no chart",
+          "args": [
+            "Verse 1\n[|][G] [|][C]\n[|][G]O nuit, aude[D]là des jours l'é[|][C]toile [G]veille, [D]\n\nChorus\n[|][C]Chantez, chan[D]tez en[|][G]core! [|] [|]\n\nVerse 2\n[|][G]O jour, tu re[D]viens sur nous le [|][C]coeur s'é[G]veille.\n\nChorus",
+            ""
+          ],
+          "expected": {
+            "chart": "",
+            "onSheet": 0,
+            "notOnSheet": [],
+            "notInLyrics": [
+              "O nuit, audelà des jours l'étoile veille,",
+              "Chantez, chantez encore!",
+              "O jour, tu reviens sur nous le coeur s'éveille."
+            ]
+          }
+        },
+        {
+          "name": "nothing on the sheet",
+          "args": [
+            "",
+            "Ô nuit"
+          ],
+          "expected": {
+            "chart": "Ô nuit",
+            "onSheet": 0,
+            "notOnSheet": [
+              "Ô nuit"
+            ],
+            "notInLyrics": []
+          }
+        }
+      ]
+    },
     "sheetSections": {
       "about": "Where a chart's sections start on the sheet, by their first words, for each time it comes: places in the order played, from 0. A few letters may differ; a section without words, or not on the sheet, is left out.",
       "params": [

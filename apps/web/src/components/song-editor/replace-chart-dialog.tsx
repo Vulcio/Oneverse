@@ -28,6 +28,7 @@ export function ReplaceChartDialog({
   attachments = [],
   readFirst,
   songKey,
+  words,
   fillDetails,
 }: {
   open: boolean;
@@ -41,6 +42,8 @@ export function ReplaceChartDialog({
   /** The one to read as it opens (issue #1045): the song's sheet music, when it has no chart. */
   readFirst?: Attachment | null;
   songKey?: string;
+  /** The words the song has: kept when the chart's read from sheet music (issue #750). */
+  words?: string;
   /** What sheet music says of the song (its tempo, its time signature…): fills what the song doesn't say, and names the fields. `now` when the chart's taken, else only their names. */
   fillDetails?: (details: SongFileDetails, now: boolean) => string[];
 }) {
@@ -120,6 +123,7 @@ export function ReplaceChartDialog({
           incoming={incoming}
           incomingKept
           songKey={songKey}
+          words={words}
           onFileDetails={(found, name) => {
             if (!fillDetails || !isSheetMusic(new File([], name))) return [];
             setDetails(found);

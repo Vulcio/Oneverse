@@ -26,6 +26,8 @@ export interface PdfChart {
   details: SongFileDetails;
   /** The lines left out as the page's header or footer, for the import to say so. */
   dropped: string[];
+  /** Read from sheet music: its words are syllables joined up, and the song's own lyrics can take their place (chartWithLyrics). */
+  sheetMusic?: true;
 }
 
 // Lines that are never the song: licences, copyright, where it came from, page numbers.

@@ -1,6 +1,7 @@
 import type { RenderedPass } from "../song-document/render.js";
 import type { BeatMap } from "../song-document/bars.js";
 import type { CuePoint } from "../recording/cues.js";
+import { lettersOf } from "./letters.js";
 import { placed, verseOf, type SheetMusic, type SheetScore } from "./read.js";
 import { childrenOf, numberOf, type XmlElement } from "./xml.js";
 
@@ -13,14 +14,6 @@ const LETTERS_LOOKED_FOR = 40;
 const FEWEST_LETTERS = 5;
 /** The letters that may differ between the chart and the sheet: a misread syllable, another spelling. */
 const MOST_WRONG = 0.25;
-
-const lettersOf = (text: string) =>
-  text
-    .replace(/œ/gi, "oe")
-    .replace(/æ/gi, "ae")
-    .normalize("NFD")
-    .toLowerCase()
-    .replace(/[^\p{L}]/gu, "");
 
 /** Every letter sung, in the order played, with where it's sung: its place in the order, and quarter notes into its bar. */
 function sungLetters({ root, score }: SheetMusic): { letters: string; places: { place: number; at: number }[] } {

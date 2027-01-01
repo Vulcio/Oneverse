@@ -20,6 +20,7 @@ import {
   type SongVersionSongbookMembership,
   type Tag,
   cueSectionsOf,
+  hasLyrics,
   isTempoUnit,
 } from "@oneverse/core";
 import { useBlocker, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
@@ -956,9 +957,10 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
           <fieldset disabled={saving} className="min-w-0">
             {/* Sections written out again (issue #231): linked as passes of the one they repeat. */}
             {edit && canChangeChart && !suggesting ? <RepeatsCard songVersionId={edit.version.id} revision={edit.version.documentJson.revision} sections={form.sections} dirty={dirty} /> : null}
-            {edit && canChangeChart && form.sections.every((section) => section.lines.every((line) => !line.text.trim() && line.chords.length === 0)) ? (
+            {edit && canChangeChart && form.sections.every((section) => section.lines.every((line) => line.chords.length === 0)) ? (
               <ChartFromSheetCard
                 attachments={attachments}
+                words={hasLyrics(form.content)}
                 onMake={(sheet) => {
                   setFromSheet(sheet);
                   setReplacing(true);
@@ -1037,6 +1039,7 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
         attachments={attachments}
         readFirst={fromSheet}
         songKey={form.key}
+        words={form.content}
         fillDetails={(details, now) => {
           const { filled } = withFileDetails(form, details, "");
           if (now) updateForm((current) => withFileDetails(current, details, "").form);
