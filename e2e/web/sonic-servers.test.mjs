@@ -1,5 +1,5 @@
 // A team's own Songverse Sonic server in the web app (issue #300), against a stand-in (e2e/lib/fake-demucs.mjs): Admin >
-// Stem separation, with no server of its own, lets teams and organisations connect theirs (on private addresses: the
+// Songverse Sonic, with no server of its own, lets teams and organisations connect theirs (on private addresses: the
 // stand-in is on localhost); the card isn't on a team's page before; its admin connects the team's server there and
 // tests it; on a team song's Audio tab, separating names the team's server. Screenshots go to e2e/.artifacts.
 import { chromium } from "playwright";
@@ -42,7 +42,7 @@ try {
 
   await step("Admin: no server of its own, teams and organisations allowed theirs, on private addresses too", async () => {
     page = adminPage;
-    await page.goto(`${ONEVERSE}/admin/stem-separation`);
+    await page.goto(`${ONEVERSE}/admin/sonic`);
     await page.getByText("Optional: teams and organisations").waitFor();
     await page.getByTestId("stem-own-list").getByText("Connected", { exact: true }).waitFor();
     await page.getByTestId("stem-own-servers").check();
@@ -68,6 +68,13 @@ try {
     if ((await card.getByTestId("sonic-api-key").inputValue()) !== "") throw new Error("the key is shown again");
     await card.getByTestId("sonic-test").click();
     await card.getByTestId("sonic-test-result").getByText("Connected: songverse-sonic 1.11.0").waitFor();
+    // Used for stems only (issue #1091).
+    await card.getByTestId("sonic-use-sheets").uncheck();
+    await card.getByTestId("sonic-save").click();
+    for (let i = 0; (await api(leader, "GET", `/teams/${team.id}/sonic-server`)).server.sheetsEnabled; i++) {
+      if (i === 30) throw new Error("still used for sheet music");
+      await page.waitForTimeout(200);
+    }
     await card.screenshot({ path: `${SP}/sonic-server-card.png` });
   });
 
@@ -79,7 +86,7 @@ try {
 
   await step("Admin lists it, whose it is", async () => {
     page = adminPage;
-    await page.goto(`${ONEVERSE}/admin/stem-separation`);
+    await page.goto(`${ONEVERSE}/admin/sonic`);
     await page.getByTestId("stem-own-list").getByText(team.name).waitFor();
   });
 

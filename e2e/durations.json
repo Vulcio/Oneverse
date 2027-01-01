@@ -189,6 +189,7 @@
 "api/sonic-servers": 8,
 "api/split-control": 7,
 "api/spotify": 3,
+"api/sonic-features": 6,
 "api/stem-separation-check": 17,
 "api/stem-separation-details": 7,
 "api/stem-separation": 8,

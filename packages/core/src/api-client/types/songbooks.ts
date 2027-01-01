@@ -172,7 +172,7 @@ export interface SongbookSheets {
   songs: { songVersionId: string; entryCode: string | null; title: string; attachmentId: string; filename: string; places: number }[];
 }
 
-/** A song's PDFs made into sheet music by a Sonic server (issue #1062): its converter's version, null without one, and each PDF's last conversion. */
+/** A song's PDFs made into sheet music by a Sonic server (issue #1062): its converter's version, null without one or when the viewer may not use it, and each PDF's last conversion. */
 export interface SheetConversions {
   converterVersion: string | null;
   conversions: { id: string; sourceAttachmentId: string; status: "QUEUED" | "SUBMITTED" | "COMPLETED" | "FAILED"; error: string | null }[];
@@ -180,7 +180,7 @@ export interface SheetConversions {
 
 /** A songbook's PDFs made into sheet music at once (issue #1086), for those the viewer may change. */
 export interface SongbookSheetConversions {
-  /** Whether a Sonic server of its songs has the converter. */
+  /** Whether a Sonic server of its songs has the converter, and the viewer may use it. */
   available: boolean;
   /** PDFs without a sheet, and sheets an earlier converter made that nobody corrected or checked. */
   missing: number;

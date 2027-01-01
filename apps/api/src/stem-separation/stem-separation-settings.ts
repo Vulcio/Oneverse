@@ -1,5 +1,5 @@
 import { prisma } from "@oneverse/db";
-import type { SaveStemSeparationSettingsRequest } from "@oneverse/core";
+import type { SaveStemSeparationSettingsRequest, SonicFeature } from "@oneverse/core";
 import { decryptSecret, encryptSecret } from "@oneverse/secret-crypto";
 import { randomBytes } from "node:crypto";
 
@@ -18,6 +18,8 @@ export interface EffectiveStemSeparationSettings {
   hqEnabled: boolean;
   /** Separations a user may start in 30 days; null: no limit. */
   monthlyLimit: number | null;
+  /** What it's used for (issue #1091). */
+  uses: Record<SonicFeature, boolean>;
 }
 
 const trimSlash = (url: string) => url.replace(/\/+$/, "");
@@ -32,10 +34,11 @@ function envBool(name: string): boolean | null {
 }
 
 /**
- * Stem separation's settings (issue #63): Admin > Stem separation's
+ * The instance's Songverse Sonic server's settings (issue #63): Admin > Songverse Sonic's
  * database row first, then the env vars (DEMUCS_API_URL, DEMUCS_API_KEY,
  * DEMUCS_FAST_MODEL, DEMUCS_HQ_MODEL, DEMUCS_HQ_ENABLED,
- * STEM_SEPARATION_MONTHLY_LIMIT), then the defaults. Resolved fresh on
+ * STEM_SEPARATION_MONTHLY_LIMIT, STEM_SEPARATION_ENABLED,
+ * SHEET_CONVERSION_ENABLED), then the defaults. Resolved fresh on
  * every use: the API and the Worker share no memory.
  */
 export async function getEffectiveStemSeparationSettings(): Promise<EffectiveStemSeparationSettings> {
@@ -50,6 +53,7 @@ export async function getEffectiveStemSeparationSettings(): Promise<EffectiveSte
     hqModel: row?.hqModel ?? process.env.DEMUCS_HQ_MODEL ?? "htdemucs_ft",
     hqEnabled: row?.hqEnabled ?? envBool("DEMUCS_HQ_ENABLED") ?? true,
     monthlyLimit: row ? row.monthlyLimit : envInt("STEM_SEPARATION_MONTHLY_LIMIT"),
+    uses: { stems: row?.stemsEnabled ?? envBool("STEM_SEPARATION_ENABLED") ?? true, sheets: row?.sheetsEnabled ?? envBool("SHEET_CONVERSION_ENABLED") ?? true },
   };
 }
 
@@ -74,6 +78,8 @@ export async function getStemSeparationSummary() {
     /** Teams and organisations may connect their own Sonic servers (issue #300), and on private or local addresses. */
     ownServers: row?.ownServers ?? envBool("STEM_SEPARATION_OWN_SERVERS") ?? false,
     ownServersPrivate: row?.ownServersPrivate ?? envBool("STEM_SEPARATION_OWN_SERVERS_PRIVATE") ?? false,
+    stemsEnabled: settings.uses.stems,
+    sheetsEnabled: settings.uses.sheets,
   };
 }
 
@@ -83,7 +89,7 @@ export async function saveStemSeparationSettings(input: SaveStemSeparationSettin
   const data: Record<string, unknown> = {};
   if (input.apiUrl !== undefined) data.apiUrl = input.apiUrl ? trimSlash(input.apiUrl) : null;
   if (input.apiKey) data.apiKeyEnc = encryptSecret(input.apiKey, passphrase);
-  for (const key of ["fastModel", "hqModel", "hqEnabled", "monthlyLimit", "ownServers", "ownServersPrivate"] as const) if (input[key] !== undefined) data[key] = input[key];
+  for (const key of ["fastModel", "hqModel", "hqEnabled", "monthlyLimit", "ownServers", "ownServersPrivate", "stemsEnabled", "sheetsEnabled"] as const) if (input[key] !== undefined) data[key] = input[key];
   await prisma.stemSeparationSettings.upsert({ where: { id: SINGLETON_ID }, create: { id: SINGLETON_ID, ...data }, update: data });
   // Its webhooks signed from the first separation on, once the instance has a server.
   if ((await getEffectiveStemSeparationSettings()).apiUrl) await callbackSecret();

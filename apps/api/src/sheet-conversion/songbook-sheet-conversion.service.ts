@@ -1,13 +1,14 @@
 import { InjectQueue } from "@nestjs/bullmq";
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable } from "@nestjs/common";
 import { compareEntryCodes, pdfToConvert, type ConvertSongbookSheetsRequest, type SongbookSheetConversions } from "@oneverse/core";
 import type { Queue } from "bullmq";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
 import { SHEET_CONVERSION_QUEUE } from "../jobs/jobs.constants.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { serverForSong, type SeparationServer } from "../stem-separation/sonic-servers.js";
+import { SonicAccessService } from "../stem-separation/sonic-access.service.js";
+import type { SeparationServer } from "../stem-separation/sonic-servers.js";
 import { FEED, FEED_JOB_OPTIONS, givenUp, TOOK_TOO_LONG } from "./sheet-conversion.processor.js";
-import { SheetConversionService } from "./sheet-conversion.service.js";
+import { NOT_GRANTED, SheetConversionService } from "./sheet-conversion.service.js";
 
 type Which = ConvertSongbookSheetsRequest["which"];
 const FAILURES_SHOWN = 100;
@@ -25,6 +26,7 @@ export class SongbookSheetConversionService {
     private readonly prisma: PrismaService,
     private readonly access: AccessPolicyService,
     private readonly conversions: SheetConversionService,
+    private readonly sonic: SonicAccessService,
     @InjectQueue(SHEET_CONVERSION_QUEUE) private readonly queue: Queue,
   ) {}
 
@@ -42,7 +44,8 @@ export class SongbookSheetConversionService {
   }
 
   async start(viewer: Viewer, songbookId: string, which: Which): Promise<SongbookSheetConversions> {
-    const { available, pdfs } = await this.pdfs(viewer, songbookId);
+    const { available, notGranted, pdfs } = await this.pdfs(viewer, songbookId);
+    if (!available && notGranted) throw new ForbiddenException(NOT_GRANTED);
     if (!available) throw new BadRequestException("The Sonic server can't make sheet music from a PDF: it needs version 1.12 or later, with its converter");
     const asked = pdfs.filter((pdf) => pdf.which === which);
     await this.prisma.client.$transaction(async (tx) => {
@@ -66,7 +69,7 @@ export class SongbookSheetConversionService {
     return this.state(viewer, songbookId);
   }
 
-  /** The songbook's PDFs the viewer sees, on songs they can change and whose server has the converter, with what there is to do with each. */
+  /** The songbook's PDFs the viewer sees, on songs they can change and whose server has the converter, for them to use, with what there is to do with each. */
   private async pdfs(viewer: Viewer, songbookId: string) {
     const songs = await this.prisma.client.songVersion.findMany({
       where: { AND: [{ deletedAt: null, songbookEntries: { some: { songbookId } } }, viewer.isGlobalAdmin ? {} : await this.access.contentEditableBy(viewer.id)] },
@@ -84,12 +87,15 @@ export class SongbookSheetConversionService {
     });
     // Songs of one team, or of no team, go to one server.
     const servers = new Map<string | null, Promise<{ server: SeparationServer; version: string } | null>>();
+    let notGranted = false;
     const serverOf = (song: (typeof songs)[number]) => {
       const team = song.ownerScope === "TEAM" ? song.ownerTeamId : null;
       if (!servers.has(team)) {
         servers.set(
           team,
-          serverForSong(song.id).then(async (server) => {
+          this.sonic.check(viewer, team, "sheets").then(async ({ server, refusal }) => {
+            if (refusal === "not-granted") notGranted = true;
+            if (refusal) return null;
             const version = server && (await this.conversions.converterOf(server));
             return server && version ? { server, version } : null;
           }),
@@ -118,7 +124,7 @@ export class SongbookSheetConversionService {
         return [{ which, server: at.server, songVersionId: song.id, title: song.title, entryCode: song.songbookEntries[0]?.entryCode ?? null, attachmentId: pdf.id, filename: pdf.filename, error: lost ? TOOK_TOO_LONG : (before?.error ?? null) }];
       }),
     );
-    return { available: (await Promise.all(servers.values())).some(Boolean), pdfs: found.flat() };
+    return { available: (await Promise.all(servers.values())).some(Boolean), notGranted, pdfs: found.flat() };
   }
 
   private async progress(songbookId: string): Promise<Pick<SongbookSheetConversions, "progress" | "heldBack">> {

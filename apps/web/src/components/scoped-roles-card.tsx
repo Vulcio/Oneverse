@@ -67,6 +67,7 @@ export function ScopedRolesCard({ owner, members }: { owner: Owner; members: { u
   const allows = (role: OwnRole) =>
     [
       role.canSeparateStems ? (role.stemSeparationMonthlyLimit ? t("admin.roleAllowsStemsLimited", { count: role.stemSeparationMonthlyLimit }) : t("admin.roleAllowsStems")) : null,
+      role.canConvertSheets ? t("admin.roleAllowsSheets") : null,
       role.canUploadAudio ? t("admin.roleAllowsAudioUploads") : null,
       role.canKeepLosslessAudio ? t("admin.roleAllowsLossless") : null,
       role.canOperateScreens ? t("admin.roleAllowsOperateScreens") : null,

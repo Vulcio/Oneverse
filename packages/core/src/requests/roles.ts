@@ -11,6 +11,7 @@ const roleFields = {
   description: z.string().trim().max(300),
   canReview: z.boolean(),
   canSeparateStems: z.boolean(),
+  canConvertSheets: z.boolean().describe("Makes sheet music from the PDFs of the songs they can edit (issue #1091)"),
   canKeepLosslessAudio: z.boolean().describe("Lossless audio uploads keep their original, as FLAC"),
   canUploadAudio: z.boolean().describe("Uploads audio files (recording in Songverse needs no role)"),
   canOperateScreens: z.boolean().describe("Controls what's presented on the screens of the sets they can open, beside the set's leader"),
@@ -21,7 +22,7 @@ const roleFields = {
   canManageOrganizationSets: z.boolean().describe("Makes, gives away and deletes their organisations' sets and names the teams that change them, without being their admin (issue #1037)"),
   canUseOwnStorage: z.boolean().describe("Connects an organisation's own bucket for its teams' files, as one of its admins, when Admin > Organisations allows it (issue #206)"),
   teamAssignable: z.boolean().describe("A team's or an organisation's admins give it to their own members, only on their team or organisation (issue #270)"),
-  stemSeparationMonthlyLimit: z.number().int().min(1).max(10_000).nullable().describe("Null uses Admin > Stem separation's"),
+  stemSeparationMonthlyLimit: z.number().int().min(1).max(10_000).nullable().describe("Null uses Admin > Songverse Sonic's"),
   storageLimitMb: z.number().int().min(0).max(1_000_000).nullable().describe("A storage tier (MB); null gives none"),
 };
 
@@ -31,6 +32,7 @@ export const CreateRoleSchema = z.strictObject({
   description: optional(roleFields.description),
   canReview: optional(roleFields.canReview),
   canSeparateStems: optional(roleFields.canSeparateStems),
+  canConvertSheets: optional(roleFields.canConvertSheets),
   canKeepLosslessAudio: optional(roleFields.canKeepLosslessAudio),
   canUploadAudio: optional(roleFields.canUploadAudio),
   canOperateScreens: optional(roleFields.canOperateScreens),
@@ -53,6 +55,7 @@ export const UpdateRoleSchema = z.strictObject({
   description: optional(roleFields.description),
   canReview: optional(roleFields.canReview),
   canSeparateStems: optional(roleFields.canSeparateStems),
+  canConvertSheets: optional(roleFields.canConvertSheets),
   canKeepLosslessAudio: optional(roleFields.canKeepLosslessAudio),
   canUploadAudio: optional(roleFields.canUploadAudio),
   canOperateScreens: optional(roleFields.canOperateScreens),
@@ -72,8 +75,8 @@ export type UpdateRoleInput = z.output<typeof UpdateRoleSchema>;
 /**
  * POST /teams/:id/roles and /organizations/:id/roles (their admins, issues
  * #206 and #300): a role of their own, given only there. What the server's
- * roles allow that's theirs to run: separating stems on their own Sonic
- * server, the screens of their sets, and - an organisation's - room in its
+ * roles allow that's theirs to run: separating stems and making sheet music on
+ * their own Sonic server, the screens of their sets, and - an organisation's - room in its
  * own bucket and uploading audio there. Reviewing and the server's own
  * rights stay Admin > Roles'.
  */
@@ -81,6 +84,7 @@ export const CreateOwnRoleSchema = z.strictObject({
   name: roleFields.name,
   description: optional(roleFields.description),
   canSeparateStems: optional(roleFields.canSeparateStems),
+  canConvertSheets: optional(roleFields.canConvertSheets),
   canKeepLosslessAudio: optional(roleFields.canKeepLosslessAudio),
   canUploadAudio: optional(roleFields.canUploadAudio),
   canOperateScreens: optional(roleFields.canOperateScreens),

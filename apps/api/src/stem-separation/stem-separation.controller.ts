@@ -11,7 +11,7 @@ import type { AuthenticatedUser } from "../common/types/authenticated-request.js
 import { zodDto } from "../common/zod-validation.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
-import { converterVersion, testDemucs } from "./demucs-client.js";
+import { converterVersion, hearsChords, testDemucs } from "./demucs-client.js";
 import { listSonicServers, ownServersPolicy, removeSonicServer, saveSonicServer, SonicServerInputError, sonicServerSummary, type SonicServerOwner } from "./sonic-servers.js";
 import { StemSeparationService } from "./stem-separation.service.js";
 import { clearStemSeparationSettings, getEffectiveStemSeparationSettings, getStemSeparationSummary, saveStemSeparationSettings } from "./stem-separation-settings.js";
@@ -27,7 +27,7 @@ async function testServer(settings: Parameters<typeof testDemucs>[0]) {
     const result = await testDemucs(settings);
     const version = typeof result.health.version === "string" ? result.health.version : null;
     const [major = 0, minor = 0] = (version ?? "").split(".").map(Number);
-    return { ok: true as const, ...result, version, beats: version ? major > 1 || (major === 1 && minor >= 5) : null, converter: converterVersion(result.health) };
+    return { ok: true as const, ...result, version, beats: version ? major > 1 || (major === 1 && minor >= 5) : null, chords: hearsChords(result.health), converter: converterVersion(result.health) };
   } catch (error) {
     return { ok: false as const, error: error instanceof Error ? error.message : String(error) };
   }
@@ -94,7 +94,7 @@ export class StemSeparationController {
 
 /**
  * A team's or an organisation's own Songverse Sonic server (issue #300),
- * for its admins, when Admin > Stem separation allows them: what's
+ * for its admins, when Admin > Songverse Sonic allows them: what's
  * connected (never its key), connecting or changing it, a test, and
  * disconnecting it.
  */
@@ -120,7 +120,7 @@ export class SonicServersController {
   }
 
   private async save(owner: SonicServerOwner, dto: SaveSonicServerDto) {
-    if (!(await ownServersPolicy()).allowed) throw new ForbiddenException("This Songverse doesn't let teams and organisations connect their own Sonic servers: its admin can allow it in Admin > Stem separation");
+    if (!(await ownServersPolicy()).allowed) throw new ForbiddenException("This Songverse doesn't let teams and organisations connect their own Sonic servers: its admin can allow it in Admin > Songverse Sonic");
     try {
       await saveSonicServer(owner, dto);
     } catch (error) {
@@ -185,7 +185,7 @@ export class SonicServersController {
   }
 }
 
-/** Admin > Stem separation (issue #63): the Demucs API's settings and a test. Who may use it is a role (issue #160). */
+/** Admin > Songverse Sonic (issue #63; its address here keeps its first name): the instance's server's settings and a test. Who may use it is a role (issue #160). */
 @ApiTags("admin")
 @ApiBearerAuth()
 @Controller("admin/stem-separation")

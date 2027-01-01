@@ -1,13 +1,13 @@
 ---
-title: Votre propre serveur de séparation
+title: Votre propre serveur Songverse Sonic
 description: Installer Songverse Sonic avec Docker ou sur Proxmox, et le connecter à votre équipe ou votre organisation.
 ---
 
-Songverse sépare les enregistrements en pistes (voir [Séparer un enregistrement en pistes](/fr/library/#séparer-un-enregistrement-en-pistes)) sur un serveur **Songverse Sonic** : Demucs, qui fait la séparation, et une analyse de chaque enregistrement - son tempo, ses temps et ses mesures, sa tonalité et ses sections. Une équipe ou une organisation peut avoir le sien, sur son propre ordinateur ou serveur, et le connecter. Ses chants y sont alors séparés, par ses administrateurs et les membres à qui ils donnent l'un de ses rôles propres qui sépare les enregistrements, sans qu'il faille un rôle donné par l'admin de ce Songverse.
+Songverse sépare les enregistrements en pistes (voir [Séparer un enregistrement en pistes](/fr/library/#séparer-un-enregistrement-en-pistes)) sur un serveur **Songverse Sonic** : Demucs, qui fait la séparation, et une analyse de chaque enregistrement - son tempo, ses temps et ses mesures, sa tonalité et ses sections. Il peut aussi créer des partitions à partir de PDF. Une équipe ou une organisation peut avoir le sien, sur son propre ordinateur ou serveur, et le connecter. Ses chants l'utilisent alors, pour ses administrateurs et les membres à qui ils donnent l'un de ses rôles propres qui le permet, sans qu'il faille un rôle donné par l'admin de ce Songverse.
 
 ## Avant de commencer
 
-- **Ce Songverse le permet.** Son admin active **Les équipes et les organisations peuvent connecter leur propre serveur Songverse Sonic** dans Admin > Séparation en pistes. Sinon, la section **Séparation en pistes** n'apparaît pas sur la page d'une équipe ou d'une organisation.
+- **Ce Songverse le permet.** Son admin active **Les équipes et les organisations peuvent connecter leur propre serveur Songverse Sonic** dans Admin > Songverse Sonic. Sinon, la section **Songverse Sonic** n'apparaît pas sur la page d'une équipe ou d'une organisation.
 - **Un ordinateur toujours allumé :** Linux avec Docker, ou un hôte Proxmox. Le processeur suffit (quelques minutes par chant) ; une carte graphique NVIDIA est bien plus rapide. Comptez 8 Go de mémoire et 10 Go de disque pour les modèles et les tâches.
 - **Songverse peut le joindre :** une adresse publique commençant par https://, en général derrière un proxy inverse. Une adresse privée ou locale (`http://192.168.1.20:8000`) ne fonctionne que si l'admin de ce Songverse l'autorise (**Aussi sur des adresses privées ou locales**), ce qui n'a de sens que si les deux serveurs sont sur le même réseau.
 
@@ -61,9 +61,10 @@ Indiquez-lui ensuite son adresse publique et de faire confiance au proxy : `DEMU
 
 ## Le connecter
 
-Sur la page de l'équipe - ou de l'organisation - ses admins trouvent **Séparation en pistes** :
+Sur la page de l'équipe - ou de l'organisation - ses admins trouvent **Songverse Sonic** :
 
 - **Adresse du serveur** et **Clé d'API**, puis **Connecter** ;
+- **Utilisé pour** : **Séparation en pistes, avec l'analyse**, **Partitions à partir de PDF**, ou les deux. Ce à quoi il ne sert pas passe par le serveur suivant (voir [Quel serveur pour quel chant](/fr/sonic/#quel-serveur-pour-quel-chant)) ;
 - **Puis une passe plus fine** : une séparation plus lente et meilleure qui remplace les premières pistes quand le serveur a le temps ;
 - **Séparations par personne sur 30 jours** : pour ceux dont le rôle n'a pas de limite propre ; vide pour aucune limite.
 
@@ -71,8 +72,8 @@ Sur la page de l'équipe - ou de l'organisation - ses admins trouvent **Séparat
 
 ## Quel serveur pour quel chant
 
-- **Un chant d'une équipe :** le serveur de l'équipe, sinon celui de son organisation, sinon celui de ce Songverse, s'il en a un.
+- **Un chant d'une équipe :** le serveur de l'équipe, sinon celui de son organisation, sinon celui de ce Songverse, s'il en a un : le premier qui sert à ce que vous demandez, pistes ou partitions.
 - **Vos propres chants :** le serveur de ce Songverse.
-- **Qui peut séparer :** sur le serveur d'une équipe ou d'une organisation, ses administrateurs et les membres de l'équipe du chant qui ont l'un de ses rôles propres qui sépare les enregistrements (créés sous **Rôles** sur sa page : voir [Équipes](/fr/teams/#rôles-dans-léquipe) et [Organisations](/fr/organizations/#ses-rôles-propres)), dans la limite du rôle, sinon celle du serveur. Sur celui de ce Songverse, ceux que son admin a autorisés.
+- **Qui peut l'utiliser :** séparer des enregistrements et créer des partitions sont deux droits distincts. Sur le serveur d'une équipe ou d'une organisation, ses administrateurs ont les deux, et les membres de l'équipe du chant ceux que ses rôles propres leur donnent (créés sous **Rôles** sur sa page : voir [Équipes](/fr/teams/#rôles-dans-léquipe) et [Organisations](/fr/organizations/#ses-rôles-propres)). Les séparations se font dans la limite du rôle, sinon celle du serveur. Sur celui de ce Songverse, ceux que son admin a autorisés.
 
 Quand vous séparez un enregistrement, la fenêtre nomme le serveur où il part : **Sur le serveur Sonic de Grace Church**. L'enregistrement y part avec les paroles et les accords du chant, dont le serveur se sert pour trouver ses sections, puis qu'il efface.

@@ -11,13 +11,13 @@ import { groupText } from "@oneverse/ui/lib/texts";
 
 /** What a role allows, all optional: the server's roles have every field, a team's or an organisation's some. */
 export type EditableRole = { name: string; description: string } & Partial<
-  Record<"canReview" | "canSeparateStems" | "canKeepLosslessAudio" | "canUploadAudio" | "canOperateScreens" | "canCue" | "canRoute" | "canManageScreens" | "canManageRegistrations" | "canManageOrganizationSets" | "canUseOwnStorage" | "canStoreFiles" | "teamAssignable", boolean>
+  Record<"canReview" | "canSeparateStems" | "canConvertSheets" | "canKeepLosslessAudio" | "canUploadAudio" | "canOperateScreens" | "canCue" | "canRoute" | "canManageScreens" | "canManageRegistrations" | "canManageOrganizationSets" | "canUseOwnStorage" | "canStoreFiles" | "teamAssignable", boolean>
 > & { stemSeparationMonthlyLimit?: number | null; storageLimitMb?: number | null };
 
 /**
  * Whose role it is: the server's (Admin > Roles), an organisation's own, or a
  * team's own (issue #206). The same editor, the same rules: an organisation's
- * and a team's offer only what's theirs to allow - stems on their own Sonic
+ * and a team's offer only what's theirs to allow - stems and sheet music on their own Sonic
  * server and their sets' screens, and, an organisation's, room in its own
  * bucket and audio uploads there.
  */
@@ -31,6 +31,7 @@ export function RoleEditor({ kind, role, onClose, onSubmit }: { kind: RoleEditor
   const [description, setDescription] = useState(role?.description ?? "");
   const [canReview, setCanReview] = useState(role?.canReview ?? false);
   const [canSeparateStems, setCanSeparateStems] = useState(role?.canSeparateStems ?? false);
+  const [canConvertSheets, setCanConvertSheets] = useState(role?.canConvertSheets ?? false);
   const [canKeepLossless, setCanKeepLossless] = useState(role?.canKeepLosslessAudio ?? false);
   const [canUploadAudio, setCanUploadAudio] = useState(role?.canUploadAudio ?? false);
   const [canOperateScreens, setCanOperateScreens] = useState(role?.canOperateScreens ?? false);
@@ -56,6 +57,7 @@ export function RoleEditor({ kind, role, onClose, onSubmit }: { kind: RoleEditor
       description: description.trim(),
       canSeparateStems,
       stemSeparationMonthlyLimit: canSeparateStems && monthlyLimit.trim() ? Number(monthlyLimit) : null,
+      canConvertSheets,
       canOperateScreens,
       canCue,
       canRoute,
@@ -121,6 +123,7 @@ export function RoleEditor({ kind, role, onClose, onSubmit }: { kind: RoleEditor
                 <span className="text-xs text-muted-foreground">{hint("roleStemsLimit")}</span>
               </div>
             ) : null}
+            {check(canConvertSheets, setCanConvertSheets, t("admin.roleSheets"), hint("roleSheets"), "role-sheets")}
             {server || organization ? check(canUploadAudio, setCanUploadAudio, t("admin.roleAudioUploads"), hint("roleAudioUploads"), "role-audio-uploads") : null}
             {server || organization ? check(canKeepLossless, setCanKeepLossless, t("admin.roleLossless"), hint("roleLossless"), "role-lossless") : null}
             {check(canOperateScreens, setCanOperateScreens, t("admin.roleOperateScreens"), hint("roleOperateScreens"), "role-operate-screens")}

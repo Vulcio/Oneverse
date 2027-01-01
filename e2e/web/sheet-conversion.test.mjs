@@ -54,9 +54,10 @@ try {
     if (refused.status !== 400) throw new Error(`${refused.status}`);
   });
 
-  await step("Admin > Stem separation: Test connection says which converter it has", async () => {
+  await step("Admin > Songverse Sonic: Test connection says which converter it has", async () => {
     await converterIs(14, "One");
-    await page.goto(`${ONEVERSE}/admin/stem-separation`);
+    await page.goto(`${ONEVERSE}/admin/sonic`);
+    await page.getByTestId("sonic-sheets").getByText("Ready", { exact: true }).waitFor();
     await page.getByTestId("stem-test").click();
     await page.getByTestId("stem-test-result").getByText("Sheet music converter: version 14").waitFor();
   });

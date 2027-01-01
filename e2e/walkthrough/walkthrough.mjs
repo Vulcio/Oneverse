@@ -83,7 +83,7 @@ const clickText = (text) => async (page) => {
   await page.waitForTimeout(800);
 };
 
-const ADMIN = ["", "users", "teams", "organizations", "roles", "auth", "security", "storage", "backups", "stem-separation", "metadata", "catalogs", "bibles", "instruments", "notifications", "announcements", "collaboration", "error-reporting", "plugins", "server", "agents", "features", "free-pictures"];
+const ADMIN = ["", "users", "teams", "organizations", "roles", "auth", "security", "storage", "backups", "sonic", "metadata", "catalogs", "bibles", "instruments", "notifications", "announcements", "collaboration", "error-reporting", "plugins", "server", "agents", "features", "free-pictures"];
 
 const PAGES = [
   // Oneverse: what's yours.

@@ -14,14 +14,14 @@ import { FieldError } from "@oneverse/ui/components/field";
 /**
  * A team's or an organisation's own Songverse Sonic server (issue #300), on
  * its page for its admins: connecting it (its address and key, never shown
- * again), its finer pass and limit, Test connection, and disconnecting it.
- * Shown when Admin > Stem separation allows teams and organisations theirs
+ * again), what it's used for (issue #1091), its finer pass and limit, Test connection, and disconnecting it.
+ * Shown when Admin > Songverse Sonic allows teams and organisations theirs
  * (or one is still connected from before).
  */
 export function SonicServerCard({ owner }: { owner: SonicServerOwnerRef }) {
   const { t, i18n } = useTranslation();
   const [summary, setSummary] = useState<SonicServerSummary | null>(null);
-  const [form, setForm] = useState({ apiUrl: "", apiKey: "", hqEnabled: true, monthlyLimit: "" });
+  const [form, setForm] = useState({ apiUrl: "", apiKey: "", hqEnabled: true, monthlyLimit: "", stemsEnabled: true, sheetsEnabled: true });
   const [busy, setBusy] = useState<"save" | "remove" | "test" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [test, setTest] = useState<StemSeparationTest | null>(null);
@@ -30,7 +30,7 @@ export function SonicServerCard({ owner }: { owner: SonicServerOwnerRef }) {
   async function load() {
     const next = await apiClient.getSonicServer(owner);
     setSummary(next);
-    setForm({ apiUrl: next.server?.apiUrl ?? "", apiKey: "", hqEnabled: next.server?.hqEnabled ?? true, monthlyLimit: next.server?.monthlyLimit == null ? "" : String(next.server.monthlyLimit) });
+    setForm({ apiUrl: next.server?.apiUrl ?? "", apiKey: "", hqEnabled: next.server?.hqEnabled ?? true, monthlyLimit: next.server?.monthlyLimit == null ? "" : String(next.server.monthlyLimit), stemsEnabled: next.server?.stemsEnabled ?? true, sheetsEnabled: next.server?.sheetsEnabled ?? true });
   }
   useEffect(() => {
     void load().catch(() => setSummary(null));
@@ -58,6 +58,7 @@ export function SonicServerCard({ owner }: { owner: SonicServerOwnerRef }) {
     if (form.apiUrl.trim() !== (server?.apiUrl ?? "")) change.apiUrl = form.apiUrl.trim();
     if (form.apiKey) change.apiKey = form.apiKey;
     if (form.hqEnabled !== (server?.hqEnabled ?? true)) change.hqEnabled = form.hqEnabled;
+    for (const use of ["stemsEnabled", "sheetsEnabled"] as const) if (form[use] !== (server?.[use] ?? true)) change[use] = form[use];
     const limit = form.monthlyLimit.trim() ? Number(form.monthlyLimit) : null;
     if (limit !== (server?.monthlyLimit ?? null)) change.monthlyLimit = limit;
     void act("save", async () => {
@@ -115,18 +116,34 @@ export function SonicServerCard({ owner }: { owner: SonicServerOwnerRef }) {
                 data-testid="sonic-api-key"
               />
             </div>
-            <label className="flex items-start gap-3">
-              <input type="checkbox" className="mt-1 size-4" checked={form.hqEnabled} onChange={(event) => setForm({ ...form, hqEnabled: event.target.checked })} />
-              <span className="flex flex-col gap-0.5">
-                <span className="text-sm font-medium">{t("admin.stemHqEnabled")}</span>
-                <span className="text-xs text-muted-foreground">{t("admin.stemHqEnabledHint")}</span>
-              </span>
-            </label>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sonic-limit">{t("admin.stemMonthlyLimit")}</Label>
-              <Input id="sonic-limit" type="number" min={1} value={form.monthlyLimit} onChange={(event) => setForm({ ...form, monthlyLimit: event.target.value })} className="max-w-40" />
-              <span className="text-xs text-muted-foreground">{t("sonicServer.monthlyLimitHint")}</span>
-            </div>
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-2 text-sm font-medium">{t("sonicServer.usedFor")}</legend>
+              <label className="flex items-center gap-3 text-sm">
+                <input type="checkbox" className="size-4" checked={form.stemsEnabled} onChange={(event) => setForm({ ...form, stemsEnabled: event.target.checked })} data-testid="sonic-use-stems" />
+                {t("sonicServer.useStems")}
+              </label>
+              {form.stemsEnabled ? (
+                <div className="ml-7 flex flex-col gap-4">
+                  <label className="flex items-start gap-3">
+                    <input type="checkbox" className="mt-1 size-4" checked={form.hqEnabled} onChange={(event) => setForm({ ...form, hqEnabled: event.target.checked })} />
+                    <span className="flex flex-col gap-0.5">
+                      <span className="text-sm font-medium">{t("admin.stemHqEnabled")}</span>
+                      <span className="text-xs text-muted-foreground">{t("admin.stemHqEnabledHint")}</span>
+                    </span>
+                  </label>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="sonic-limit">{t("admin.stemMonthlyLimit")}</Label>
+                    <Input id="sonic-limit" type="number" min={1} value={form.monthlyLimit} onChange={(event) => setForm({ ...form, monthlyLimit: event.target.value })} className="max-w-40" />
+                    <span className="text-xs text-muted-foreground">{t("sonicServer.monthlyLimitHint")}</span>
+                  </div>
+                </div>
+              ) : null}
+              <label className="flex items-center gap-3 text-sm">
+                <input type="checkbox" className="size-4" checked={form.sheetsEnabled} onChange={(event) => setForm({ ...form, sheetsEnabled: event.target.checked })} data-testid="sonic-use-sheets" />
+                {t("sonicServer.useSheets")}
+              </label>
+              <span className="text-xs text-muted-foreground">{t("teamId" in owner ? "sonicServer.usedForHintTeam" : "sonicServer.usedForHintOrganization")}</span>
+            </fieldset>
             {error ? (
               <FieldError>
                 {error}

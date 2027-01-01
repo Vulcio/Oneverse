@@ -22,6 +22,8 @@ export interface OwnRole {
   name: string;
   description: string;
   canSeparateStems: boolean;
+  /** Makes sheet music from the PDFs of the songs they can edit (issue #1091). */
+  canConvertSheets: boolean;
   canKeepLosslessAudio: boolean;
   canUploadAudio: boolean;
   canOperateScreens: boolean;

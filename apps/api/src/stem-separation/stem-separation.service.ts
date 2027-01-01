@@ -7,17 +7,15 @@ import { AccessPolicyService, type Viewer } from "../access/access-policy.servic
 import { AttachmentsService } from "../attachments/attachments.service.js";
 import { STEM_SEPARATION_QUEUE } from "../jobs/jobs.constants.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { capabilitiesOf, monthlyLimitOf, ownCapabilities } from "../roles/capabilities.js";
+import { capabilitiesOf, monthlyLimitOf } from "../roles/capabilities.js";
 import type { SubmitSeparationJob } from "./stem-separation.processor.js";
-import { serverById, serverForSong, serverOfSeparation, type SeparationServer } from "./sonic-servers.js";
+import { SonicAccessService, type SonicRefusal } from "./sonic-access.service.js";
+import { serverById, serverOfSeparation, type SeparationServer } from "./sonic-servers.js";
 import { hintsFor, sectionsAgainOf, wordsOfSong, type SectionsAgain } from "./analysis.js";
 import { callbackSecret } from "./stem-separation-settings.js";
 
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 const JOB_OPTIONS = { attempts: 3, backoff: { type: "exponential", delay: 30000 }, removeOnComplete: { count: 200 }, removeOnFail: { count: 200 } } as const;
-
-/** Why a user can't split a song's recordings, if they can't. */
-export type SeparationRefusal = "not-configured" | "not-granted";
 
 /** Where a server's webhooks come: this API's callback, naming a team's or an organisation's server (issue #300). */
 function callbackFor(base: string | null, server: Pick<SeparationServer, "id">): string | null {
@@ -39,45 +37,22 @@ export class StemSeparationService {
     private readonly prisma: PrismaService,
     private readonly access: AccessPolicyService,
     private readonly attachments: AttachmentsService,
+    private readonly sonic: SonicAccessService,
     @InjectQueue(STEM_SEPARATION_QUEUE) private readonly queue: Queue,
   ) {}
 
   /** Whether `viewer` may split this song's recordings, or why not. */
-  async refusal(viewer: Viewer, songVersionId: string): Promise<SeparationRefusal | null> {
+  async refusal(viewer: Viewer, songVersionId: string): Promise<SonicRefusal | null> {
     return (await this.check(viewer, songVersionId)).refusal;
   }
 
-  /** The server this song's recordings would be split on, and whether `viewer` may. */
-  private async check(viewer: Viewer, songVersionId: string): Promise<{ server: SeparationServer | null; refusal: SeparationRefusal | null }> {
+  /** The server this song's recordings would be split on, and whether `viewer` may: on the instance's, on songs they can edit or their team's. */
+  private async check(viewer: Viewer, songVersionId: string): Promise<{ server: SeparationServer | null; refusal: SonicRefusal | null }> {
     const song = await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     if (!song) throw new NotFoundException("Song version not found");
-    const server = await serverForSong(songVersionId);
-    if (!server) return { server, refusal: "not-configured" };
-    if (viewer.isGlobalAdmin) return { server, refusal: null };
-    const teamMember = song.ownerScope === "TEAM" && song.ownerTeamId ? Boolean(await this.access.teamRole(viewer.id, song.ownerTeamId)) : false;
-    // A team's or an organisation's own server: the song's team's members, with one of its owner's own roles
-    // that separates (issue #300) - none of the server's needed - or its owner's admins.
-    if (server.owner) {
-      if (!teamMember) return { server, refusal: "not-granted" };
-      if ((await this.ownRoles(viewer.id, server.owner)).canSeparateStems || (await this.ownerAdmin(viewer.id, server.owner))) return { server, refusal: null };
-      return { server, refusal: "not-granted" };
-    }
-    const { canSeparateStems } = await capabilitiesOf(this.prisma.client, viewer.id);
-    if (!canSeparateStems) return { server, refusal: "not-granted" };
-    if (teamMember || (await this.access.canEditContent(viewer, song))) return { server, refusal: null };
-    return { server, refusal: "not-granted" };
-  }
-
-  /** A team's or an organisation's own roles, for its own server: only those that separate count, as on the instance. */
-  private ownRoles(userId: string, owner: { kind: "team" | "organization"; id: string }) {
-    return ownCapabilities(this.prisma.client, userId, owner.kind === "team" ? { teamId: owner.id } : { organizationId: owner.id });
-  }
-
-  /** Whether they're an admin of a team's or an organisation's own server's owner: they run it, and give its roles. */
-  private async ownerAdmin(userId: string, owner: { kind: "team" | "organization"; id: string }): Promise<boolean> {
-    if (owner.kind === "team") return (await this.access.teamRole(userId, owner.id)) === "ADMIN";
-    const membership = await this.prisma.client.organizationMembership.findUnique({ where: { organizationId_userId: { organizationId: owner.id, userId } }, select: { role: true } });
-    return membership?.role === "ADMIN";
+    const { server, refusal, teamMember } = await this.sonic.check(viewer, song.ownerScope === "TEAM" ? song.ownerTeamId : null, "stems");
+    if (refusal || !server || server.owner || viewer.isGlobalAdmin || teamMember) return { server, refusal };
+    return { server, refusal: (await this.access.canEditContent(viewer, song)) ? null : "not-granted" };
   }
 
   async list(viewer: Viewer, songVersionId: string) {
@@ -123,17 +98,17 @@ export class StemSeparationService {
   /** Starts one: checked here, sent by the Worker. `callbackUrl`, where the Demucs API's webhooks come (this API). */
   async start(viewer: Viewer, songVersionId: string, attachmentId: string, parts: StemSeparationParts, callbackUrl: string | null, replace = false) {
     const { server, refusal } = await this.check(viewer, songVersionId);
-    if (refusal === "not-configured" || !server) throw new BadRequestException("Stem separation isn't set up yet: an admin sets it up in Admin > Stem separation");
+    if (refusal === "not-configured" || !server) throw new BadRequestException("Stem separation isn't set up, or is turned off: an admin sets it up in Admin > Songverse Sonic");
     if (refusal) throw new ForbiddenException("Splitting recordings into stems needs a role that allows it: an admin gives it");
     const source = await this.attachments.find(viewer, songVersionId, attachmentId);
     if (source.type !== "AUDIO") throw new BadRequestException("Only a recording can be split into stems");
     // The largest the viewer's roles allow, a role without its own counting as the server's limit: on the instance's,
-    // the server's roles and Admin > Stem separation's; on a team's or an organisation's, its own roles and its limit.
+    // the server's roles and Admin > Songverse Sonic's; on a team's or an organisation's, its own roles and its limit.
     // On a team's or an organisation's own server, its own roles' the same way, its monthly limit the default.
     const limit = viewer.isGlobalAdmin
       ? null
       : server.owner
-        ? monthlyLimitOf(await this.ownRoles(viewer.id, server.owner), server.monthlyLimit)
+        ? monthlyLimitOf(await this.sonic.ownRoles(viewer.id, server.owner), server.monthlyLimit)
         : monthlyLimitOf(await capabilitiesOf(this.prisma.client, viewer.id), server.monthlyLimit);
     if (limit !== null) {
       const used = await this.prisma.client.stemSeparation.count({ where: { requestedByUserId: viewer.id, sonicServerId: server.id, ownServer: Boolean(server.owner), status: { not: "FAILED" }, analysisOnly: false, createdAt: { gte: new Date(Date.now() - MONTH_MS) } } });
@@ -187,7 +162,7 @@ export class StemSeparationService {
       : null;
     if (!made) throw new BadRequestException("Only a separation's stems can be analysed again");
     const { server, refusal } = await this.check(viewer, songVersionId);
-    if (refusal === "not-configured" || !server) throw new BadRequestException("Stem separation isn't set up yet: an admin sets it up in Admin > Stem separation");
+    if (refusal === "not-configured" || !server) throw new BadRequestException("Stem separation isn't set up, or is turned off: an admin sets it up in Admin > Songverse Sonic");
     if (refusal) throw new ForbiddenException("Analysing recordings needs a role that allows splitting them into stems: an admin gives it");
     if (!canChange) throw new ForbiddenException("Only its uploader or the song's editors can change this file");
     const source = await this.prisma.client.attachment.findUnique({ where: { id: made.sourceAttachmentId }, select: { id: true, filename: true } });
@@ -229,6 +204,7 @@ export class StemSeparationService {
     // Sent again where it went the first time: its server must still be there.
     const server = await serverOfSeparation(separation);
     if (!server) throw new BadRequestException("The Sonic server it was sent to is no longer connected: start a new one");
+    if (!server.uses.stems) throw new BadRequestException("The Sonic server it was sent to is no longer used for stems: start a new one");
     await this.prisma.client.stemSeparation.update({ where: { id: separation.id }, data: { status: "QUEUED", error: null, jobId: null } });
     await this.queue.add("submit", { separationId: separation.id, callbackUrl: callbackFor(callbackUrl, server) } satisfies SubmitSeparationJob, JOB_OPTIONS);
   }

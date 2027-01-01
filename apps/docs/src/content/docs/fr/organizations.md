@@ -36,7 +36,7 @@ Les administrateurs d'une nouvelle organisation trouvent **Mettre en place votre
 2. **Créez vos équipes** (voir [Équipes](/fr/organizations/#équipes)) ;
 3. **Définissez leurs droits** : ses rôles propres, donnés à des personnes ou à des équipes entières (voir [Ses rôles propres](/fr/organizations/#ses-rôles-propres)) ;
 4. **Gardez vos fichiers dans votre propre stockage**, facultatif, là où ce serveur le permet (voir [Votre propre stockage](/fr/own-storage/)) ;
-5. **Faites tourner votre propre Songverse Sonic**, facultatif, là où ce serveur le permet (voir [Votre propre serveur de séparation](/fr/sonic/)).
+5. **Faites tourner votre propre Songverse Sonic**, facultatif, là où ce serveur le permet (voir [Votre propre serveur Songverse Sonic](/fr/sonic/)).
 
 La croix la range ; **Afficher la liste de démarrage**, sous **Détails**, la fait revenir. Dans [Oneverse Plan](/fr/plan/), les trois dernières se font dans Songverse, sur la page de l'organisation.
 
@@ -54,7 +54,7 @@ Ses administrateurs peuvent aussi :
 - choisir qui est **Administrateur** ou **Membre**, et **Retirer** quelqu'un - qui quitte aussi ses équipes (s'il est le seul administrateur de l'une d'elles, nommez d'abord quelqu'un d'autre) ;
 - **Retirer** une équipe : elle continue à part entière, avec ses membres et ses chants ;
 - créer des **liens d'invitation** : avec un rôle, une expiration et un nombre d'utilisations, comme ceux d'une équipe (voir [Équipes](/fr/teams/#créer-une-équipe-et-inviter)). Qui en ouvre un rejoint l'organisation, après s'être connecté ou avoir créé un compte - même sur un serveur où seules les personnes invitées peuvent s'inscrire ;
-- connecter son propre serveur Songverse Sonic dans **Séparation en pistes**, quand ce Songverse le permet : les chants de ses équipes y sont séparés en pistes, sauf si une équipe connecte le sien (voir [Votre propre serveur de séparation](/fr/sonic/)) ;
+- connecter son propre serveur Songverse Sonic dans **Songverse Sonic**, quand ce Songverse le permet : les enregistrements de ses équipes y sont séparés en pistes, et leurs PDF transformés en partitions, sauf si une équipe connecte le sien (voir [Votre propre serveur Songverse Sonic](/fr/sonic/)) ;
 - garder les fichiers des chants de ses équipes dans son propre bucket sous **Stockage propre**, quand ce Songverse le permet (voir [Son propre stockage](/fr/organizations/#son-propre-stockage)) ;
 - choisir sous **Images et vidéos** comment sont gardées celles que ses équipes ajoutent, dans la [médiathèque](/fr/media/), les déroulés et les présentations : en Full HD, en 4K ou à la taille envoyée, avec l'image et la vidéo les plus lourdes acceptées. Sans choix, celui du serveur s'applique ;
 - **Supprimer l'organisation** : ses équipes restent, à part entière (pas tant qu'elle utilise son propre stockage : arrêtez-le d'abord).
@@ -160,7 +160,8 @@ Ses administrateurs créent des rôles à elle sous **Rôles** sur sa page, avec
 
 - **Garder des fichiers dans son propre stockage**, avec un **Stockage (Mo)** facultatif : ce que chaque titulaire peut garder dans son bucket, sinon la valeur par défaut sous **Stockage propre** ;
 - **Importer des fichiers audio** et **Garder les originaux sans perte**, pour les chants de ses équipes gardés dans son propre stockage ;
-- **Séparer des enregistrements en pistes**, sur son propre serveur Songverse Sonic (voir [Votre propre serveur de séparation](/fr/sonic/)), avec ses propres **Séparations par personne sur 30 jours** ou, vide, celle du serveur ;
+- **Séparer des enregistrements en pistes**, sur son propre serveur Songverse Sonic (voir [Votre propre serveur Songverse Sonic](/fr/sonic/)), avec ses propres **Séparations par personne sur 30 jours** ou, vide, celle du serveur ;
+- **Créer des partitions à partir de PDF**, sur ce serveur aussi, à partir des PDF des chants qu'on peut modifier ;
 - gérer, avancer, orienter et administrer les écrans de ses équipes ;
 - **Gérer les déroulés de l'organisation** : créer ses déroulés, lui en donner ou les rendre à une équipe, les supprimer et choisir les équipes qui les modifient, comme ses administrateurs (voir [Le déroulé d'une organisation](/fr/sets/#le-déroulé-dune-organisation)).
 

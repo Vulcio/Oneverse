@@ -1,5 +1,5 @@
 import { prisma, type Prisma } from "@oneverse/db";
-import type { SaveSonicServerRequest } from "@oneverse/core";
+import type { SaveSonicServerRequest, SonicFeature } from "@oneverse/core";
 import { decryptSecret, encryptSecret } from "@oneverse/secret-crypto";
 import { randomBytes } from "node:crypto";
 import { checkOutsideUrl, OutsideAddressError, type OutsideAddressRules } from "../security/outside-address.js";
@@ -7,10 +7,10 @@ import { getEffectiveStemSeparationSettings, type EffectiveStemSeparationSetting
 
 /**
  * Songverse Sonic servers (issue #300): a team or an organisation may run
- * its own and connect it, when Admin > Stem separation allows it. A song's
- * recordings are split on its team's server, else its team's
- * organisation's, else the instance's; each separation keeps which, so its
- * status, its stems and its webhooks are asked of and checked against that
+ * its own and connect it, when Admin > Songverse Sonic allows it. A song's
+ * recordings are split, and its PDFs made into sheet music, on its team's
+ * server, else its team's organisation's, else the instance's - the first of
+ * them used for that (issue #1091); each job keeps which, so its status, its stems and its webhooks are asked of and checked against that
  * one. Resolved fresh on every use, as the instance's settings are.
  */
 
@@ -54,6 +54,7 @@ function fromRow(row: ServerRow, allowPrivate: boolean): SeparationServer {
     hqModel: row.hqModel ?? "htdemucs_ft",
     hqEnabled: row.hqEnabled,
     monthlyLimit: row.monthlyLimit,
+    uses: { stems: row.stemsEnabled, sheets: row.sheetsEnabled },
   };
 }
 
@@ -62,20 +63,22 @@ async function instanceServer(): Promise<SeparationServer | null> {
   return settings.apiUrl && settings.apiKey ? { ...settings, id: null, owner: null, guard: null } : null;
 }
 
-/** The server a song's recordings are split on: its team's, else its organisation's (when allowed), else the instance's; null for none. */
-export async function serverForSong(songVersionId: string): Promise<SeparationServer | null> {
-  const song = await prisma.songVersion.findUnique({ where: { id: songVersionId }, select: { ownerScope: true, ownerTeam: { select: { id: true, organizationId: true } } } });
-  const team = song?.ownerScope === "TEAM" ? song.ownerTeam : null;
-  if (team) {
-    const policy = await ownServersPolicy();
-    if (policy.allowed) {
-      const own =
-        (await prisma.sonicServer.findUnique({ where: { teamId: team.id }, include: WITH_OWNER })) ??
-        (team.organizationId ? await prisma.sonicServer.findUnique({ where: { organizationId: team.organizationId }, include: WITH_OWNER }) : null);
-      if (own) return fromRow(own, policy.allowPrivate);
+/** The server a team's songs - or, for null, those of no team - use for a feature: the team's, else its organisation's (when allowed), else the instance's, the first that's used for it; null for none. */
+export async function serverForTeam(teamId: string | null, feature: SonicFeature): Promise<SeparationServer | null> {
+  const policy = teamId ? await ownServersPolicy() : null;
+  if (teamId && policy?.allowed) {
+    const team = await prisma.team.findUnique({ where: { id: teamId }, select: { organizationId: true } });
+    const own = [
+      await prisma.sonicServer.findUnique({ where: { teamId }, include: WITH_OWNER }),
+      team?.organizationId ? await prisma.sonicServer.findUnique({ where: { organizationId: team.organizationId }, include: WITH_OWNER }) : null,
+    ];
+    for (const row of own) {
+      const server = row && fromRow(row, policy.allowPrivate);
+      if (server?.uses[feature]) return server;
     }
   }
-  return instanceServer();
+  const instance = await instanceServer();
+  return instance?.uses[feature] ? instance : null;
 }
 
 /** The server a separation went to; null when it was a team's or an organisation's that's since been removed (or the instance's, no longer set up). */
@@ -101,7 +104,7 @@ export async function sonicServerSummary(owner: SonicServerOwner) {
     allowed: policy.allowed,
     allowPrivate: policy.allowPrivate,
     server: row
-      ? { apiUrl: row.apiUrl, hasKey: true, fastModel: row.fastModel, hqModel: row.hqModel, hqEnabled: row.hqEnabled, monthlyLimit: row.monthlyLimit, updatedAt: row.updatedAt.toISOString() }
+      ? { apiUrl: row.apiUrl, hasKey: true, fastModel: row.fastModel, hqModel: row.hqModel, hqEnabled: row.hqEnabled, monthlyLimit: row.monthlyLimit, stemsEnabled: row.stemsEnabled, sheetsEnabled: row.sheetsEnabled, updatedAt: row.updatedAt.toISOString() }
       : null,
   };
 }
@@ -126,7 +129,7 @@ export async function saveSonicServer(owner: SonicServerOwner, input: SaveSonicS
   }
   if (input.apiKey) data.apiKeyEnc = encryptSecret(input.apiKey, passphrase);
   for (const key of ["fastModel", "hqModel", "monthlyLimit"] as const) if (input[key] !== undefined) data[key] = input[key];
-  if (input.hqEnabled != null) data.hqEnabled = input.hqEnabled;
+  for (const key of ["hqEnabled", "stemsEnabled", "sheetsEnabled"] as const) if (input[key] != null) data[key] = input[key];
   if (existing) {
     await prisma.sonicServer.update({ where: { id: existing.id }, data });
     return;

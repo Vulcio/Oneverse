@@ -189,7 +189,8 @@ export class StemSeparationProcessor extends WorkerHost {
       // Sections someone placed stay theirs; its recording deleted, nothing to listen to.
       if (!stem || (stem.cuePoints !== null && !stem.detected.includes("sections"))) continue;
       if (!(await this.prisma.client.attachment.count({ where: { id: separation.sourceAttachmentId } }))) continue;
-      if (!(await serverOfSeparation(separation))) continue;
+      // Its server gone, or no longer used for stems (issue #1091).
+      if (!(await serverOfSeparation(separation))?.uses.stems) continue;
       const again = await this.prisma.client.stemSeparation.create({
         data: {
           songVersionId: separation.songVersionId,

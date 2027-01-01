@@ -140,7 +140,7 @@ Chaque fichier ChordPro devient la grille de son chant, et le fichier est gardé
 
 <div data-audience="admin">
 
-Quand le serveur Songverse Sonic d'un chant a le convertisseur de partitions (voir [Votre propre serveur](/fr/sonic/#des-partitions-à-partir-de-pdf)), chaque PDF des **Fichiers** du chant a **Créer la partition**, pour qui peut modifier le chant et a [La partition](/fr/library/#la-partition). Il lit les notes, les paroles et les accords du PDF, en s'aidant de la grille du chant pour leur orthographe, et ajoute un fichier MusicXML avec ses endroits à vérifier. Vous pouvez quitter la page pendant ce temps : il faut de quelques secondes, pour un PDF fait par un logiciel de musique, à quelques minutes, pour un PDF scanné.
+Quand le serveur Songverse Sonic d'un chant a le convertisseur de partitions (voir [Votre propre serveur](/fr/sonic/#des-partitions-à-partir-de-pdf)), chaque PDF des **Fichiers** du chant a **Créer la partition**, pour qui peut modifier le chant, a [La partition](/fr/library/#la-partition) et un rôle qui permet d'en créer (voir [Songverse Sonic](/fr/admin/#songverse-sonic)). Il lit les notes, les paroles et les accords du PDF, en s'aidant de la grille du chant pour leur orthographe, et ajoute un fichier MusicXML avec ses endroits à vérifier. Vous pouvez quitter la page pendant ce temps : il faut de quelques secondes, pour un PDF fait par un logiciel de musique, à quelques minutes, pour un PDF scanné.
 
 Quand la conversion n'aboutit pas, la raison est donnée, avec **Réessayer**. Quand le convertisseur s'est amélioré depuis qu'une partition a été faite, **Convertir de nouveau** en fait une nouvelle à sa place. Une partition que vous avez corrigée ou marquée comme vérifiée est gardée, et la nouvelle est placée à côté.
 

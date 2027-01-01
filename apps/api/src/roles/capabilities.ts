@@ -10,6 +10,8 @@ import { requestMemo } from "../common/request-memo.js";
 export interface Capabilities {
   canReview: boolean;
   canSeparateStems: boolean;
+  /** Makes sheet music from songs' PDFs (issue #1091); splitting stems doesn't give it. */
+  canConvertSheets: boolean;
   /** Lossless audio uploads keep their original, as FLAC (issue #182). */
   canKeepLosslessAudio: boolean;
   /** Uploads audio files (issue #183): without it, only what's recorded in Songverse. */
@@ -30,7 +32,7 @@ export interface Capabilities {
   canUseOwnStorage: boolean;
   /** An organisation's own roles: keeps files in its own bucket (issue #206). */
   canStoreFiles: boolean;
-  /** Each separating role's monthly limit; null: the one set in Admin > Stem separation. See monthlyLimitOf. */
+  /** Each separating role's monthly limit; null: the one set in Admin > Songverse Sonic. See monthlyLimitOf. */
   stemSeparationMonthlyLimits: (number | null)[];
   /** Their own storage limit; null: the default one. */
   storageLimitMb: number | null;
@@ -44,6 +46,7 @@ type RoleRow = {
   id: string;
   canReview: boolean;
   canSeparateStems: boolean;
+  canConvertSheets: boolean;
   canKeepLosslessAudio: boolean;
   canUploadAudio: boolean;
   canOperateScreens: boolean;
@@ -63,6 +66,7 @@ const ROLE_FIELDS = {
   id: true,
   canReview: true,
   canSeparateStems: true,
+  canConvertSheets: true,
   canKeepLosslessAudio: true,
   canUploadAudio: true,
   canOperateScreens: true,
@@ -89,6 +93,7 @@ export function combineRoles(roles: RoleRow[]): Capabilities {
   return {
     canReview: roles.some((role) => role.canReview),
     canSeparateStems: separating.length > 0,
+    canConvertSheets: roles.some((role) => role.canConvertSheets),
     canKeepLosslessAudio: roles.some((role) => role.canKeepLosslessAudio),
     canUploadAudio: roles.some((role) => role.canUploadAudio),
     canOperateScreens: roles.some((role) => role.canOperateScreens),
@@ -134,7 +139,7 @@ export async function capabilitiesOf(prisma: PrismaClient, userId: string): Prom
  * What a user may do on one team's things - its sets, its screens (issue
  * #270): their roles everywhere, and those given them on that team or its
  * organisation. A role given there counts for what makes sense there only:
- * running screens, cueing and routing them, hosting its dates (managing them: see `screenManagerScope`). Storage, uploads, review and stem separation stay the
+ * running screens, cueing and routing them, hosting its dates (managing them: see `screenManagerScope`). Storage, uploads, review, stem separation and making sheet music stay the
  * roles given everywhere.
  */
 export async function capabilitiesIn(prisma: PrismaClient, userId: string, teamId: string | null): Promise<Capabilities> {

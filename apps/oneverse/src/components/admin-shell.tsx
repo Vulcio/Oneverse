@@ -44,7 +44,7 @@ const GROUPS: { id: "people" | "server" | "content" | "songverse" | "slides"; pa
     id: "songverse",
     pages: [
       { to: "/admin/instruments", label: "nav.adminInstruments", icon: Guitar },
-      { to: "/admin/stem-separation", label: "nav.adminStemSeparation", icon: AudioWaveform },
+      { to: "/admin/sonic", label: "nav.adminSonic", icon: AudioWaveform },
       { to: "/admin/catalogs", label: "nav.adminCatalogs", icon: FileStack },
       { to: "/admin/metadata", label: "nav.adminMetadata", icon: Disc3 },
     ],

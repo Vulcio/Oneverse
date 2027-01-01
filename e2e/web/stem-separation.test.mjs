@@ -1,12 +1,12 @@
 // Stem separation in the web app (issue #63), against a fake Demucs API
-// (e2e/lib/fake-demucs.mjs): Admin > Stem separation set up and its
+// (e2e/lib/fake-demucs.mjs): Admin > Songverse Sonic set up and its
 // connection tested; a user given the Stem separation role; on a song's Audio tab,
 // "Separate into stems", the quick stems arriving as a multitrack named by
 // its parts with its models and what the analysis found (issue #175), then
 // the finer ones in their place; a recording made into it listed apart;
 // separated again as 6 parts, replacing the first stems.
 import { chromium } from "playwright";
-import { API, ONEVERSE, WEB, api, call, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { API, ONEVERSE, SP, WEB, api, call, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { FAKE_DEMUCS_KEY, FAKE_DEMUCS_URL, startFakeDemucs, toneWav } from "../lib/fake-demucs.mjs";
 
 let page;
@@ -35,18 +35,31 @@ try {
     await page.context().clearCookies();
   });
 
-  await step("Admin > Stem separation: the server saved, its connection tested", async () => {
+  await step("Admin > Songverse Sonic: the server saved, its connection tested, each feature on its own (issue #1091)", async () => {
     await signIn(page, admin);
     await page.goto(`${ONEVERSE}/admin/stem-separation`);
-    await page.getByRole("heading", { name: "Stem separation" }).waitFor();
+    await page.getByRole("heading", { name: "Songverse Sonic" }).waitFor();
     await page.getByTestId("stem-source").getByText("Nothing configured").waitFor();
-    await page.getByLabel("API address").fill(FAKE_DEMUCS_URL);
+    // Typed before the page is live, it would be lost.
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Server address").fill(FAKE_DEMUCS_URL);
     await page.getByLabel("API key").fill(FAKE_DEMUCS_KEY);
     await page.getByTestId("stem-save").click();
     await page.getByTestId("stem-source").getByText("saved in the database").waitFor();
     if ((await page.getByLabel("API key").inputValue()) !== "") throw new Error("the key shown back");
     await page.getByTestId("stem-test").click();
     await page.getByTestId("stem-test-result").getByText("htdemucs_6s").waitFor();
+    // Where it was before it did more than stems.
+    if (new URL(page.url()).pathname !== "/admin/sonic") throw new Error(page.url());
+    await page.getByTestId("sonic-stems").getByText("Ready", { exact: true }).waitFor();
+    await page.getByTestId("sonic-analysis").getByText("Ready", { exact: true }).waitFor();
+    await page.getByTestId("sonic-sheets").getByText("Not on this server", { exact: true }).waitFor();
+    await page.screenshot({ path: `${SP}/admin-sonic.png`, fullPage: true });
+    await page.getByTestId("sonic-sheets-enabled").uncheck();
+    await page.getByTestId("stem-save").click();
+    await page.getByTestId("sonic-sheets").getByText("Off", { exact: true }).waitFor();
+    const saved = await api(admin, "GET", "/admin/stem-separation");
+    if (saved.sheetsEnabled || !saved.stemsEnabled) throw new Error(JSON.stringify(saved));
   });
 
   await step("Admin > Users: the Stem separation role given to them (issue #160)", async () => {

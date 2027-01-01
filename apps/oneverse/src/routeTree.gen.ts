@@ -43,6 +43,7 @@ import { Route as ProtectedAdminPluginsRouteImport } from './routes/_protected/a
 import { Route as ProtectedAdminRolesRouteImport } from './routes/_protected/admin/roles'
 import { Route as ProtectedAdminSecurityRouteImport } from './routes/_protected/admin/security'
 import { Route as ProtectedAdminServerRouteImport } from './routes/_protected/admin/server'
+import { Route as ProtectedAdminSonicRouteImport } from './routes/_protected/admin/sonic'
 import { Route as ProtectedAdminStemSeparationRouteImport } from './routes/_protected/admin/stem-separation'
 import { Route as ProtectedAdminStorageRouteImport } from './routes/_protected/admin/storage'
 import { Route as ProtectedAdminTeamsRouteImport } from './routes/_protected/admin/teams'
@@ -231,6 +232,11 @@ const ProtectedAdminServerRoute = ProtectedAdminServerRouteImport.update({
   path: '/server',
   getParentRoute: () => ProtectedAdminRoute,
 } as any)
+const ProtectedAdminSonicRoute = ProtectedAdminSonicRouteImport.update({
+  id: '/sonic',
+  path: '/sonic',
+  getParentRoute: () => ProtectedAdminRoute,
+} as any)
 const ProtectedAdminStemSeparationRoute =
   ProtectedAdminStemSeparationRouteImport.update({
     id: '/stem-separation',
@@ -323,6 +329,7 @@ export interface FileRoutesByFullPath {
   '/admin/roles': typeof ProtectedAdminRolesRoute
   '/admin/security': typeof ProtectedAdminSecurityRoute
   '/admin/server': typeof ProtectedAdminServerRoute
+  '/admin/sonic': typeof ProtectedAdminSonicRoute
   '/admin/stem-separation': typeof ProtectedAdminStemSeparationRoute
   '/admin/storage': typeof ProtectedAdminStorageRoute
   '/admin/teams': typeof ProtectedAdminTeamsRoute
@@ -368,6 +375,7 @@ export interface FileRoutesByTo {
   '/admin/roles': typeof ProtectedAdminRolesRoute
   '/admin/security': typeof ProtectedAdminSecurityRoute
   '/admin/server': typeof ProtectedAdminServerRoute
+  '/admin/sonic': typeof ProtectedAdminSonicRoute
   '/admin/stem-separation': typeof ProtectedAdminStemSeparationRoute
   '/admin/storage': typeof ProtectedAdminStorageRoute
   '/admin/teams': typeof ProtectedAdminTeamsRoute
@@ -416,6 +424,7 @@ export interface FileRoutesById {
   '/_protected/admin/roles': typeof ProtectedAdminRolesRoute
   '/_protected/admin/security': typeof ProtectedAdminSecurityRoute
   '/_protected/admin/server': typeof ProtectedAdminServerRoute
+  '/_protected/admin/sonic': typeof ProtectedAdminSonicRoute
   '/_protected/admin/stem-separation': typeof ProtectedAdminStemSeparationRoute
   '/_protected/admin/storage': typeof ProtectedAdminStorageRoute
   '/_protected/admin/teams': typeof ProtectedAdminTeamsRoute
@@ -464,6 +473,7 @@ export interface FileRouteTypes {
     | '/admin/roles'
     | '/admin/security'
     | '/admin/server'
+    | '/admin/sonic'
     | '/admin/stem-separation'
     | '/admin/storage'
     | '/admin/teams'
@@ -509,6 +519,7 @@ export interface FileRouteTypes {
     | '/admin/roles'
     | '/admin/security'
     | '/admin/server'
+    | '/admin/sonic'
     | '/admin/stem-separation'
     | '/admin/storage'
     | '/admin/teams'
@@ -556,6 +567,7 @@ export interface FileRouteTypes {
     | '/_protected/admin/roles'
     | '/_protected/admin/security'
     | '/_protected/admin/server'
+    | '/_protected/admin/sonic'
     | '/_protected/admin/stem-separation'
     | '/_protected/admin/storage'
     | '/_protected/admin/teams'
@@ -822,6 +834,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedAdminServerRouteImport
       parentRoute: typeof ProtectedAdminRoute
     }
+    '/_protected/admin/sonic': {
+      id: '/_protected/admin/sonic'
+      path: '/sonic'
+      fullPath: '/admin/sonic'
+      preLoaderRoute: typeof ProtectedAdminSonicRouteImport
+      parentRoute: typeof ProtectedAdminRoute
+    }
     '/_protected/admin/stem-separation': {
       id: '/_protected/admin/stem-separation'
       path: '/stem-separation'
@@ -921,6 +940,7 @@ interface ProtectedAdminRouteChildren {
   ProtectedAdminRolesRoute: typeof ProtectedAdminRolesRoute
   ProtectedAdminSecurityRoute: typeof ProtectedAdminSecurityRoute
   ProtectedAdminServerRoute: typeof ProtectedAdminServerRoute
+  ProtectedAdminSonicRoute: typeof ProtectedAdminSonicRoute
   ProtectedAdminStemSeparationRoute: typeof ProtectedAdminStemSeparationRoute
   ProtectedAdminStorageRoute: typeof ProtectedAdminStorageRoute
   ProtectedAdminTeamsRoute: typeof ProtectedAdminTeamsRoute
@@ -947,6 +967,7 @@ const ProtectedAdminRouteChildren: ProtectedAdminRouteChildren = {
   ProtectedAdminRolesRoute: ProtectedAdminRolesRoute,
   ProtectedAdminSecurityRoute: ProtectedAdminSecurityRoute,
   ProtectedAdminServerRoute: ProtectedAdminServerRoute,
+  ProtectedAdminSonicRoute: ProtectedAdminSonicRoute,
   ProtectedAdminStemSeparationRoute: ProtectedAdminStemSeparationRoute,
   ProtectedAdminStorageRoute: ProtectedAdminStorageRoute,
   ProtectedAdminTeamsRoute: ProtectedAdminTeamsRoute,

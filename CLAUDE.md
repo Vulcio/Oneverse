@@ -57,6 +57,9 @@ split stems, a storage tier, later plugins' permissions - comes from roles
 is a field on `Role`, read through `capabilitiesOf`, never a column on
 `User` or `Team`. A team's songs' files count against the team's storage
 pool (`StorageQuotaService.assertCanStore` with the song).
+Each thing a Songverse Sonic server does is a feature (`SONIC_FEATURES` in core, issue #1091) with a right of its own
+(`canSeparateStems`, `canConvertSheets`), its own switch on each server and its own card in Admin > Songverse Sonic; who
+may use which server is `SonicAccessService.check()` (`apps/api/src/stem-separation/`): a new feature goes there.
 Uploading audio files is a role's too (`canUploadAudio`, issue #183): people
 who sign up can't, except what they record in Songverse. The e2e harness's
 `user()` gives the built-in `AUDIO_UPLOADS` role; a suite that sets a user's

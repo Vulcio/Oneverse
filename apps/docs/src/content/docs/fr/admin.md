@@ -32,7 +32,7 @@ Ses pages sont sur le côté, ou dans la liste en haut sur un téléphone, regro
 - **Personnes** - les utilisateurs, les équipes, les organisations et les rôles ;
 - **Serveur** - ce qui compte pour toutes les applications : la connexion, la sécurité, les notifications, le stockage, les sauvegardes… ;
 - **Contenu partagé** - les Bibles ;
-- **Songverse** - les instruments, la séparation en pistes, les catalogues et les métadonnées, avec la **Relecture**, qui s'ouvre dans Songverse ;
+- **Songverse** - les instruments, Songverse Sonic, les catalogues et les métadonnées, avec la **Relecture**, qui s'ouvre dans Songverse ;
 - **Slides** - les images libres.
 
 Les administrateurs globaux voient et modifient le catalogue global, et les chants qui y sont envoyés en relecture. Les chants personnels et ceux des équipes restent à leurs propriétaires : un administrateur global n'en voit un que comme n'importe qui (partagé avec lui, ou dans une de ses équipes ou déroulés), dans les déroulés comme par son lien.
@@ -54,8 +54,6 @@ Pour inviter quelqu'un, saisissez son adresse dans **E-mail à inviter** et choi
 ### Authentification
 
 Comment Songverse envoie ses e-mails (vérification, réinitialisation du mot de passe, invitations, et notifications si elles sont activées), et si la **connexion avec Google** est proposée. **Envoyer avec** choisit [Resend](https://resend.com) (sa clé API) ou un **Serveur SMTP** - celui de votre hébergeur de messagerie, ou d'un service d'envoi comme Amazon SES, Postmark, Mailgun ou Brevo : son **Hôte SMTP**, son **Port**, **TLS dès la connexion (port 465)** (désactivé, la connexion passe en TLS quand le serveur le propose, en général sur le port 587), le **Nom d'utilisateur** et le **Mot de passe** (gardé chiffré, plus jamais affiché). L'**Adresse d'expédition** sert aux deux. Tant que le fournisseur n'a pas ce qu'il lui faut, aucun e-mail n'est envoyé - ils sont seulement écrits dans le journal de l'API, et la carte le dit. **Envoyer un courriel de test** en envoie un à votre propre adresse, ou montre pourquoi le fournisseur l'a refusé. Les réglages enregistrés ici prennent effet tout de suite ; **Revenir aux variables d'environnement** retourne à la configuration du serveur.
-
-Il est facultatif : les équipes et les organisations peuvent avoir le leur. **Les équipes et les organisations peuvent connecter leur propre serveur Songverse Sonic** permet à leurs admins d'en connecter un sur leur page (voir [Votre propre serveur de séparation](/fr/sonic/)) ; leurs chants y sont alors séparés par leurs membres, dans la limite qu'ils fixent, sans rôle. **Aussi sur des adresses privées ou locales** autorise les adresses du réseau de ce serveur (`http://192.168.1.20:8000`) ; sinon, une adresse doit être publique et commencer par https://. **Connectés** liste les serveurs connectés, à qui ils sont et combien de séparations chacun a faites.
 
 ### Sécurité
 
@@ -104,7 +102,8 @@ Sous le titre de la page, elle indique où se trouve [Oneverse Plan](/fr/plan/),
 Le seul endroit qui dit ce que chacun peut faire au-delà de ses chants et de ceux de ses équipes. Un rôle peut permettre de :
 
 - **Relire les propositions** - la file du catalogue global (voir [Relecteurs](/fr/admin/#relecteurs)) ;
-- **Séparer des enregistrements en pistes**, avec ses propres **Séparations par personne sur 30 jours** ou, laissé vide, celle de **Séparation en pistes** ;
+- **Séparer des enregistrements en pistes**, avec ses propres **Séparations par personne sur 30 jours** ou, laissé vide, celle de **Songverse Sonic** ;
+- **Créer des partitions à partir de PDF**, à partir des PDF des chants qu'elles peuvent modifier (voir [Créer une partition à partir d'un PDF](/fr/songbooks/#créer-une-partition-à-partir-dun-pdf)) ;
 - **Importer des fichiers audio** - des enregistrements et des pistes. Les personnes qui s'inscrivent ne l'ont pas, mais peuvent toujours enregistrer dans Songverse ; le rôle intégré **Audio uploads** le permet, et a été donné à tous ceux qui avaient un compte quand il est apparu ;
 - **Garder les originaux sans perte** - un WAV, FLAC ou AIFF importé garde son original, en FLAC (un WAV à sa fréquence d'échantillonnage et sa résolution), à côté de la copie Opus qui est jouée ; sans cela, seule la copie Opus est gardée (voir [Fichiers audio](/fr/library/#les-fichiers-audio-et-leurs-originaux)) ;
 - **Gérer les écrans** - contrôler ce qui est présenté sur les écrans de tout déroulé que l'on peut ouvrir, à côté de son responsable, et se réserver ce contrôle (voir [L'opérateur média](/fr/screens/#lopérateur-média)) ;
@@ -118,7 +117,7 @@ Le seul endroit qui dit ce que chacun peut faire au-delà de ses chants et de ce
 
 **Les équipes peuvent le donner** permet aux administrateurs d'une équipe ou d'une organisation de donner le rôle à leurs propres membres, dans leur équipe ou organisation seulement (voir [Équipes](/fr/teams/#rôles-dans-léquipe)). Donné ainsi, il leur permet d'y gérer les écrans, de les avancer, de les orienter ou de les administrer, rien d'autre : stockage, envois audio, pistes et relecture restent ce que vous donnez ici. Décochez-le et les rôles donnés par les équipes ne comptent plus.
 
-**Reviewer** (relecteur), **Stem separation** (séparation en pistes), **Audio uploads** (import audio) et **Media operator** (opérateur média, qui gère les écrans et que les équipes peuvent donner) sont intégrés, avec ces noms, que vous pouvez changer : ils se modifient mais ne se suppriment pas. **Nouveau rôle** ajoute les vôtres, comme « Stockage 10 Go ». Donnez les rôles aux personnes dans **Utilisateurs** et aux équipes dans **Équipes**. On peut faire ce que permet l'un de ses rôles - les siens et ceux de ses équipes - et la plus grande limite l'emporte ; sans palier de stockage, les valeurs par défaut de **Stockage** s'appliquent. Les administrateurs globaux peuvent tout faire. Les changements s'appliquent tout de suite.
+**Reviewer** (relecteur), **Stem separation** (séparation en pistes), **Sheet music from PDFs** (partitions à partir de PDF), **Audio uploads** (import audio) et **Media operator** (opérateur média, qui gère les écrans et que les équipes peuvent donner) sont intégrés, avec ces noms, que vous pouvez changer : ils se modifient mais ne se suppriment pas. **Nouveau rôle** ajoute les vôtres, comme « Stockage 10 Go ». Donnez les rôles aux personnes dans **Utilisateurs** et aux équipes dans **Équipes**. On peut faire ce que permet l'un de ses rôles - les siens et ceux de ses équipes - et la plus grande limite l'emporte ; sans palier de stockage, les valeurs par défaut de **Stockage** s'appliquent. Les administrateurs globaux peuvent tout faire. Les changements s'appliquent tout de suite.
 
 Les équipes et les organisations créent aussi des rôles propres, sur leur page, avec le même éditeur : pour leur propre bucket, leur propre serveur Sonic et leurs écrans, valables seulement chez elles (voir [Ses rôles propres](/fr/organizations/#ses-rôles-propres)). Ils ne sont pas listés ici et ne se donnent pas ici.
 
@@ -152,11 +151,22 @@ Sous **Quand, et combien de temps elles sont gardées** : **Sauvegarder chaque n
 
 Les copies de la base sont chiffrées avec la `SETTINGS_ENCRYPTION_KEY` du serveur, qui n'est pas dans la sauvegarde : gardez-la dans votre gestionnaire de mots de passe avec les clés du bucket de sauvegarde. La restauration a besoin des deux, et se fait sur le serveur, par la personne qui l'administre : voir « Restoring from a backup » dans Deploy.md, dans le dépôt. Les copies que chacun fera de ses propres chants sont une autre fonction, encore à venir.
 
-### Séparation en pistes
+### Songverse Sonic
 
-Le serveur de ce Songverse pour séparer les enregistrements en pistes (un serveur Songverse Sonic, voir [Séparer un enregistrement en pistes](/fr/library/#séparer-un-enregistrement-en-pistes)) : son **Adresse de l'API** et sa **Clé d'API** (laisser la clé vide pour garder l'actuelle), le **Modèle de la passe rapide** (htdemucs ; demander 6 pistes utilise htdemucs_6s), **Puis une passe plus fine** et son modèle (htdemucs_ft), qui remplace les pistes rapides quand le serveur a le temps (pas pour 6 pistes : htdemucs_ft sépare en 4), et les **Séparations par personne sur 30 jours** (vide : pas de limite). **Tester la connexion** vérifie l'adresse et la clé et liste les modèles du serveur. Le serveur doit pouvoir joindre l'API en retour pour dire quand les pistes sont prêtes ; sinon Songverse vérifie toutes les 2 minutes.
+Le serveur [Songverse Sonic](/fr/sonic/) de ce Songverse, qui sépare les enregistrements en pistes, les analyse, et crée des partitions à partir de PDF. Chacune de ses fonctions a son cadre, s'active séparément et s'attribue séparément.
 
-**Qui peut l'utiliser** : qui a un rôle qui le permet - le rôle intégré **Stem separation**, ou l'un des vôtres - donné à la personne ou à son équipe (voir [Rôles](/fr/admin/#rôles)) ; elle peut séparer les enregistrements des chants qu'elle peut modifier et de ceux de son équipe. Les administrateurs globaux le peuvent toujours. **Revenir aux variables d'environnement** retourne à la configuration du serveur.
+- **Serveur** : son **Adresse du serveur** et sa **Clé d'API** (laisser la clé vide pour garder l'actuelle). **Tester la connexion** les vérifie, et liste les modèles du serveur et son convertisseur. Le serveur doit pouvoir joindre l'API en retour pour dire quand les pistes sont prêtes ; sinon Songverse vérifie toutes les 2 minutes.
+- **Séparation en pistes** (voir [Séparer un enregistrement en pistes](/fr/library/#séparer-un-enregistrement-en-pistes)) : **Utiliser ce serveur pour séparer les enregistrements en pistes**, le **Modèle de la passe rapide** (htdemucs ; demander 6 pistes utilise htdemucs_6s), **Puis une passe plus fine** et son modèle (htdemucs_ft), qui remplace les pistes rapides quand le serveur a le temps (pas pour 6 pistes : htdemucs_ft sépare en 4), et les **Séparations par personne sur 30 jours** (vide : pas de limite).
+- **Analyse musicale** : le tempo, les temps et les mesures, la tonalité et les sections trouvés dans un enregistrement. Elle accompagne chaque séparation, pour qui peut séparer l'enregistrement.
+- **Partitions à partir de PDF** (voir [Créer une partition à partir d'un PDF](/fr/songbooks/#créer-une-partition-à-partir-dun-pdf)) : **Utiliser ce serveur pour créer des partitions à partir de PDF**. Le serveur a besoin de son convertisseur (voir [Des partitions à partir de PDF](/fr/sonic/#des-partitions-à-partir-de-pdf)).
+
+À l'ouverture, la page demande au serveur ce qu'il a : chaque cadre indique **Prêt**, **Absent de ce serveur**, ou **Désactivé** quand vous l'avez désactivé ici.
+
+**Qui peut l'utiliser** se règle pour chacune, dans [Rôles](/fr/admin/#rôles) : **Séparer des enregistrements en pistes**, sur les chants qu'on peut modifier et ceux de son équipe, et **Créer des partitions à partir de PDF**, sur les chants qu'on peut modifier. L'un ne donne pas l'autre. Les rôles intégrés **Stem separation** et **Sheet music from PDFs** en permettent chacun une ; donnez-les à des personnes ou à des équipes. Les administrateurs globaux le peuvent toujours. Les partitions elles-mêmes sont réservées aux admins tant qu'elles ne sont pas ouvertes dans [Fonctionnalités](/fr/admin/#fonctionnalités).
+
+Il est facultatif : les équipes et les organisations peuvent avoir le leur. **Les équipes et les organisations peuvent connecter leur propre serveur Songverse Sonic** permet à leurs admins d'en connecter un sur leur page et de choisir à quoi il sert (voir [Votre propre serveur Songverse Sonic](/fr/sonic/)) ; leurs chants l'utilisent alors, pour leurs admins et les membres à qui ils donnent l'un de leurs rôles propres qui le permet. **Aussi sur des adresses privées ou locales** autorise les adresses du réseau de ce serveur (`http://192.168.1.20:8000`) ; sinon, une adresse doit être publique et commencer par https://. **Connectés** liste les serveurs connectés, à qui ils sont et combien de séparations chacun a faites.
+
+**Revenir aux variables d'environnement** retourne à la configuration du serveur.
 
 ### Catalogues
 

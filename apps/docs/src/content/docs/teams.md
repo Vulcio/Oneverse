@@ -261,15 +261,15 @@ On a server with organisations, a team can be part of one - its church or club: 
 
 A team's admins give it a **Colour**, a picture and a description on its page in Plan (in Oneverse on a server without Plan), in **Colour and picture**: the picture (**Add a picture**, cropped square) or the team's initials on its colour show beside its name in the sidebar and in lists, for everyone who sees it. **From its name** picks a colour from the team's name.
 
-## Stem separation server
+## Songverse Sonic server
 
-When this Songverse allows it, a team's admins can connect the team's own Songverse Sonic server under **Stem separation** on its page: the team's songs are then split into stems there, by its admins and the members given one of its roles that splits recordings. See [Your own stem separation server](/sonic/).
+When this Songverse allows it, a team's admins can connect the team's own Songverse Sonic server under **Songverse Sonic** on its page: the team's recordings are then split into stems there, and its PDFs made into sheet music, by its admins and the members given one of its roles that allows it. See [Your own Songverse Sonic server](/sonic/).
 
 ## Roles on the team
 
 Under **Roles**, the team's admins give its members the roles Admin lets teams give, on this team only. The built-in **Media operator** runs the screens of the team's sets - presenting, the timer, messages, layers - without editing the sets (see [The media operator](/screens/#the-media-operator)). Tick a role under a member's name to give it, untick it to take it back. An organisation's admins do the same on its page for all its teams.
 
-The team's admins also make roles of its own there, with **New role**: the same editor as [Admin > Roles](/admin/#roles), with only what's the team's to allow - **Split recordings into stems** on its own Songverse Sonic server (with its own **Separations per person in 30 days**, else the server's), and running, moving on, routing and managing its sets' screens. They count only on this team. Only its admins and the members given one that splits recordings use its own Sonic server (see [Your own stem separation server](/sonic/#which-server-a-song-uses)).
+The team's admins also make roles of its own there, with **New role**: the same editor as [Admin > Roles](/admin/#roles), with only what's the team's to allow - **Split recordings into stems** on its own Songverse Sonic server (with its own **Separations per person in 30 days**, else the server's), **Make sheet music from PDFs** there, and running, moving on, routing and managing its sets' screens. They count only on this team. Only its admins and the members given one that allows it use its own Sonic server (see [Your own Songverse Sonic server](/sonic/#which-server-a-song-uses)).
 
 ## Bible
 

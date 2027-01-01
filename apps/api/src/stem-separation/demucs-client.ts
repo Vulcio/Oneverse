@@ -157,6 +157,12 @@ export async function demucsHealth(settings: Configured): Promise<Record<string,
   return health;
 }
 
+/** Whether a server's health says it names the chords it hears (API 1.7, turned on by its own admin); null when it doesn't say. */
+export function hearsChords(health: Record<string, unknown>): boolean | null {
+  const analysis = health.analysis as { enabled?: unknown; chords?: unknown } | undefined;
+  return analysis && "chords" in analysis ? Boolean(analysis.enabled && analysis.chords) : null;
+}
+
 /** Whether a server's health says it analyses a recording again from hints (API 1.11, issue #452). */
 export function takesHints(health: Record<string, unknown>): boolean {
   const analysis = health.analysis as { analysis_only?: unknown; hints?: unknown } | undefined;

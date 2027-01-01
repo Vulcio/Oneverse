@@ -32,7 +32,7 @@ Its pages are down the side, or in the list at the top on a phone, grouped by wh
 - **People** - users, teams, organisations and roles;
 - **Server** - what counts for every app: signing in, security, notifications, storage, backups…;
 - **Shared content** - the Bibles;
-- **Songverse** - instruments, stem separation, catalogs and metadata, with **Review**, which opens in Songverse;
+- **Songverse** - instruments, Songverse Sonic, catalogs and metadata, with **Review**, which opens in Songverse;
 - **Slides** - free pictures.
 
 Global admins see and change the global catalogue, and songs sent to it for review. People's own songs and their teams' stay theirs: a global admin sees one only as anyone else would (shared with them, or in a team or set of theirs), in lists and by its link alike.
@@ -78,7 +78,8 @@ Below the page's title, it says where [Oneverse Plan](/plan/) is, when it's depl
 The one place that says what people may do beyond their own and their teams' songs. A role can allow:
 
 - **Review submissions** - the global catalogue's queue (see [Reviewers](/admin/#reviewers));
-- **Split recordings into stems**, with its own **Separations per person in 30 days** or, left empty, the one in **Stem separation**;
+- **Split recordings into stems**, with its own **Separations per person in 30 days** or, left empty, the one in **Songverse Sonic**;
+- **Make sheet music from PDFs**, from the PDFs of the songs they can edit (see [Making sheet music from a PDF](/songbooks/#making-sheet-music-from-a-pdf));
 - **Upload audio files** - recordings and stems. People who sign up don't have it, but can still record in Songverse; the built-in **Audio uploads** role allows it, and was given to everyone who had an account when it came in;
 - **Keep lossless originals** - a WAV, FLAC or AIFF they upload keeps its original, as FLAC (a WAV at its own sample rate and bit depth), beside the Opus copy that's played; without it, only the Opus copy is kept (see [Audio files](/library/#audio-files-and-their-originals));
 - **Run the screens** - control what's presented on the screens of any set they can open, beside its leader, and lock that control to themselves (see [The media operator](/screens/#the-media-operator));
@@ -92,7 +93,7 @@ The one place that says what people may do beyond their own and their teams' son
 
 **Teams can give it** lets a team's or an organisation's admins give the role to their own members, on their team or organisation only (see [Teams](/teams/#roles-on-the-team)). Given that way, it lets them run the screens, move them on, route them or manage them, there and nothing else: storage, uploads, stems and review stay what you give here. Untick it and the roles teams gave stop counting.
 
-**Reviewer**, **Stem separation**, **Audio uploads** and **Media operator** (runs the screens; teams can give it) are built in: they can be edited but not deleted. **New role** adds your own, such as "Storage 10 GB". Give roles to people in **Users** and to teams in **Teams**. Someone can do what any of their roles allows - their own and their teams' - and the largest limit wins; without a storage tier, the defaults in **Storage** apply. Global admins can do everything. Changes take effect straight away.
+**Reviewer**, **Stem separation**, **Sheet music from PDFs**, **Audio uploads** and **Media operator** (runs the screens; teams can give it) are built in: they can be edited but not deleted. **New role** adds your own, such as "Storage 10 GB". Give roles to people in **Users** and to teams in **Teams**. Someone can do what any of their roles allows - their own and their teams' - and the largest limit wins; without a storage tier, the defaults in **Storage** apply. Global admins can do everything. Changes take effect straight away.
 
 Teams and organisations also make roles of their own, on their pages, with the same editor: for their own bucket, their own Sonic server and their screens, counting only there (see [Its own roles](/organizations/#its-own-roles)). They aren't listed here, and can't be given here.
 
@@ -103,8 +104,6 @@ The instruments people can pick as what they play (see [Roles](/account/#what-yo
 ### Auth
 
 How Songverse sends email (verification, password reset, invitations, and notifications if they're on), and whether **Google sign-in** is offered. **Send with** picks [Resend](https://resend.com) (its API key) or an **SMTP server** - your mail host's, or a sending service's such as Amazon SES, Postmark, Mailgun or Brevo: its **SMTP host**, **Port**, **TLS from the start (port 465)** (off, the connection switches to TLS when the server offers it, usually on port 587), **User name** and **Password** (kept encrypted, never shown again). The **From address** is used by both. Until the provider has what it needs, no email is sent - it's only written to the API's log, and the card says so. **Send a test email** sends one to your own address, or shows why the provider refused it. Settings saved here take effect immediately; **Revert to environment variables** goes back to the server's configuration.
-
-It's optional: teams and organisations can run their own. **Teams and organisations may connect their own Songverse Sonic server** lets their admins connect one on their page (see [Your own stem separation server](/sonic/)); their songs are then split there by their members, within the limit they set, with no role needed. **On private or local addresses too** allows addresses on this server's network (`http://192.168.1.20:8000`); otherwise an address must be public and start with https://. **Connected** lists the servers connected, whose they are and how many separations each has done.
 
 ### Security
 
@@ -152,11 +151,22 @@ Under **When, and how long they're kept**: **Back up every night** (on once ther
 
 The database copies are encrypted with the server's `SETTINGS_ENCRYPTION_KEY`, which isn't in the backup: keep it in your password manager with the backup bucket's keys. Restoring needs both, and is done on the server, by the person who runs it: see "Restoring from a backup" in Deploy.md in the repository. People's own copies of their songs are another feature, still to come.
 
-### Stem separation
+### Songverse Sonic
 
-This Songverse's own server for splitting recordings into stems (a Songverse Sonic server, see [Separating a recording into stems](/library/#separating-a-recording-into-stems)): its **API address** and **API key** (leave the key blank to keep the current one), the **Quick pass model** (htdemucs; asking for 6 parts uses htdemucs_6s), **Then a finer pass** and its model (htdemucs_ft), which replaces the quick stems when the server has time (not for 6 parts: htdemucs_ft splits into 4), and the **Separations per person in 30 days** (empty: no limit). **Test connection** checks the address and key and lists the server's models. The server must be able to reach the API back to say when stems are ready; otherwise Songverse checks every 2 minutes.
+This Songverse's own [Songverse Sonic](/sonic/) server, which splits recordings into stems, analyses them, and makes sheet music from PDFs. Each thing it does has its own card, turned on by itself and given to people by itself.
 
-**Who can use it**: whoever has a role that allows it - the built-in **Stem separation** role, or one of yours - given to them or to their team (see [Roles](/admin/#roles)); they can split the recordings of the songs they can edit and of their team's songs. Global admins always can. **Revert to environment variables** goes back to the server's configuration.
+- **Server**: its **Server address** and **API key** (leave the key blank to keep the current one). **Test connection** checks them, and lists the server's models and its converter. The server must be able to reach the API back to say when stems are ready; otherwise Songverse checks every 2 minutes.
+- **Stem separation** (see [Separating a recording into stems](/library/#separating-a-recording-into-stems)): **Use this server to split recordings into stems**, the **Quick pass model** (htdemucs; asking for 6 parts uses htdemucs_6s), **Then a finer pass** and its model (htdemucs_ft), which replaces the quick stems when the server has time (not for 6 parts: htdemucs_ft splits into 4), and the **Separations per person in 30 days** (empty: no limit).
+- **Music analysis**: the tempo, beats and bars, key and sections found in a recording. It comes with each separation, for whoever can split it.
+- **Sheet music from PDFs** (see [Making sheet music from a PDF](/songbooks/#making-sheet-music-from-a-pdf)): **Use this server to make sheet music from PDFs**. The server needs its converter (see [Sheet music from PDFs](/sonic/#sheet-music-from-pdfs)).
+
+When the page opens, it asks the server what it has: each card says **Ready**, **Not on this server**, or **Off** when you turned it off here.
+
+**Who can use it** is set for each, in [Roles](/admin/#roles): **Split recordings into stems**, on the songs they can edit and their team's, and **Make sheet music from PDFs**, on the songs they can edit. Neither gives the other. The built-in **Stem separation** and **Sheet music from PDFs** roles each allow one; give them to people or to teams. Global admins always can. Sheet music itself is for admins only until it's opened in [Features](/admin/#features).
+
+It's optional: teams and organisations can run their own. **Teams and organisations may connect their own Songverse Sonic server** lets their admins connect one on their page and choose what it's used for (see [Your own Songverse Sonic server](/sonic/)); their songs then use it, for their admins and the members given one of their own roles that allows it. **On private or local addresses too** allows addresses on this server's network (`http://192.168.1.20:8000`); otherwise an address must be public and start with https://. **Connected** lists the servers connected, whose they are and how many separations each has done.
+
+**Revert to environment variables** goes back to the server's configuration.
 
 ### Catalogs
 

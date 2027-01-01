@@ -59,6 +59,9 @@ export interface StemSeparationSummary {
   /** Teams and organisations may connect their own Sonic servers, and on private or local addresses. */
   ownServers: boolean;
   ownServersPrivate: boolean;
+  /** What the server is used for (issue #1091), each on its own. */
+  stemsEnabled: boolean;
+  sheetsEnabled: boolean;
 }
 
 export type StemSeparationTest =
@@ -69,6 +72,8 @@ export type StemSeparationTest =
       /** Its API's version (Sonic 1.6 and later say it), and whether it finds beats and bars (1.5 and later); null when it doesn't say. */
       version: string | null;
       beats: boolean | null;
+      /** Whether it names the chords it hears (1.7 and later, when its own admin turned that on); null when it doesn't say. */
+      chords: boolean | null;
       /** Its sheet music converter's version (issue #1062); null without one. */
       converter: string | null;
     }
@@ -79,10 +84,10 @@ export interface SonicServerSummary {
   /** Whether Admin lets teams and organisations connect their own, and on private or local addresses. */
   allowed: boolean;
   allowPrivate: boolean;
-  server: { apiUrl: string; hasKey: boolean; fastModel: string | null; hqModel: string | null; hqEnabled: boolean; monthlyLimit: number | null; updatedAt: string } | null;
+  server: { apiUrl: string; hasKey: boolean; fastModel: string | null; hqModel: string | null; hqEnabled: boolean; monthlyLimit: number | null; stemsEnabled: boolean; sheetsEnabled: boolean; updatedAt: string } | null;
 }
 
-/** Admin > Stem separation's list of the servers teams and organisations connected. */
+/** Admin > Songverse Sonic's list of the servers teams and organisations connected. */
 export interface ConnectedSonicServer {
   id: string;
   owner: { kind: "team" | "organization"; id: string; name: string };
@@ -103,10 +108,12 @@ export interface AdminRole {
   id: string;
   name: string;
   description: string;
-  /** "REVIEWER" | "STEM_SEPARATION": can't be deleted. */
+  /** "REVIEWER" | "STEM_SEPARATION" | "SHEET_CONVERSION"…: can't be deleted. */
   builtIn: string | null;
   canReview: boolean;
   canSeparateStems: boolean;
+  /** Makes sheet music from the PDFs of the songs they can edit (issue #1091). */
+  canConvertSheets: boolean;
   /** Lossless audio uploads keep their original, as FLAC (issue #182). */
   canKeepLosslessAudio: boolean;
   /** Uploads audio files (issue #183); recording in Songverse needs no role. */
@@ -127,7 +134,7 @@ export interface AdminRole {
   canUseOwnStorage: boolean;
   /** A team's or an organisation's admins give it to their own members, on their team or organisation only (issue #270). */
   teamAssignable: boolean;
-  /** Null: Admin > Stem separation's. */
+  /** Null: Admin > Songverse Sonic's. */
   stemSeparationMonthlyLimit: number | null;
   /** A storage tier (MB). */
   storageLimitMb: number | null;

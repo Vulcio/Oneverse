@@ -39,7 +39,7 @@ The box at the venue that keeps a live session and its screens running when the 
 _Avoid_: the player, songverse-player, Songverse Player
 
 **Songverse Sonic**:
-The server that splits recordings into stems and analyses them (tempo, beats, key, sections, chords); a separate project other clients can use.
+The server that splits recordings into stems, analyses them (tempo, beats, key, sections, chords) and makes sheet music from PDFs, each a feature with a right of its own; a separate project other clients can use.
 _Avoid_: Demucs server, stem server
 
 **Rail**:

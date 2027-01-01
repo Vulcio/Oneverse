@@ -15,7 +15,7 @@ export class SheetConversionController {
   constructor(private readonly conversions: SheetConversionService) {}
 
   @Get("sheet-conversions")
-  @ApiOkResponse({ description: "The version of the converter the song's Sonic server has (null: it has none), and each PDF's last conversion." })
+  @ApiOkResponse({ description: "The version of the converter the song's Sonic server has (null: it has none, or you may not use it), and each PDF's last conversion." })
   list(@Param("songVersionId") songVersionId: string, @SignedIn() user: AuthenticatedUser) {
     return this.conversions.list(user, songVersionId);
   }

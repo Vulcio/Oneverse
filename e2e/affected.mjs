@@ -13,7 +13,7 @@ export const AREAS = {
   "apps/api/src/scriptures/": ["bible", "passage", "youversion"],
   "apps/api/src/team-events/": ["calendar", "availability", "event", "lineup", "rehearsals", "reminders", "swaps", "locations"],
   "apps/api/src/organizations/": ["organization", "groups", "planiverse", "locations"],
-  "apps/api/src/stem-separation/": ["stem", "sonic-servers"],
+  "apps/api/src/stem-separation/": ["stem", "sonic", "sheet-conversion"],
   "apps/api/src/recordings/": ["recording", "opus", "practice-audio"],
   "apps/api/src/notifications/": ["notification", "push", "reminders"],
   "apps/api/src/brands/": ["brands"],

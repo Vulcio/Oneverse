@@ -3745,6 +3745,9 @@ model StemSeparationSettings {
   // and those may be on private or local addresses; null: the env var, else no.
   ownServers        Boolean?
   ownServersPrivate Boolean?
+  // What the server is used for (issue #1091), each on its own; null: the env var, else yes.
+  stemsEnabled      Boolean?
+  sheetsEnabled     Boolean?
   updatedAt         DateTime @updatedAt
 }
 
@@ -3766,6 +3769,9 @@ model SonicServer {
   // separates without a limit of its own; null: no limit. Only those roles'
   // holders (and the owner's admins) use it.
   monthlyLimit      Int?
+  // What it's used for (issue #1091); for the rest, its songs go to the next server: the organisation's, else the instance's.
+  stemsEnabled      Boolean  @default(true)
+  sheetsEnabled     Boolean  @default(true)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -4263,10 +4269,13 @@ model Role {
   name                       String
   description                String   @default("")
   // The ones that came with Songverse ("REVIEWER", "STEM_SEPARATION",
-  // "AUDIO_UPLOADS"): kept, so they can be edited but not deleted.
+  // "AUDIO_UPLOADS", "SHEET_CONVERSION"): kept, so they can be edited but not deleted.
   builtIn                    String?  @unique
   canReview                  Boolean  @default(false)
   canSeparateStems           Boolean  @default(false)
+  // Makes sheet music from songs' PDFs on a Sonic server (issue #1091), on
+  // the songs they can edit. Neither this nor splitting stems gives the other.
+  canConvertSheets           Boolean  @default(false)
   // Lossless audio uploads (WAV, FLAC, AIFF) keep their original, as FLAC,
   // beside the Opus copy that's played (issue #182); without it, only the
   // Opus copy is kept.

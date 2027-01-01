@@ -42,6 +42,10 @@ export const AnalyseRecordingSchema = z
   });
 export type AnalyseRecordingRequest = z.input<typeof AnalyseRecordingSchema>;
 
+/** What a Songverse Sonic server is used for, each turned on and allowed on its own (issue #1091). The analysis comes with the stems. */
+export const SONIC_FEATURES = ["stems", "sheets"] as const;
+export type SonicFeature = (typeof SONIC_FEATURES)[number];
+
 const modelName = z.string().trim().regex(/^[a-z0-9_]{1,40}$/, "model must be a Demucs model's name, like htdemucs");
 
 /**
@@ -59,6 +63,9 @@ export const SaveStemSeparationSettingsSchema = z.strictObject({
   /** Teams and organisations may connect their own Songverse Sonic servers (issue #300), and those on private or local addresses. */
   ownServers: z.boolean().nullable().optional(),
   ownServersPrivate: z.boolean().nullable().optional(),
+  /** What the server is used for (issue #1091), each on its own. */
+  stemsEnabled: z.boolean().nullable().optional(),
+  sheetsEnabled: z.boolean().nullable().optional(),
 });
 export type SaveStemSeparationSettingsRequest = z.input<typeof SaveStemSeparationSettingsSchema>;
 
@@ -77,5 +84,8 @@ export const SaveSonicServerSchema = z.strictObject({
   hqEnabled: optional(z.boolean()),
   /** In 30 days, for who has one of its owner's own roles that separates without a limit of its own. */
   monthlyLimit: z.number().int().min(1).max(10_000).nullable().optional(),
+  /** What it's used for (issue #1091): for the rest, its songs go to the organisation's server, else the instance's. */
+  stemsEnabled: optional(z.boolean()),
+  sheetsEnabled: optional(z.boolean()),
 });
 export type SaveSonicServerRequest = z.input<typeof SaveSonicServerSchema>;

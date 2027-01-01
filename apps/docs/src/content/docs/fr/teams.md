@@ -263,15 +263,15 @@ Sur un serveur qui a des organisations, une équipe peut faire partie de l'une d
 
 Les administrateurs d'une équipe lui donnent une **Couleur** et une image sur sa page dans Plan (dans Oneverse sur un serveur sans Plan), dans **Couleur et image** : l'image (**Ajouter une image**, recadrée en carré) ou les initiales de l'équipe sur sa couleur s'affichent à côté de son nom dans la barre latérale et les déroulés, pour tous ceux qui la voient. **D'après son nom** choisit une couleur à partir du nom de l'équipe.
 
-## Serveur de séparation en pistes
+## Serveur Songverse Sonic
 
-Quand ce Songverse le permet, les admins d'une équipe peuvent connecter son propre serveur Songverse Sonic dans **Séparation en pistes** sur sa page : les chants de l'équipe y sont alors séparés en pistes, par ses administrateurs et les membres qui ont l'un de ses rôles qui sépare les enregistrements. Voir [Votre propre serveur de séparation](/fr/sonic/).
+Quand ce Songverse le permet, les admins d'une équipe peuvent connecter son propre serveur Songverse Sonic dans **Songverse Sonic** sur sa page : les enregistrements de l'équipe y sont alors séparés en pistes, et ses PDF transformés en partitions, par ses administrateurs et les membres qui ont l'un de ses rôles qui le permet. Voir [Votre propre serveur Songverse Sonic](/fr/sonic/).
 
 ## Rôles dans l'équipe
 
 Sous **Rôles**, les administrateurs de l'équipe donnent à ses membres les rôles que l'administration permet aux équipes de donner, dans cette équipe seulement. Le rôle intégré **Media operator** (opérateur média) gère les écrans des déroulés de l'équipe - présenter, le minuteur, les messages, les calques - sans modifier les déroulés (voir [L'opérateur média](/fr/screens/#lopérateur-média)). Cochez un rôle sous le nom d'un membre pour le donner, décochez-le pour le reprendre. Les administrateurs d'une organisation font de même sur sa page pour toutes ses équipes.
 
-Les administrateurs de l'équipe y créent aussi des rôles propres à l'équipe, avec **Nouveau rôle** : le même éditeur que [Administration > Rôles](/fr/admin/#rôles), avec seulement ce qu'il revient à l'équipe de permettre - **Séparer des enregistrements en pistes** sur son propre serveur Songverse Sonic (avec ses propres **Séparations par personne sur 30 jours**, sinon celle du serveur), et gérer, avancer, orienter et administrer les écrans de ses déroulés. Ils ne valent que dans cette équipe. Seuls ses administrateurs et les membres qui ont l'un de ses rôles qui sépare les enregistrements utilisent son propre serveur Sonic (voir [Votre propre serveur de séparation](/fr/sonic/#quel-serveur-pour-quel-chant)).
+Les administrateurs de l'équipe y créent aussi des rôles propres à l'équipe, avec **Nouveau rôle** : le même éditeur que [Administration > Rôles](/fr/admin/#rôles), avec seulement ce qu'il revient à l'équipe de permettre - **Séparer des enregistrements en pistes** sur son propre serveur Songverse Sonic (avec ses propres **Séparations par personne sur 30 jours**, sinon celle du serveur), y **Créer des partitions à partir de PDF**, et gérer, avancer, orienter et administrer les écrans de ses déroulés. Ils ne valent que dans cette équipe. Seuls ses administrateurs et les membres qui ont l'un de ses rôles qui le permet utilisent son propre serveur Sonic (voir [Votre propre serveur Songverse Sonic](/fr/sonic/#quel-serveur-pour-quel-chant)).
 
 ## Bible
 

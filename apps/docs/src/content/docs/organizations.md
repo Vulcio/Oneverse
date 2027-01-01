@@ -36,7 +36,7 @@ A new organisation's admins find **Set up your organisation** at the top of its 
 2. **Create your teams** (see [Teams](/organizations/#teams));
 3. **Set up their rights**: its own roles, given to people or to whole teams (see [Its own roles](/organizations/#its-own-roles));
 4. **Keep your files in your own storage**, optional, where this server allows it (see [Your own storage](/own-storage/));
-5. **Run your own Songverse Sonic**, optional, where this server allows it (see [Your own stem separation server](/sonic/)).
+5. **Run your own Songverse Sonic**, optional, where this server allows it (see [Your own Songverse Sonic server](/sonic/)).
 
 The cross puts it away; **Show the setup checklist**, under **Details**, brings it back. In [Oneverse Plan](/plan/), the last three are set up in Songverse, on the organisation's page.
 
@@ -54,7 +54,7 @@ Its admins also:
 - choose who's an **Admin** or a **Member**, and **Remove** someone - who leaves its teams too (if they're the only admin of one, make someone else its admin first);
 - **Take out** a team: it carries on, on its own, with its members and songs;
 - make **Invite links**: with a role, an expiry and a number of uses, like a team's (see [Teams](/teams/#creating-a-team-and-inviting-people)). Whoever opens one joins the organisation, after signing in or creating an account - even on a server where only invited people can sign up;
-- connect its own Songverse Sonic server under **Stem separation**, when this Songverse allows it: its teams' songs are split into stems there, unless a team connects its own (see [Your own stem separation server](/sonic/));
+- connect its own Songverse Sonic server under **Songverse Sonic**, when this Songverse allows it: its teams' recordings are split into stems there, and their PDFs made into sheet music, unless a team connects its own (see [Your own Songverse Sonic server](/sonic/));
 - keep its teams' songs' files in its own bucket under **Own storage**, when this Songverse allows it (see [Its own storage](/organizations/#its-own-storage));
 - choose under **Images and videos** what the ones its teams add are kept as, in [Media](/media/), sets and presentations: Full HD, 4K or the size they're sent, with the largest image and the largest video. Left alone, they follow the server's;
 - **Delete organisation**: its teams stay, on their own (not while it uses its own storage: stop that first).
@@ -160,7 +160,8 @@ Its admins make roles of their own under **Roles** on its page, with **New role*
 
 - **Keep files in its own storage**, with an optional **Storage (MB)**: how much each holder may keep in its bucket, else the default under **Own storage**;
 - **Upload audio files** and **Keep lossless originals**, for its teams' songs kept in its own storage;
-- **Split recordings into stems**, on its own Songverse Sonic server (see [Your own stem separation server](/sonic/)), with its own **Separations per person in 30 days** or, empty, the server's;
+- **Split recordings into stems**, on its own Songverse Sonic server (see [Your own Songverse Sonic server](/sonic/)), with its own **Separations per person in 30 days** or, empty, the server's;
+- **Make sheet music from PDFs**, on that server too, from the PDFs of the songs they can edit;
 - running, moving on, routing and managing its teams' screens;
 - **Manage organisation sets**: making its sets, giving sets to it or back to a team, deleting them and choosing the teams that change them, as its admins do (see [An organisation's set](/sets/#an-organisations-set)).
 
