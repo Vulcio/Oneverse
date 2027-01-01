@@ -44,7 +44,7 @@ import { fitVoices, sheetInstrumentOf, writeSheetMusic, type SheetChoice } from 
 import { lineAfter, rowAhead, rowTurned, sheetRows } from "../sheet-music/pages.js";
 import { sheetMusicChart } from "../sheet-music/chart.js";
 import { chartWithLyrics } from "../sheet-music/lyrics.js";
-import { HYMN, HYMN_PASSES, TIED, TWO_VOICES, VERSES_AND_CHORUS, pass, signs } from "./sheets.js";
+import { CHORUS_REPEATED, HYMN, HYMN_PASSES, TIED, TWO_VOICES, VERSES_AND_CHORUS, pass, signs } from "./sheets.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
 import { findBibleBook } from "../scriptures/books.js";
@@ -4493,6 +4493,7 @@ export const CONFORMANCE: ConformanceArea[] = [
         run: (text: string, songKey: string | null) => sheetMusicChart(readSheetMusic(text)!, songKey),
         cases: [
           { name: "two verses and a chorus", args: [VERSES_AND_CHORUS, null] },
+          { name: "a chorus repeated, and a second verse no sign sings", args: [CHORUS_REPEATED, null] },
           { name: "in the song's key, with its flats", args: [VERSES_AND_CHORUS, "Bb"] },
           { name: "neither words nor chords", args: [TIED, null] },
         ],

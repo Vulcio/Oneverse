@@ -48,6 +48,9 @@ export const VERSES_AND_CHORUS = score([
   ],
 ]);
 
+/** The same, its chorus alone repeated: no sign says to sing the second verse. */
+export const CHORUS_REPEATED = VERSES_AND_CHORUS.replace(/<measure number="5"[^>]*>/, (bar) => bar + barline("left", '<repeat direction="forward"/>'));
+
 /** A second voice on the first one's staff, in its first bar only, and a chord symbol over a held note. */
 export const TWO_VOICES = score([
   [

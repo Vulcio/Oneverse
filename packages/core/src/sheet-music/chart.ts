@@ -92,12 +92,22 @@ function writtenBars({ root, score }: SheetMusic): WrittenBar[] {
 
 const words = (sung: Sung[] | undefined) => (sung ?? []).map(({ text }) => text.toLowerCase().replace(/[^\p{L}]/gu, "")).join(" ").trim();
 
-/** The order it's played in; with verses under one another and no repeat sign at all, again for each verse, from the first bar they share. */
+/**
+ * The order it's played in, then again, from the first bar they share, for
+ * each verse under the others that no repeat sign takes: a hymn without any,
+ * or one whose chorus alone is repeated. Not for bars played several times
+ * already: the sheet says what's sung there.
+ */
 function playedForWords({ score }: SheetMusic, bars: WrittenBar[]): { bar: number; pass: number }[] {
   const { order, verses } = score;
-  const first = bars.findIndex((bar) => bar.verses.size > 1);
-  if (first < 0 || order.length !== bars.length || order.some(({ bar }, index) => bar !== index)) return order;
-  return verses.flatMap((_, verse) => order.slice(verse ? first : 0).map(({ bar }) => ({ bar, pass: verse + 1 })));
+  const first = order.findIndex(({ bar }) => bars[bar]!.verses.size > 1);
+  if (first < 0) return order;
+  const unsung = verses.flatMap((verse, index) => {
+    const places = order.filter(({ bar }) => bars[bar]!.verses.size > 1 && bars[bar]!.verses.has(verse));
+    const once = places.length > 0 && new Set(places.map(({ bar }) => bar)).size === places.length;
+    return once && places.every(({ pass }) => pass !== index + 1) ? [index + 1] : [];
+  });
+  return [...order, ...unsung.flatMap((pass) => order.slice(first).map(({ bar }) => ({ bar, pass })))];
 }
 
 /** For each bar, the bars around it with verses stacked under them, when what those verses sing differs. */
