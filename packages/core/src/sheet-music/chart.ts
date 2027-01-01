@@ -196,7 +196,7 @@ const startsSentence = (syllables: { text: string; joined: boolean }[], index: n
 };
 
 /** Where a French word is written with a hyphen, which a file's syllables don't tell from one word: "lui|même", "suis|je", "louez|le". */
-const HYPHENS = /^(?:(?:moi|toi|lui|elle|soi|nous|vous|eux|elles)\|mêmes?|(?:ici|là)\|(?:bas|haut)|(?:au|par)\|(?:delà|dessus|dessous|devant)|tout(?:e?s)?\|puissante?s?|nouveau\|n[ée]s?|(?:celui|celle|ceux|celles)\|(?:ci|là)|(?:suis|puis|dois|ai|vois|dis|sais)\|je|(?:es|as|peux|veux|vois|sais|dis|viens)\|tu|\p{L}*(?:t|d)\|(?:il|elle|on|ils|elles)|\p{L}{2,}\|(?:moi|toi)|\p{L}{2,}(?:ez|ons)\|(?:le|la|les|lui|leur|moi|nous|vous|en|y))$/iu;
+const HYPHENS = /^(?:(?:moi|toi|lui|elle|soi|nous|vous|eux|elles)\|mêmes?|(?:d['’])?(?:ici|là)\|(?:bas|haut)|saint\|esprit|j[ée]sus\|christ|bien\|aimée?s?|tout\|petits?|très\|haut|(?:au|par)\|(?:delà|dessus|dessous|devant)|tout(?:e?s)?\|puissante?s?|nouveau\|n[ée]s?|(?:celui|celle|ceux|celles)\|(?:ci|là)|(?:suis|puis|dois|ai|vois|dis|sais)\|je|(?:es|as|peux|veux|vois|sais|dis|viens)\|tu|\p{L}*(?:t|d)\|(?:il|elle|on|ils|elles)|\p{L}{2,}\|(?:moi|toi)|\p{L}{3,}\|nous|\p{L}{2,}[dnrt]s\|(?:le|la|les|lui|leur)|\p{L}{2,}(?:ez|ons)\|(?:le|la|les|lui|leur|moi|nous|vous|en|y))$/iu;
 
 function putHyphens(syllables: Syllable[]) {
   syllables.forEach((syllable, index) => {

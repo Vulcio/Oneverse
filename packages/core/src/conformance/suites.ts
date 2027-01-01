@@ -4496,6 +4496,7 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "a chorus repeated, and a second verse no sign sings", args: [CHORUS_REPEATED, null] },
           { name: "in the song's key, with its flats", args: [VERSES_AND_CHORUS, "Bb"] },
           { name: "a word sung just before the bar line has the bar's chord; a second chord over a word comes after it", args: [HELD_OVER, null] },
+          { name: "a French word's hyphen, which the syllables don't say", args: [VERSES_AND_CHORUS.replace(">Morn<", ">Saint<").replace(">ing<", ">Esprit<").replace(">a<", ">rends<").replace(">gain,<", ">nous,<"), null] },
           { name: "neither words nor chords", args: [TIED, null] },
         ],
       },
