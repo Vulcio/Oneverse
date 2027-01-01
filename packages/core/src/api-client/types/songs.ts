@@ -1,5 +1,5 @@
 import type { AttachmentVisibilityValue } from "../../requests/files.js";
-import type { CreateSongVersionRequest, SongSort, UpdateSongVersionRequest } from "../../requests/songs.js";
+import type { CreateSongVersionRequest, SongContentsFilter, SongSort, UpdateSongVersionRequest } from "../../requests/songs.js";
 import type { MetadataMatch, MetadataProviderKey } from "../../schemas/metadata.js";
 import type { SongDocumentV2 } from "../../schemas/song-document-v2.js";
 import type { LyricsMatch } from "../../search-text/lyrics.js";
@@ -93,6 +93,15 @@ export interface Tag {
   retired: boolean;
 }
 
+/** What a song has (issue #1102), among what the viewer can see: words and chords in its chart, a PDF or sheet music (MusicXML) in its files, a YouTube video in its links. */
+export interface SongContents {
+  lyrics: boolean;
+  chords: boolean;
+  pdf: boolean;
+  sheet: boolean;
+  video: boolean;
+}
+
 export interface SongVersionSummary {
   id: string;
   workId: string;
@@ -123,6 +132,8 @@ export interface SongVersionSummary {
   tags: Tag[];
   /** Where it is in the viewer's numbered songbooks, abbreviations first ("JEM 58", "HY 12"), when asked for (issue #213). */
   songbookReferences?: string[];
+  /** What it has, in lists (issue #1102); left out elsewhere, and by an older API. */
+  contents?: SongContents;
   /** Searched in the lyrics (issue #221): the line found, the words found in it. */
   lyricsMatch?: LyricsMatch;
   /** In the viewer's favorites (issue #81): on the Library's home (issue #434) and a song's own page; left out elsewhere. */
@@ -144,6 +155,8 @@ export interface ListSongVersionsQuery {
   tagId?: string;
   /** Only this artist's songs: the whole name, ignoring case and accents. */
   artist?: string;
+  /** Only songs that have this (issue #1102). */
+  contents?: SongContentsFilter;
   /** Defaults to updatedAt. */
   sort?: SongSort;
   /** Defaults to desc for dates, asc otherwise. */
@@ -166,6 +179,7 @@ export interface SmartListFilters {
   language?: string;
   tagId?: string;
   artist?: string;
+  contents?: SongContentsFilter;
   sort?: SongSort;
   dir?: "asc" | "desc";
 }

@@ -11,12 +11,13 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { AddToSetIconButton } from "#/components/add-to-set";
 import { FavoriteButton } from "#/components/favorite-button";
 import { useSongMenu } from "#/components/row-menus";
+import { SongContents } from "#/components/song-contents";
 import { SongPeek } from "#/components/song-peek";
 import { useIsFavorite } from "#/lib/favorites";
 import { COVER_ARTIST_SIZE, COVER_LINE_HEIGHT, COVER_MARGIN, COVER_TITLE_BOTTOM, coverColors, fitCoverTitle, initialsOf } from "#/lib/song-cover";
 
 /** A song as a card shows it; `imageUrl` for when songs have images of their own. */
-type CardSong = Pick<SongVersionSummary, "id" | "title" | "artists"> & Partial<Pick<SongVersionSummary, "ownerScope" | "ownerUserId" | "ownerTeamId" | "writtenBy" | "isFavorite" | "tags" | "songbookReferences" | "versionName">> & { workId?: string; imageUrl?: string | null; private?: boolean };
+type CardSong = Pick<SongVersionSummary, "id" | "title" | "artists"> & Partial<Pick<SongVersionSummary, "ownerScope" | "ownerUserId" | "ownerTeamId" | "writtenBy" | "isFavorite" | "tags" | "contents" | "songbookReferences" | "versionName">> & { workId?: string; imageUrl?: string | null; private?: boolean };
 
 /**
  * A song's cover (issue #81): its image when it has one; else a cover of
@@ -161,6 +162,8 @@ function SongCard({ song, from, onPeek, onFavoriteChange }: { song: CardSong; fr
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-medium group-hover/card:underline">{song.title}</span>
           {artists ? <span className="truncate text-xs text-muted-foreground">{artists}</span> : null}
+          {/* What it has (issue #1102). */}
+          <SongContents contents={song.contents} className="mt-1" />
         </span>
       </Link>
       {/* Over the cover's top left (the lock of a private song is on its right). The star stays once the song is a

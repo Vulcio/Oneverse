@@ -1,7 +1,7 @@
 import "../zod-config.js";
 import { z } from "zod";
 import { optional, requiredText } from "./fields.js";
-import { SONG_SORTS, UpdateSongVersionSchema } from "./songs.js";
+import { SONG_CONTENTS_FILTERS, SONG_SORTS, UpdateSongVersionSchema } from "./songs.js";
 
 /** What a smart list filters the library by (the library's own search parameters). */
 const smartListFilters = z.strictObject({
@@ -9,6 +9,7 @@ const smartListFilters = z.strictObject({
   language: optional(z.string().max(10)),
   tagId: optional(z.string().max(64)),
   artist: optional(z.string().max(200)),
+  contents: optional(z.enum(SONG_CONTENTS_FILTERS)),
   sort: optional(z.enum(SONG_SORTS)),
   dir: optional(z.enum(["asc", "desc"])),
 });

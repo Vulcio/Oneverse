@@ -43,13 +43,13 @@ await step("more songs as it scrolls, appended; the address follows, and a reloa
   void second;
 });
 
-await step("Title, Artist and Tags to start with (issue #168); columns shown or hidden, and moved, remembered (issue #150)", async () => {
+await step("Title, Artist, Tags and Contents to start with (issues #168, #1102); columns shown or hidden, and moved, remembered (issue #150)", async () => {
   const headers = () => page.locator("thead th").allInnerTexts().then((texts) => texts.map((text) => text.trim()));
   const headersAre = (expected) =>
     page.waitForFunction((want) => [...document.querySelectorAll("thead th")].map((th) => th.textContent.trim()).join("|") === want, expected, { timeout: 5000 }).catch(async () => {
       throw new Error(`${(await headers()).join("|")}, not ${expected}`);
     });
-  await headersAre("Title|Artist|Tags");
+  await headersAre("Title|Artist|Tags|Contents");
   await page.getByTestId("library-columns").click();
   const list = page.getByTestId("library-columns-list");
   await list.locator('[data-column="language"]').getByRole("checkbox").check();
@@ -58,19 +58,19 @@ await step("Title, Artist and Tags to start with (issue #168); columns shown or 
   await list.locator('[data-column="tags"]').getByRole("checkbox").uncheck();
   await list.getByRole("button", { name: "Move Status earlier" }).click();
   await page.keyboard.press("Escape");
-  await headersAre("Title|Artist|Status|Language|Added");
+  await headersAre("Title|Artist|Contents|Status|Language|Added");
   await page.reload();
   await page.waitForLoadState("networkidle");
-  await headersAre("Title|Artist|Status|Language|Added");
+  await headersAre("Title|Artist|Contents|Status|Language|Added");
   // Back as they were, then the Status column, for the steps after.
   await page.evaluate(() => localStorage.removeItem("songverse.library.columns"));
   await page.goto(`${WEB}/library/songs`);
   await page.waitForLoadState("networkidle");
-  await headersAre("Title|Artist|Tags");
+  await headersAre("Title|Artist|Tags|Contents");
   await page.getByTestId("library-columns").click();
   await list.locator('[data-column="publicationState"]').getByRole("checkbox").check();
   await page.keyboard.press("Escape");
-  await headersAre("Title|Artist|Tags|Status");
+  await headersAre("Title|Artist|Tags|Contents|Status");
 });
 
 await step("search finds songs beyond the first page, by title or artist", async () => {
@@ -96,7 +96,7 @@ await step("sorting by title is done across all songs", async () => {
 });
 
 await step("the Status column reads as words: a song never offered is Personal, or Team", async () => {
-  const status = async (title) => (await page.locator("tbody tr").filter({ hasText: title }).locator("td").nth(3).innerText()).trim();
+  const status = async (title) => (await page.locator("tbody tr").filter({ hasText: title }).locator("td").nth(4).innerText()).trim();
   await page.getByRole("searchbox").fill(`Zephyr ${stamp}`);
   await rangeIs("1–1 of 1");
   if ((await status(`Zephyr ${stamp}`)) !== "Personal") throw new Error(await status(`Zephyr ${stamp}`));

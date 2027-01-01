@@ -32,9 +32,15 @@ Pour chercher, utilisez **Rechercher** en haut de chaque page, ou le champ au-de
 
 
 - **Recherchez** par titre, artiste, compositeur, parolier, numéro CCLI ou numéro de recueil (**JEM 42**, ou simplement **42**).
-- **Filtrez** par langue (**Toutes les langues**) et étiquette (**Toutes les étiquettes**), ou n'affichez que vos **Favoris**.
+- **Filtrez** par langue (**Toutes les langues**) et étiquette (**Toutes les étiquettes**), selon ce qu'ont les chants (**Tous les contenus**), ou n'affichez que vos **Favoris**.
 - **Triez** par colonne en cliquant sur son titre.
 - La colonne **Statut** dit où en est un chant : **Personnel** ou **Équipe** s'il n'a jamais été proposé au catalogue global, puis où en est sa proposition (**En attente de relecture**, **Publié**…).
+
+### Ce que contient chaque chant
+
+De petites icônes disent ce qu'a un chant sans l'ouvrir : des lignes de texte pour ses **Paroles**, un accord de guitare pour ses **Accords**, une page pour un **PDF**, des notes pour une **Partition** (là où votre administrateur en a ouvert la vue) et un bouton de lecture pour une **Vidéo** (un lien YouTube). Dans **Chants**, elles ont leur colonne, **Contenu**, avec un point pour ce qui manque ; sur un téléphone, elles sont sous le titre, et sur l'accueil de la bibliothèque, sous chaque carte. Pointez-les pour les lire en mots. Comme les autres colonnes, **Contenu** se masque ou se déplace avec **Colonnes**. Seuls comptent les fichiers et les liens que vous pouvez voir.
+
+**Tous les contenus**, au-dessus de la liste, n'affiche que les chants **Avec accords**, ceux qui ont des **Paroles seules, sans accords**, **Avec un PDF**, **Avec une partition**, **Avec une vidéo**, ou avec **Pas encore de grille**. Enregistré comme liste intelligente, **Paroles seules, sans accords** donne la liste des chants qu'il reste à compléter.
 
 ### Étiquettes
 

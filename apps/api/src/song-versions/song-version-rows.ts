@@ -4,7 +4,7 @@
  * rows turned into what the API answers.
  */
 
-import { artistsAndWriters, SHOWN_CREDIT_ROLES, readSongDocument, type LyricsMatch, type MetadataSource, type SongDocumentV2 } from "@oneverse/core";
+import { artistsAndWriters, SHOWN_CREDIT_ROLES, readSongDocument, type LyricsMatch, type MetadataSource, type SongContents, type SongDocumentV2 } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { songImageUrl } from "../artwork/song-image-url.js";
 
@@ -105,6 +105,8 @@ export type ListItem = Omit<ListRow, "contributors" | "versionTags" | "imageStor
   private?: boolean;
   /** Where it is in the viewer's numbered songbooks, when asked (issue #213). */
   songbookReferences?: string[];
+  /** What it has, of what the viewer sees (issue #1102). */
+  contents?: SongContents;
   /** Found by its words (issue #221): the line, and the words in it. */
   lyricsMatch?: LyricsMatch;
   /** The other copies of the same catalogue number it stands for in this list (issue #1039): other owners' songs started from that entry. */

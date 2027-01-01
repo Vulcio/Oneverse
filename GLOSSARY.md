@@ -114,6 +114,10 @@ _Avoid_: default version, default arrangement
 A song's music as written: its sections, lines, words, chords and the order it's sung in.
 _Avoid_: lyrics (for the whole chart), lead sheet, chord sheet
 
+**Contents** (of a song):
+What a song has, of what the viewer can see: lyrics, chords, a PDF, sheet music, a video. Small icons in the Library, a column and a filter (`SongContents`, issue #1102). "Contenu" in French.
+_Avoid_: media, attachments (files alone), status
+
 **Sheet music**:
 The notes of a song on staves, from a MusicXML file among its files, shown as a view beside the chart (`LiveView.SHEET`, issue #1043). It isn't the chart: each has its own words and chords. "Partition" in French.
 _Avoid_: score (in what people read), PDF (a scan or a print of it)

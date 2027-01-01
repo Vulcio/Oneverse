@@ -146,6 +146,10 @@ export type UpdateSongVersionRequest = z.input<typeof UpdateSongVersionSchema>;
 export const SONG_SORTS = ["title", "updatedAt", "createdAt", "language", "publicationState"] as const;
 export type SongSort = (typeof SONG_SORTS)[number];
 
+/** What a song list can be narrowed to by what its songs have (issue #1102); noChart: neither words nor chords. */
+export const SONG_CONTENTS_FILTERS = ["chords", "lyricsOnly", "pdf", "sheet", "video", "noChart"] as const;
+export type SongContentsFilter = (typeof SONG_CONTENTS_FILTERS)[number];
+
 /** GET /song-versions: one page of the songs you can see, optionally searched and filtered. */
 export const ListSongVersionsQuerySchema = z.strictObject({
   q: optional(queryText(200)).describe("Matches title, subtitle, version name, artist, composer, lyricist (ignoring case, accents and punctuation), or an exact CCLI number"),
@@ -153,6 +157,7 @@ export const ListSongVersionsQuerySchema = z.strictObject({
   tagId: optional(z.string()).describe("Only songs with this tag"),
   favorites: optional(queryBoolean()).describe("Only your favorites (issue #81)"),
   artist: optional(queryText(200)).describe("Only songs by this artist (the whole name, ignoring case and accents)"),
+  contents: optional(z.enum(SONG_CONTENTS_FILTERS)).describe("Only songs that have this (issue #1102): chords; lyricsOnly, words without chords; pdf, sheet (MusicXML) or video (YouTube), among the files and links you can see; noChart, neither words nor chords"),
   sort: optional(z.enum(SONG_SORTS)).describe("Defaults to updatedAt"),
   dir: optional(z.enum(["asc", "desc"])).describe("Defaults to desc for dates, asc otherwise"),
   page: optional(queryInt().pipe(z.number().min(1))).describe("Defaults to 1"),

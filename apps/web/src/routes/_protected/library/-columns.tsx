@@ -8,6 +8,7 @@ import type { TFunction } from "i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { songCredit } from "@oneverse/core";
 import { columnPrefsStore } from "#/lib/column-prefs";
+import { SongContents } from "#/components/song-contents";
 import { QuickSelectToggle } from "#/components/quick-selection";
 import type { TextKey } from "@oneverse/ui/lib/texts";
 
@@ -41,6 +42,8 @@ function sortableHeader(label: string) {
 export function useLibraryColumns(currentUserId: string): ColumnDef<SongVersionSummary>[] {
   const { t, i18n } = useTranslation();
   const locale = i18n.language as LocaleValue;
+  // On a phone the contents are under the title, when their column is chosen (issue #1102).
+  const contentsShown = useColumnPrefs()[0].columns.some((column) => column.id === "contents" && column.shown);
 
   return useMemo(
     () => [
@@ -62,6 +65,7 @@ export function useLibraryColumns(currentUserId: string): ColumnDef<SongVersionS
                   {t("library.otherCopies", { count: row.original.otherCopies })}
                 </span>
               ) : null}
+              {contentsShown ? <SongContents contents={row.original.contents} className="mt-1 sm:hidden" /> : null}
             </span>
             {/* Into the Quick selection (issue #334). */}
             <QuickSelectToggle songVersionId={row.original.id} className="-my-1 shrink-0" />
@@ -98,6 +102,13 @@ export function useLibraryColumns(currentUserId: string): ColumnDef<SongVersionS
         cell: ({ getValue }) => <span className="text-muted-foreground">{getValue<string>()}</span>,
       },
       {
+        id: "contents",
+        meta: { secondary: true },
+        enableSorting: false,
+        header: plainHeader(t("library.contents.column")),
+        cell: ({ row }) => <SongContents contents={row.original.contents} places />,
+      },
+      {
         accessorKey: "updatedAt",
         meta: { secondary: true },
         header: sortableHeader(t("library.columnUpdated")),
@@ -120,7 +131,7 @@ export function useLibraryColumns(currentUserId: string): ColumnDef<SongVersionS
         cell: ({ row }) => <span className="text-muted-foreground tabular-nums">{row.original.ccli ?? "—"}</span>,
       },
     ],
-    [t, locale, currentUserId],
+    [t, locale, currentUserId, contentsShown],
   );
 }
 
@@ -160,9 +171,9 @@ function statusLabel(version: Pick<SongVersionSummary, "publicationState" | "own
 }
 
 /** The columns a user can choose (issue #150), in their default order; Title is always first. */
-export const LIBRARY_COLUMNS = ["artist", "tags", "language", "publicationState", "updatedAt", "createdAt", "ccli"] as const;
+export const LIBRARY_COLUMNS = ["artist", "tags", "contents", "language", "publicationState", "updatedAt", "createdAt", "ccli"] as const;
 export type LibraryColumn = (typeof LIBRARY_COLUMNS)[number];
-// Title, Artist and Tags to start with (issue #168); the rest a pick away.
+// Title, Artist, Tags and Contents to start with (issues #168, #1102); the rest a pick away.
 const HIDDEN_AT_FIRST: LibraryColumn[] = ["language", "publicationState", "updatedAt", "createdAt", "ccli"];
 
 /** The Songs list's columns as chosen on this device (issue #150): which show, in what order. */
@@ -174,6 +185,7 @@ export const LIBRARY_COLUMN_LABELS: Record<LibraryColumn, TextKey> = {
   language: "library.columnLanguage",
   publicationState: "library.columnStatus",
   tags: "library.columnTags",
+  contents: "library.contents.column",
   updatedAt: "library.columnUpdated",
   createdAt: "library.columnAdded",
   ccli: "library.columnCcli",

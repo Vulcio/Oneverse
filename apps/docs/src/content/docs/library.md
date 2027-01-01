@@ -32,9 +32,15 @@ To search, use **Search** at the top of every page, or the box above **Songs**.
 
 
 - **Search** by title, artist, composer, lyricist, CCLI number or songbook number (**HY 42**, or just **42**).
-- **Filter** by language (**All languages**) and tag (**All tags**), or show only your **Favorites**.
+- **Filter** by language (**All languages**) and tag (**All tags**), by what the songs have (**All contents**), or show only your **Favorites**.
 - **Sort** by a column by clicking its heading.
 - The **Status** column says where a song stands: **Personal** or **Team** for one never offered to the global catalogue, then where its submission is (**Waiting for review**, **Published**...).
+
+### What each song has
+
+Small icons say what a song has without opening it: lines of text for its **Lyrics**, a guitar chord for its **Chords**, a page for a **PDF**, notes for **Sheet music** (where your admin has opened its view) and a play button for a **Video** (a YouTube link). In **Songs** they have a column, **Contents**, with a dot for what's missing; on a phone they're under the title, and on the library's home under each card. Point at them to read them in words. Like the other columns, **Contents** can be hidden or moved with **Columns**. Only the files and links you can see count.
+
+**All contents**, above the list, shows only the songs **With chords**, with **Lyrics only, no chords**, **With a PDF**, **With sheet music**, **With a video**, or with **No chart yet**. Saved as a smart list, **Lyrics only, no chords** is the list of songs still to finish.
 
 ### Tags
 

@@ -49,6 +49,7 @@ import { AccessPolicyService, OPEN_SUBMISSION_STATES } from "../access/access-po
 import { songbookReferencesOf } from "../songbooks/songbook-references.js";
 import { SungService } from "../plays/sung.service.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
+import { songContentsOf, songContentsWhere } from "./song-contents.js";
 import { songSearchWhere } from "./song-search.js";
 import type { CreateSongVersionDto } from "./dto/create-song-version.dto.js";
 import type { ListSongVersionsQueryDto } from "./dto/list-song-versions-query.dto.js";
@@ -277,16 +278,26 @@ export class SongVersionsService {
     return { items: items.map((item) => ({ ...item, lyricsMatch: matches.get(item.id)! })), total: matching.length, page, pageSize };
   }
 
+  /** What each song has (issue #1102), of the files and links the user sees. */
+  private async contentsOf(user: AuthenticatedUser, ids: string[]) {
+    return songContentsOf(this.prisma, user, await this.access.teamIds(user.id), ids);
+  }
+
   /** A page's songs as listed: their images signed, who shared them, and where they are in the user's songbooks when asked. */
   private async pageItems(user: AuthenticatedUser, versions: ListRow[], query: ListSongVersionsQueryDto, copies: ReadonlyMap<string, string[]> = new Map()): Promise<ListItem[]> {
     const seesTag = await this.seesTag(user);
-    const [shared, privateIds] = await Promise.all([this.sharedByOf(user, versions.map((version) => version.id)), this.privateAmong(user, versions)]);
+    const [shared, privateIds, contents] = await Promise.all([
+      this.sharedByOf(user, versions.map((version) => version.id)),
+      this.privateAmong(user, versions),
+      this.contentsOf(user, versions.map((version) => version.id)),
+    ]);
     // Where each is in the user's songbooks, when asked (issue #213: beside the songs a search finds).
     const references = query.references ? await songbookReferencesOf(this.prisma, await this.access.songbooksVisibleTo(user), versions.map((version) => version.id)) : null;
     // In a set's Add songs, how often its team or organisation sang each (issue #1077).
     const sung = query.addableTo ? await this.sung.countsFor(this.sung.ownerOf((await this.sets.findEditablePart(user, query.addableTo)).set), versions.map((version) => version.workId)) : null;
     return versions.map((version) => ({
       ...toListItem(version, seesTag, shared.get(version.id) ?? null, privateIds),
+      contents: contents.get(version.id),
       ...(sung && { sung: sung(version.workId) }),
       ...(references && { songbookReferences: references.get(version.id) ?? [] }),
       ...(copies.has(version.id) && { otherCopies: copies.get(version.id)!.length }),
@@ -361,6 +372,8 @@ export class SongVersionsService {
         // The user's favorites (issue #81).
         ...(query.favorites ? [{ favoritedBy: { some: { userId: user.id } } }] : []),
         ...(query.tagId ? [{ versionTags: { some: { tagId: query.tagId } } }] : []),
+        // By what they have (issue #1102).
+        ...(query.contents ? [songContentsWhere(user, await this.access.teamIds(user.id), query.contents)] : []),
         // An artist's songs (issue #58): the whole name, ignoring case and accents.
         ...(query.artist
           ? // Every name of theirs (issue #512).
@@ -530,8 +543,9 @@ export class SongVersionsService {
       where: { AND: [await this.access.songsVisibleTo(user), { id: { in: ids } }] },
       select: LIST_SELECT,
     });
-    const [seesTag, shared, privateIds] = await Promise.all([this.seesTag(user), this.sharedByOf(user, rows.map((row) => row.id)), this.privateAmong(user, rows)]);
-    const byId = new Map(rows.map((row) => [row.id, toListItem(row, seesTag, shared.get(row.id) ?? null, privateIds)]));
+    const found = rows.map((row) => row.id);
+    const [seesTag, shared, privateIds, contents] = await Promise.all([this.seesTag(user), this.sharedByOf(user, found), this.privateAmong(user, rows), this.contentsOf(user, found)]);
+    const byId = new Map(rows.map((row) => [row.id, { ...toListItem(row, seesTag, shared.get(row.id) ?? null, privateIds), contents: contents.get(row.id) }]));
     return ids.flatMap((id) => byId.get(id) ?? []);
   }
 

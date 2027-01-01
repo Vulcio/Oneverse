@@ -1,4 +1,4 @@
-import { parseLyricsQuery, tagLabel, tagPickerGroups, type LocaleValue, type LyricsMatch, type SongSort, type SongVersionSummary, type Tag } from "@oneverse/core";
+import { parseLyricsQuery, SONG_CONTENTS_FILTERS, type SongContentsFilter, tagLabel, tagPickerGroups, type LocaleValue, type LyricsMatch, type SongSort, type SongVersionSummary, type Tag } from "@oneverse/core";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ListFilter, Quote, Search, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
@@ -15,6 +15,7 @@ import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { LanguageSelect } from "#/components/language-select";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { refreshSmartLists, useSmartLists } from "#/lib/smart-lists";
+import { useSheetMusicOpen } from "#/lib/sheet-view";
 import { useInLyrics } from "#/lib/lyrics-search";
 import { LyricsSnippet } from "#/components/lyrics-snippet";
 import { songDragProps } from "#/lib/song-drag";
@@ -65,6 +66,7 @@ function LibraryIndex() {
   const navigate = Route.useNavigate();
   const { session } = Route.useRouteContext();
   const columns = useLibraryColumns(session.userId);
+  const sheetOpen = useSheetMusicOpen();
   const menu = useSongMenu();
   // Which columns show, in what order (issue #150), on this device.
   const [columnPrefs, setColumnPrefs] = useColumnPrefs();
@@ -190,6 +192,20 @@ function LibraryIndex() {
                     </option>
                   ))}
                 </optgroup>
+              ))}
+            </NativeSelect>
+            {/* By what they have (issue #1102). */}
+            <NativeSelect
+              value={search.contents ?? ""}
+              onChange={(event) => setFilter({ contents: (event.target.value || undefined) as SongContentsFilter | undefined })}
+              aria-label={t("library.contents.column")}
+              data-testid="library-contents-filter"
+            >
+              <option value="">{t("library.contents.all")}</option>
+              {SONG_CONTENTS_FILTERS.filter((one) => one !== "sheet" || sheetOpen || search.contents === "sheet").map((one) => (
+                <option key={one} value={one}>
+                  {t(`library.contents.filters.${one}`)}
+                </option>
               ))}
             </NativeSelect>
             <Button
