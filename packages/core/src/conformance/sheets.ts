@@ -68,6 +68,20 @@ export const TIED = score([
   ["Alto", [`${start("G", 2)}${note("G4", 2)}${note("E4", 4)}`, note("D4", 6, '<notations><fermata/></notations>')]],
 ]);
 
+/** Words sung just before the bar line and held over it, whose chord is the next bar's; then two chords over a word held. */
+export const HELD_OVER = score([
+  [
+    "Voice",
+    [
+      `${start("G", 2)}${chord("G")}${note("G4", 2, lyric(1, "Come"))}${note("A4", 2, lyric(1, "a", "begin"))}${note("B4", 2, lyric(1, "long", "end"))}`,
+      `${chord("C")}${note("B4", 4)}${note("A4", 2, lyric(1, "the"))}`,
+      `${chord("D")}${note("G4", 4, lyric(1, "way,"))}${chord("E", "minor")}${note("G4", 2)}`,
+      `${note("rest", 2)}${note("E4", 2, lyric(1, "All"))}${note("G4", 2, lyric(1, "day"))}`,
+      `${chord("C")}${note("G4", 2)}${chord("D")}${note("A4", 4, lyric(1, "long."))}`,
+    ],
+  ],
+]);
+
 /** A score of bars that hold only their signs. */
 export function signs(...bars: string[]): string {
   const written: Record<string, string> = {

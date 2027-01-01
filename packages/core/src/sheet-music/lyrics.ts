@@ -154,9 +154,9 @@ function placesOf(line: string, letters: string): Place[] {
     [wrong, from] = [nextWrong, nextFrom];
     const place = { from: from[line.length]!, to: at + 1, wrong: wrong[line.length]! };
     if (place.wrong > most || place.to <= place.from) continue;
-    // Ends beside one another are one place.
+    // Ends beside one another are one place, unless the same is sung over and over ("oh oh oh").
     const last = places.at(-1);
-    if (last && place.from < (last.from + last.to) / 2) {
+    if (last && place.from < (last.from + last.to) / 2 && !(place.wrong === 0 && last.wrong === 0)) {
       if (place.wrong < last.wrong) places[places.length - 1] = place;
     } else places.push(place);
   }
@@ -180,7 +180,7 @@ function placeLines(lines: LyricLine[], letters: string): (Place | null)[] {
       let best: Way | null = null;
       for (const way of ways) {
         const gap = place.from - way.end;
-        const cost = way.cost + place.wrong + (Math.abs(gap) <= 2 ? 0 : gap > 0 ? FURTHER_ON * Math.min(1, gap / CLOSE) + Math.min(3, gap / SKIPPED) : BACK);
+        const cost = way.cost + place.wrong + (Math.abs(gap) <= 2 ? Math.abs(gap) / SKIPPED : gap > 0 ? FURTHER_ON * Math.min(1, gap / CLOSE) + Math.min(3, gap / SKIPPED) : BACK);
         if (!best || cost < best.cost) best = { cost, end: place.to, place, before: way };
       }
       next.push(best!);
@@ -215,9 +215,9 @@ function aligned(line: string, sheet: string): { letter: number; none: boolean }
 function marked(line: LyricLine, place: Place, from: number, sheet: SheetLetters): string {
   const to = aligned(line.letters, sheet.letters.slice(place.from, place.to));
   const inside = [
+    // A line of the sheet ending inside this one, or bars without words: before the next word, and what it's sung on.
+    ...[...sheet.ends, ...sheet.alone].filter(({ at }) => at > from && at < place.to).map(({ at, text }) => ({ at, text, word: true })),
     ...sheet.marks.filter(({ at }) => at >= from && at < place.to),
-    // A line of the sheet ending inside this one: its last chords are before the next word.
-    ...sheet.ends.filter(({ at }) => at > from && at < place.to).map((end) => ({ ...end, word: true })),
   ].sort((a, b) => a.at - b.at);
   const marks = new Map<number, string>();
   for (const { at, text, word } of inside) {

@@ -992,6 +992,24 @@
           }
         },
         {
+          "name": "a word sung just before the bar line has the bar's chord; a second chord over a word comes after it",
+          "args": [
+            "<?xml version=\"1.0\"?><!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\"><score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Voice</part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>Come</text></lyric></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>begin</syllabic><text>a</text></lyric></note><note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>end</syllabic><text>long</text></lyric></note></measure><measure number=\"2\"><harmony><root><root-step>C</root-step></root><kind>major</kind></harmony><note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>the</text></lyric></note></measure><measure number=\"3\"><harmony><root><root-step>D</root-step></root><kind>major</kind></harmony><note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>way,</text></lyric></note><harmony><root><root-step>E</root-step></root><kind>minor</kind></harmony><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note></measure><measure number=\"4\"><note><rest/><duration>2</duration><voice>1</voice></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>All</text></lyric></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>day</text></lyric></note></measure><measure number=\"5\"><harmony><root><root-step>C</root-step></root><kind>major</kind></harmony><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note><harmony><root><root-step>D</root-step></root><kind>major</kind></harmony><note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>long.</text></lyric></note></measure></part></score-partwise>",
+            null
+          ],
+          "expected": {
+            "chart": "Verse 1\n[|][G]Come a[|][C]long the [|][D]way, [Em]\n[|]All [|][C]day [D]long.",
+            "details": {
+              "artists": [],
+              "composers": [],
+              "lyricists": [],
+              "writers": [],
+              "key": "G",
+              "timeSignature": "3/4"
+            }
+          }
+        },
+        {
           "name": "neither words nor chords",
           "args": [
             "<?xml version=\"1.0\"?><!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\"><score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Soprano</part-name></score-part><score-part id=\"P2\"><part-name>Alto</part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><tie type=\"start\"/></note></measure><measure number=\"2\"><note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><tie type=\"stop\"/></note><note><grace/><pitch><step>B</step><octave>4</octave></pitch><voice>1</voice></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note></measure></part><part id=\"P2\"><measure number=\"1\"><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note></measure><measure number=\"2\"><note><pitch><step>D</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><notations><fermata/></notations></note></measure></part></score-partwise>",
@@ -1078,6 +1096,32 @@
               "O nuit, audelà des jours l'étoile veille,",
               "O jour, tu reviens sur nous le coeur s'éveille."
             ]
+          }
+        },
+        {
+          "name": "bars without words, and a rest, inside a line",
+          "args": [
+            "Verse 1\n[|][G]Come along, [|] [|]\n[|][C] [|][Am]\n[|][D]all day long.",
+            "Come along, all day long."
+          ],
+          "expected": {
+            "chart": "Verse 1\n[|][G]Come along, [|] [|][C] [|][Am][|][D]all day long.",
+            "onSheet": 1,
+            "notOnSheet": [],
+            "notInLyrics": []
+          }
+        },
+        {
+          "name": "the same word over and over, in two lines",
+          "args": [
+            "Chorus\n[|][C]Oh oh [|][D]oh oh [|][Em]oh oh [|][G]oh oh [|][Am]oh oh [|][D]oh oh",
+            "Oh oh oh oh oh oh\nOh oh oh oh oh oh"
+          ],
+          "expected": {
+            "chart": "Chorus\n[|][C]Oh oh [|][D]oh oh [|][Em]oh oh\n[|][G]Oh oh [|][Am]oh oh [|][D]oh oh",
+            "onSheet": 2,
+            "notOnSheet": [],
+            "notInLyrics": []
           }
         },
         {

@@ -13,6 +13,7 @@ interface Sung {
   until: number;
   text: string;
   joined: boolean;
+  voice: string;
 }
 
 /** A bar as written: each verse's syllables, and its chord symbols. */
@@ -20,6 +21,10 @@ interface WrittenBar {
   verses: Map<string, Sung[]>;
   chords: { at: number; chord: string }[];
   inEnding: boolean;
+  /** The voices that sing on its first beat, a note of the bar before held too. */
+  onFirstBeat: Set<string>;
+  /** In quarter notes. */
+  length: number;
 }
 
 /** A lyric's words: several syllables on one note are joined by <elision>. */
@@ -39,6 +44,8 @@ function writtenBars({ root, score }: SheetMusic): WrittenBar[] {
   const bars = score.bars.map((_, index) => {
     const voices = new Map<string, Map<string, Sung[]>>();
     const chords: WrittenBar["chords"] = [];
+    const onFirstBeat = new Set<string>();
+    let barLength = 0;
     let inEnding = ending;
     parts.forEach((part, place) => {
       const measure = part[index];
@@ -60,13 +67,15 @@ function writtenBars({ root, score }: SheetMusic): WrittenBar[] {
         if (element.name !== "note" || childOf(element, "chord")) continue;
         const voice = `${place}.${voiceOf(element)}`;
         const [start, until] = [at / quarter, (at + length) / quarter];
+        barLength = Math.max(barLength, until);
+        if (!start && !childOf(element, "rest")) onFirstBeat.add(voice);
         const lyrics = childrenOf(element, "lyric").filter(lyricText);
         // Held: over the notes without a syllable, not over a rest.
         if (!lyrics.length && !childOf(element, "rest")) for (const held of last.get(voice) ?? []) if (held.until === start) held.until = until;
         if (!lyrics.length) continue;
         const verses = voices.get(voice) ?? voices.set(voice, new Map()).get(voice)!;
         const now = lyrics.map((lyric): Sung => {
-          const syllable = { at: start, until, text: lyricText(lyric), joined: goesOn(lyric) };
+          const syllable = { at: start, until, text: lyricText(lyric), joined: goesOn(lyric), voice };
           const verse = verseOf(lyric);
           (verses.get(verse) ?? verses.set(verse, []).get(verse)!).push(syllable);
           return syllable;
@@ -75,10 +84,10 @@ function writtenBars({ root, score }: SheetMusic): WrittenBar[] {
         sung.set(voice, (sung.get(voice) ?? 0) + now.length);
       }
     });
-    return { voices, chords: chords.sort((a, b) => a.at - b.at), inEnding };
+    return { voices, chords: chords.sort((a, b) => a.at - b.at), inEnding, onFirstBeat, length: barLength };
   });
   const most = [...sung].sort((a, b) => b[1] - a[1]).map(([voice]) => voice);
-  return bars.map(({ voices, chords, inEnding }) => {
+  return bars.map(({ voices, ...bar }) => {
     const first = most.find((voice) => voices.has(voice));
     const verses = new Map<string, Sung[]>();
     for (const voice of most.filter((one) => voices.has(one) && one.split(".")[0] === first?.split(".")[0]))
@@ -86,7 +95,7 @@ function writtenBars({ root, score }: SheetMusic): WrittenBar[] {
         const had = verses.get(verse) ?? [];
         verses.set(verse, [...had, ...syllables.filter((one) => !had.some((other) => other.at < one.until && one.at < other.until))].sort((a, b) => a.at - b.at));
       }
-    return { verses, chords, inEnding };
+    return { ...bar, verses };
   });
 }
 
@@ -129,7 +138,8 @@ function stackedStretches(bars: WrittenBar[]): (object | null)[] {
 
 /**
  * A bar's words and chords for a chart: each chord on the syllable sung when
- * it starts, a held one too; over a rest, on the next one, or after the last.
+ * it starts, a held one too, unless it has one; over a rest, on the next one,
+ * or after the last.
  */
 function contentOf(sung: Sung[], chords: WrittenBar["chords"]): BarContent {
   const syllables = sung.map(({ text, joined }): Syllable => {
@@ -141,11 +151,22 @@ function contentOf(sung: Sung[], chords: WrittenBar["chords"]): BarContent {
     const mark = { chord, x: at };
     const under = sung.findIndex((one) => one.at <= at + 1e-6 && at < one.until - 1e-6);
     const next = sung.findIndex((one) => one.at > at);
-    const target = under >= 0 ? under : next;
+    // A second chord over a word's held end: after it, with the next word ("[F]naï ! [G]Tu").
+    const after = under >= 0 && !syllables[under]!.joined && at > sung[under]!.at && syllables[under]!.chords.length > 0;
+    const target = under >= 0 && !after ? under : next;
     if (target >= 0) syllables[target]!.chords.push(mark);
     else content.trailing.push(mark);
   }
   return content;
+}
+
+/** How long before a bar its first syllable may start, held into it, in quarter notes. */
+const EARLY = 1;
+/** Whether a bar's first beat is on the last syllable of the one before, sung just before the bar line and held: "pour le Sei- | gneur" with the bar's chord on "gneur". */
+function startsEarly(before: { sung: Sung[]; bar: WrittenBar } | null, here: { sung: Sung[]; bar: WrittenBar }): boolean {
+  const last = before?.sung.at(-1);
+  if (!before || !last || here.sung[0]?.at === 0) return false;
+  return last.at > 0 && before.bar.length - last.at <= EARLY && last.until >= before.bar.length - 1e-6 && here.bar.onFirstBeat.has(last.voice);
 }
 
 /** Capitals inside a sentence. */
@@ -281,11 +302,18 @@ export function sheetMusicChart(music: SheetMusic, songKey: string | null = null
   });
   // Words that lead to the next bar go with it: a verse ends before "J'ai mis | mon espoir", the chorus.
   let led: Syllable[] = [];
+  let lastSung: Syllable | null = null;
   const played = order.flatMap(({ bar }, index) => {
     const { chords, inEnding } = bars[bar]!;
     const { verse, sung } = bySung[index]!;
     const stretch = stretches[bar]!;
-    const content = contentOf(sung, chords);
+    const previous = order[index - 1];
+    // A bar that starts on a syllable already sung: its bar line and its first chord are there.
+    const early = lastSung && previous && startsEarly({ sung: bySung[index - 1]!.sung, bar: bars[previous.bar]! }, { sung, bar: bars[bar]! }) ? lastSung : null;
+    const onEarly = early ? chords.filter(({ at }) => at === 0) : [];
+    early?.chords.push({ chord: BAR, x: 0 }, ...onEarly.map(({ chord }) => ({ chord, x: 0 })));
+    const content = contentOf(sung, chords.slice(onEarly.length));
+    lastSung = content.syllables.at(-1) ?? null;
     const about = { staff: stretch ?? sheet, verse: stretch ? score.verses.indexOf(verse) + 1 : null, inEnding };
     const sungBefore = bySung[index - 1]?.sung ?? [];
     content.syllables.forEach((syllable, at) => (syllable.startsLine = startsSentence([...sungBefore, ...sung], sungBefore.length + at, at === 0)));
@@ -296,13 +324,13 @@ export function sheetMusicChart(music: SheetMusic, songKey: string | null = null
     led = leads;
     // Nothing else in the bar: it goes whole, its bar line too.
     if (leads.length && !content.syllables.length) {
-      leads[0]!.chords.unshift({ chord: BAR, x: 0 });
+      if (!early) leads[0]!.chords.unshift({ chord: BAR, x: 0 });
       led = [...before, ...leads];
       return [];
     }
-    if (!before.length) return playedBar(content, { ...about, opens: index === 0 && score.bars[bar]!.pickup });
+    if (!before.length) return playedBar(content, { ...about, opens: index === 0 && score.bars[bar]!.pickup }).map((one) => ({ ...one, first: one.first && !early }));
     // Its bar line comes after them.
-    content.syllables[0]!.chords.unshift({ chord: BAR, x: 0 }, ...content.lead.splice(0));
+    if (!early) content.syllables[0]!.chords.unshift({ chord: BAR, x: 0 }, ...content.lead.splice(0));
     content.syllables.unshift(...before);
     return playedBar(content, { ...about, opens: false }).map((one) => ({ ...one, first: false }));
   });

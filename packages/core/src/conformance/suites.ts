@@ -44,7 +44,7 @@ import { fitVoices, sheetInstrumentOf, writeSheetMusic, type SheetChoice } from 
 import { lineAfter, rowAhead, rowTurned, sheetRows } from "../sheet-music/pages.js";
 import { sheetMusicChart } from "../sheet-music/chart.js";
 import { chartWithLyrics } from "../sheet-music/lyrics.js";
-import { CHORUS_REPEATED, HYMN, HYMN_PASSES, TIED, TWO_VOICES, VERSES_AND_CHORUS, pass, signs } from "./sheets.js";
+import { CHORUS_REPEATED, HELD_OVER, HYMN, HYMN_PASSES, TIED, TWO_VOICES, VERSES_AND_CHORUS, pass, signs } from "./sheets.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
 import { findBibleBook } from "../scriptures/books.js";
@@ -4495,6 +4495,7 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "two verses and a chorus", args: [VERSES_AND_CHORUS, null] },
           { name: "a chorus repeated, and a second verse no sign sings", args: [CHORUS_REPEATED, null] },
           { name: "in the song's key, with its flats", args: [VERSES_AND_CHORUS, "Bb"] },
+          { name: "a word sung just before the bar line has the bar's chord; a second chord over a word comes after it", args: [HELD_OVER, null] },
           { name: "neither words nor chords", args: [TIED, null] },
         ],
       },
@@ -4507,6 +4508,8 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "pasted, without section names: the sheet's, its chorus again", args: [SHEET_CHART, "Ô nuit, au-delà des jours, l'étoile veille,\n\nChantez, chantez encore !\n\nÔ jour, tu reviens sur nous,\nle cœur s'éveille."] },
           { name: "a line not on the sheet, and the sheet's left out", args: [SHEET_CHART, "Verse 1\nÔ nuit, au-delà des jours,\nUne ligne de plus\nl'étoile veille,"] },
           { name: "chords of its own go, a line sung twice says so", args: [SHEET_CHART, "Refrain\n[D]Chantez, [A]chantez encore ! (bis)"] },
+          { name: "bars without words, and a rest, inside a line", args: ["Verse 1\n[|][G]Come along, [|] [|]\n[|][C] [|][Am]\n[|][D]all day long.", "Come along, all day long."] },
+          { name: "the same word over and over, in two lines", args: ["Chorus\n[|][C]Oh oh [|][D]oh oh [|][Em]oh oh [|][G]oh oh [|][Am]oh oh [|][D]oh oh", "Oh oh oh oh oh oh\nOh oh oh oh oh oh"] },
           { name: "a word written as a sign", args: ["Chorus\n[|][C]Ring them loud [|][D]and [G]long!", "Ring them loud & long!"] },
           { name: "no words, and no chart", args: [SHEET_CHART, ""] },
           { name: "nothing on the sheet", args: ["", "Ô nuit"] },
