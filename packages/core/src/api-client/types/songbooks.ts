@@ -194,6 +194,31 @@ export interface SongbookSheetConversions {
   heldBack: string | null;
 }
 
+/** A songbook's charts made or completed from its songs' sheet music (issue #1099), for those the viewer may change. */
+export interface SongbookSheetCharts {
+  /** Its songs with sheet music that lack something it has: a chart, the chords over their words, or only the bars. */
+  chart: number;
+  chords: number;
+  bars: number;
+  /** The last time it was asked for; null when it never was. */
+  run: {
+    status: "queued" | "running" | "done" | "stopped" | "failed" | "undoing" | "undone";
+    total: number;
+    /** Those over, whatever came of them: of the songs changed, those put back while it's taken back. */
+    done: number;
+    /** What was made, and still is. */
+    chart: number;
+    chords: number;
+    bars: number;
+    /** Put back as they were, and those that weren't: changed since. */
+    undone: number;
+    kept: number;
+    finishedAt: string | null;
+  } | null;
+  /** Songs of that run nothing was taken for, and why: the first hundred, in the songbook's order. */
+  left: { songVersionId: string; entryCode: string | null; title: string; why: "different" | "empty" | "unreadable" | "changed" | "failed" }[];
+}
+
 export type UpdateSongbookInput = UpdateSongbookRequest;
 
 /** Every field of the catalogue file format (see songbook-catalog-format), plus where "Original song" points. */

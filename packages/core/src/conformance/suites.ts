@@ -43,6 +43,7 @@ import { loopStretches, sheetClock, sheetLoop, sheetNotes, type SheetLoop } from
 import { fitVoices, sheetInstrumentOf, writeSheetMusic, type SheetChoice } from "../sheet-music/arrange.js";
 import { lineAfter, rowAhead, rowTurned, sheetRows } from "../sheet-music/pages.js";
 import { sheetMusicChart } from "../sheet-music/chart.js";
+import { songWithSheetBars } from "../sheet-music/bars.js";
 import { chartWithLyrics } from "../sheet-music/lyrics.js";
 import { CHORUS_REPEATED, HELD_OVER, HYMN, HYMN_PASSES, TIED, TWO_VOICES, VERSES_AND_CHORUS, pass, signs } from "./sheets.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
@@ -67,6 +68,24 @@ import type { z } from "zod";
 import type { StemPart } from "../stems/index.js";
 import { readWaveform, waveformPeakBetween, waveformSlices } from "../waveform/index.js";
 import { defaultPlaybackSource, filesForSource, playbackSourcesOf, resolvePlaybackSource, type PlaybackSource } from "../playback/index.js";
+
+/** A song with its own chart, as it was before its sheet music came. */
+const OWN_CHART: Parameters<typeof songWithSheetBars>[0] = {
+  defaults: { key: "G", timeSignature: { numerator: 3, denominator: 4 } },
+  sections: [
+    {
+      id: "s1",
+      type: "verse",
+      showLabel: true,
+      lines: [
+        { id: "l1", kind: "lyric", text: "Morning light comes round,", chords: [{ id: "c1", at: 0, raw: "G" }, { id: "c2", at: 14, raw: "D/F#" }, { id: "c3", at: 20, raw: "Em" }] },
+        { id: "l2", kind: "lyric", text: "Birds sing out.", chords: [{ id: "c4", at: 0, raw: "C" }] },
+      ],
+    },
+    { id: "s2", type: "chorus", showLabel: true, lines: [{ id: "l3", kind: "lyric", text: "Ring the bells again,", chords: [{ id: "c5", at: 5, raw: "G" }, { id: "c6", at: 15, raw: "D" }, { id: "c7", at: 16, raw: "G" }] }] },
+    { id: "s3", type: "bridge", showLabel: true, lines: [{ id: "l4", kind: "lyric", text: "Nobody printed this one", chords: [{ id: "c8", at: 0, raw: "C" }] }] },
+  ],
+};
 
 /** A chart as sheetMusicChart writes it: words cut and joined as on the sheet, a capital missing, an interlude. */
 const SHEET_CHART = "Verse 1\n[|][G] [|][C]\n[|][G]O nuit, aude[D]là des jours l'é[|][C]toile [G]veille, [D]\n\nChorus\n[|][C]Chantez, chan[D]tez en[|][G]core! [|] [|]\n\nVerse 2\n[|][G]O jour, tu re[D]viens sur nous le [|][C]coeur s'é[G]veille.\n\nChorus";
@@ -4514,6 +4533,15 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "a word written as a sign", args: ["Chorus\n[|][C]Ring them loud [|][D]and [G]long!", "Ring them loud & long!"] },
           { name: "no words, and no chart", args: [SHEET_CHART, ""] },
           { name: "nothing on the sheet", args: ["", "Ô nuit"] },
+        ],
+      },
+      songWithSheetBars: {
+        about: "A song's own chart with the bars of its sheet music: its words, chords and IDs as they are, and the rhythm of each section whose words are on the sheet, most of them. A bar line goes to the chord it starts with when that's written a syllable away. How many of its sung lines there are, and how many are on the sheet.",
+        params: ["song", "text"],
+        run: (song: Parameters<typeof songWithSheetBars>[0], text: string) => songWithSheetBars(song, readSheetMusic(text)!),
+        cases: [
+          { name: "its own verses, a chord a syllable away, and a section that isn't on the sheet", args: [OWN_CHART, VERSES_AND_CHORUS] },
+          { name: "a section that has its bars keeps them", args: [{ ...OWN_CHART, sections: [{ ...OWN_CHART.sections[0]!, rhythm: { beatsPerBar: null, bars: [{ chords: [], lyricAnchor: { lineId: "l1", at: 0 } }] } }] }, VERSES_AND_CHORUS] },
         ],
       },
       sheetSections: {

@@ -162,3 +162,21 @@ Touchez un chant dans **Partitions converties**, ou **Vérifier avec le PDF** so
 Une partition corrigée ou marquée comme vérifiée n'est jamais remplacée par une conversion plus récente. Pour un changement plus important, téléchargez le fichier, modifiez-le dans un éditeur comme MuseScore, puis ajoutez-le de nouveau au chant.
 
 </div>
+
+### Des grilles depuis les partitions d'un recueil
+
+<div data-audience="admin">
+
+Quand les chants d'un recueil ont leur partition (MusicXML), sa page a **Grilles depuis les partitions**. Elle dit ce que les chants que vous pouvez modifier prendraient de la leur :
+
+- un chant qui a ses paroles et ses accords les garde exactement comme ils sont, et ne prend que ses **mesures** ;
+- un chant qui n'a que ses paroles les garde, et prend les **accords et les mesures** ;
+- un chant sans grille prend celle de sa partition.
+
+Un chant qui a déjà des mesures n'est pas touché. La tonalité, le tempo et la mesure (3/4, 4/4…) sont remplis quand le chant n'en dit rien.
+
+Touchez **Compléter … chants**. Vous pouvez quitter la page, et **Arrêter** laisse tels quels les chants qui n'ont pas encore été traités. Un chant dont les paroles sont trop différentes de celles de sa partition est laissé comme il était, et listé avec la raison.
+
+**Revenir en arrière** les remet tous comme ils étaient avant, sauf ceux que vous avez modifiés depuis. Seule la dernière fois peut être annulée ; ensuite, chaque chant a toujours son **Historique**.
+
+</div>

@@ -26,6 +26,7 @@ import { QuizzesModule } from "./quizzes/quizzes.module.js";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard.js";
 import { RateLimitGuard } from "./security/rate-limit.guard.js";
 import { SecurityController } from "./security/security.controller.js";
+import { SheetChartsModule } from "./sheet-charts/sheet-charts.module.js";
 import { SheetConversionModule } from "./sheet-conversion/sheet-conversion.module.js";
 import { StemSeparationModule } from "./stem-separation/stem-separation.module.js";
 import { InstrumentsModule } from "./instruments/instruments.module.js";
@@ -134,6 +135,7 @@ import { LookupsModule } from "./lookups/lookups.module.js";
     LibraryHomeModule,
     StemSeparationModule,
     SheetConversionModule,
+    SheetChartsModule,
     RolesModule,
     InstrumentsModule,
     NotesModule,

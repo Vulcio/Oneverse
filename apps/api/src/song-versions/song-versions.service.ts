@@ -1242,6 +1242,16 @@ export class SongVersionsService {
     if (count === 0) throw staleRevision();
   }
 
+  /** Saves `next` as the song's chart, in its history; refused when the song isn't at revision `expected` any more. For the Worker: nothing returned. */
+  async saveDocument(id: string, expected: number, next: SongDocumentV2, authorUserId: string | null): Promise<void> {
+    await this.prisma.client.$transaction(async (tx) => {
+      const before = await this.history.before(tx, id);
+      if (!before) throw new NotFoundException("Song version not found");
+      await this.writeDocument(tx, id, { revision: expected }, next);
+      await this.history.record(tx, id, { kind: "EDITED", authorUserId, before });
+    });
+  }
+
   /**
    * Replaces this version's content with the result of parsing an uploaded
    * file (bulk upload), keeping IDs where the content is unchanged: a section

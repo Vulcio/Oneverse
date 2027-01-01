@@ -15,6 +15,8 @@ export const RECORDINGS_QUEUE = "recordings";
 export const STEM_SEPARATION_QUEUE = "stem-separation";
 /** PDFs made into sheet music at a Sonic server (issue #1062). */
 export const SHEET_CONVERSION_QUEUE = "sheet-conversion";
+/** A songbook's charts made from its sheet music (issue #1099). */
+export const SHEET_CHARTS_QUEUE = "sheet-charts";
 /** Teams' event dates given their sets ahead of time (issue #235). */
 export const TEAM_EVENTS_QUEUE = "team-events";
 /** Notifications sent by email (issue #236), and later by push. */

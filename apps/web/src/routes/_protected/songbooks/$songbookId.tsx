@@ -23,6 +23,7 @@ import { TeamAccessDialog } from "@oneverse/app/components/team-access";
 import { OrganizationAccessDialog } from "#/components/set-team-access";
 import { OfflinePinButton } from "#/components/offline-pin-button";
 import { SectionsEditor } from "#/components/sections-editor";
+import { SongbookSheetChartsCard } from "#/components/sheet-charts";
 import { SongbookSheetsCard } from "#/components/sheet-report";
 import { useSheetMusicOpen } from "#/lib/sheet-view";
 import { SongbookSongInfoCard } from "#/components/songbook-song-info";
@@ -606,6 +607,8 @@ function SongbookDetail() {
 
       {/* The sheets a converter made, and those to check (issue #1057). */}
       {canEdit && sheetMusicOpen ? <SongbookSheetsCard songbookId={songbook.id} /> : null}
+      {/* And its songs' charts from them (issue #1099). */}
+      {canEdit && sheetMusicOpen ? <SongbookSheetChartsCard songbookId={songbook.id} /> : null}
 
       {/* A bulk upload writes into its owner's songs: the owner's (issue #211). */}
       {isNumbered && canEdit && owns ? (

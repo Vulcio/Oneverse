@@ -1,4 +1,5 @@
 export { sheetMusicChart } from "./chart.js";
+export { songFromSheet, songWithSheetBars, takesFromSheet, type FromSheet, type SongWithBars } from "./bars.js";
 export { chartWithLyrics, hasLyrics, type ChartWithLyrics } from "./lyrics.js";
 export { sheetFollower, sheetSections, sheetStretches, type RecordingBeat, type SheetFollower, type SheetSections, type SheetStretch } from "./follow.js";
 export { readSheetMusic, sheetMusicText, nearestKey, stepsToKey, type SheetMusic, type SheetVoice } from "./read.js";

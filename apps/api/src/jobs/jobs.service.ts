@@ -6,7 +6,7 @@ import { BULK_UPLOAD_QUEUE } from "../bulk-upload/bulk-upload.types.js";
 import { USER_MAINTENANCE_QUEUE } from "../user-management/transfer-expiry.processor.js";
 import { BACKFILLS_QUEUE, HEARTBEAT_KEY, jobsInApi, LOOKUPS_QUEUE, RECORDINGS_QUEUE, settingsKeyCheck, STEM_SEPARATION_QUEUE, TEAM_EVENTS_QUEUE, NOTIFICATIONS_QUEUE, LIVE_SESSIONS_QUEUE } from "./jobs.constants.js";
 import { redis } from "./redis.js";
-import { ARCHIVES_QUEUE, BACKUPS_QUEUE, CHART_READING_QUEUE, DECKS_QUEUE, MEDIA_QUEUE, OWN_STORAGE_QUEUE, REGISTRATIONS_QUEUE, SHEET_CONVERSION_QUEUE, SONG_INFO_QUEUE, UNUSED_FILES_QUEUE, WAVEFORMS_QUEUE } from "./jobs.constants.js";
+import { ARCHIVES_QUEUE, BACKUPS_QUEUE, CHART_READING_QUEUE, DECKS_QUEUE, MEDIA_QUEUE, OWN_STORAGE_QUEUE, REGISTRATIONS_QUEUE, SHEET_CHARTS_QUEUE, SHEET_CONVERSION_QUEUE, SONG_INFO_QUEUE, UNUSED_FILES_QUEUE, WAVEFORMS_QUEUE } from "./jobs.constants.js";
 import { latestMigration } from "../common/database-migration.js";
 import { serverVersion } from "../common/version.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -79,11 +79,12 @@ export class JobsService {
     @InjectQueue(MEDIA_QUEUE) private readonly media: Queue,
     @InjectQueue(UNUSED_FILES_QUEUE) private readonly unusedFiles: Queue,
     @InjectQueue(SHEET_CONVERSION_QUEUE) private readonly sheetConversion: Queue,
+    @InjectQueue(SHEET_CHARTS_QUEUE) private readonly sheetCharts: Queue,
     private readonly prisma: PrismaService,
   ) {}
 
   private get queues(): Queue[] {
-    return [this.lookups, this.backfills, this.bulkUpload, this.maintenance, this.recordings, this.stemSeparation, this.teamEvents, this.notifications, this.scriptures, this.liveSessions, this.backups, this.archives, this.ownStorage, this.songInfo, this.waveforms, this.chartReading, this.registrations, this.decks, this.media, this.unusedFiles, this.sheetConversion];
+    return [this.lookups, this.backfills, this.bulkUpload, this.maintenance, this.recordings, this.stemSeparation, this.teamEvents, this.notifications, this.scriptures, this.liveSessions, this.backups, this.archives, this.ownStorage, this.songInfo, this.waveforms, this.chartReading, this.registrations, this.decks, this.media, this.unusedFiles, this.sheetConversion, this.sheetCharts];
   }
 
   async status(): Promise<JobsStatus> {

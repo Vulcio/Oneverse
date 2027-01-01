@@ -1190,6 +1190,437 @@
         }
       ]
     },
+    "songWithSheetBars": {
+      "about": "A song's own chart with the bars of its sheet music: its words, chords and IDs as they are, and the rhythm of each section whose words are on the sheet, most of them. A bar line goes to the chord it starts with when that's written a syllable away. How many of its sung lines there are, and how many are on the sheet.",
+      "params": [
+        "song",
+        "text"
+      ],
+      "cases": [
+        {
+          "name": "its own verses, a chord a syllable away, and a section that isn't on the sheet",
+          "args": [
+            {
+              "defaults": {
+                "key": "G",
+                "timeSignature": {
+                  "numerator": 3,
+                  "denominator": 4
+                }
+              },
+              "sections": [
+                {
+                  "id": "s1",
+                  "type": "verse",
+                  "showLabel": true,
+                  "lines": [
+                    {
+                      "id": "l1",
+                      "kind": "lyric",
+                      "text": "Morning light comes round,",
+                      "chords": [
+                        {
+                          "id": "c1",
+                          "at": 0,
+                          "raw": "G"
+                        },
+                        {
+                          "id": "c2",
+                          "at": 14,
+                          "raw": "D/F#"
+                        },
+                        {
+                          "id": "c3",
+                          "at": 20,
+                          "raw": "Em"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "l2",
+                      "kind": "lyric",
+                      "text": "Birds sing out.",
+                      "chords": [
+                        {
+                          "id": "c4",
+                          "at": 0,
+                          "raw": "C"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "s2",
+                  "type": "chorus",
+                  "showLabel": true,
+                  "lines": [
+                    {
+                      "id": "l3",
+                      "kind": "lyric",
+                      "text": "Ring the bells again,",
+                      "chords": [
+                        {
+                          "id": "c5",
+                          "at": 5,
+                          "raw": "G"
+                        },
+                        {
+                          "id": "c6",
+                          "at": 15,
+                          "raw": "D"
+                        },
+                        {
+                          "id": "c7",
+                          "at": 16,
+                          "raw": "G"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "s3",
+                  "type": "bridge",
+                  "showLabel": true,
+                  "lines": [
+                    {
+                      "id": "l4",
+                      "kind": "lyric",
+                      "text": "Nobody printed this one",
+                      "chords": [
+                        {
+                          "id": "c8",
+                          "at": 0,
+                          "raw": "C"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "<?xml version=\"1.0\"?><!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\"><score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Voice</part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><direction><sound tempo=\"96\"/></direction><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>begin</syllabic><text>Morn</text></lyric><lyric number=\"2\"><syllabic>begin</syllabic><text>Eve</text></lyric></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>end</syllabic><text>ing</text></lyric><lyric number=\"2\"><syllabic>end</syllabic><text>ning</text></lyric></note><note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>light</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>falls</text></lyric></note></measure><measure number=\"2\"><harmony><root><root-step>D</root-step></root><kind>major</kind><bass><bass-step>F</bass-step><bass-alter>1</bass-alter></bass></harmony><note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>comes</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>on</text></lyric></note><harmony><root><root-step>E</root-step></root><kind>minor</kind></harmony><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>round,</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>down,</text></lyric></note></measure><measure number=\"3\"><harmony><root><root-step>C</root-step></root><kind>major</kind></harmony><note><rest/><duration>2</duration><voice>1</voice></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>Birds</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>Stars</text></lyric></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>sing</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>shine</text></lyric></note></measure><measure number=\"4\"><note><pitch><step>A</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>out.</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>out.</text></lyric></note></measure><measure number=\"5\"><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>Ring</text></lyric></note><note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>the</text></lyric></note><note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>bells</text></lyric></note></measure><measure number=\"6\"><harmony><root><root-step>D</root-step></root><kind>major</kind></harmony><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>begin</syllabic><text>a</text></lyric></note><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><lyric number=\"1\"><syllabic>end</syllabic><text>gain,</text></lyric></note></measure><measure number=\"7\"><harmony><root><root-step>C</root-step></root><kind>major</kind></harmony><note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>Ring</text></lyric></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>them</text></lyric></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>loud</text></lyric></note></measure><measure number=\"8\"><harmony><root><root-step>D</root-step></root><kind>major</kind></harmony><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>and</text></lyric></note><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>long!</text></lyric></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part></score-partwise>"
+          ],
+          "expected": {
+            "sections": [
+              {
+                "id": "s1",
+                "type": "verse",
+                "showLabel": true,
+                "lines": [
+                  {
+                    "id": "l1",
+                    "kind": "lyric",
+                    "text": "Morning light comes round,",
+                    "chords": [
+                      {
+                        "id": "c1",
+                        "at": 0,
+                        "raw": "G"
+                      },
+                      {
+                        "id": "c2",
+                        "at": 14,
+                        "raw": "D/F#"
+                      },
+                      {
+                        "id": "c3",
+                        "at": 20,
+                        "raw": "Em"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "l2",
+                    "kind": "lyric",
+                    "text": "Birds sing out.",
+                    "chords": [
+                      {
+                        "id": "c4",
+                        "at": 0,
+                        "raw": "C"
+                      }
+                    ]
+                  }
+                ],
+                "rhythm": {
+                  "beatsPerBar": null,
+                  "bars": [
+                    {
+                      "chords": [
+                        {
+                          "chordId": "c1",
+                          "beat": 1
+                        }
+                      ],
+                      "lyricAnchor": {
+                        "lineId": "l1",
+                        "at": 0
+                      }
+                    },
+                    {
+                      "chords": [
+                        {
+                          "chordId": "c2",
+                          "beat": 1
+                        },
+                        {
+                          "chordId": "c3",
+                          "beat": 3
+                        }
+                      ],
+                      "lyricAnchor": {
+                        "lineId": "l1",
+                        "at": 14
+                      }
+                    },
+                    {
+                      "chords": [
+                        {
+                          "chordId": "c4",
+                          "beat": 1
+                        }
+                      ],
+                      "lyricAnchor": {
+                        "lineId": "l2",
+                        "at": 0
+                      }
+                    },
+                    {
+                      "chords": [],
+                      "lyricAnchor": {
+                        "lineId": "l2",
+                        "at": 11
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "s2",
+                "type": "chorus",
+                "showLabel": true,
+                "lines": [
+                  {
+                    "id": "l3",
+                    "kind": "lyric",
+                    "text": "Ring the bells again,",
+                    "chords": [
+                      {
+                        "id": "c5",
+                        "at": 5,
+                        "raw": "G"
+                      },
+                      {
+                        "id": "c6",
+                        "at": 15,
+                        "raw": "D"
+                      },
+                      {
+                        "id": "c7",
+                        "at": 16,
+                        "raw": "G"
+                      }
+                    ]
+                  }
+                ],
+                "rhythm": {
+                  "beatsPerBar": null,
+                  "bars": [
+                    {
+                      "chords": [],
+                      "lyricAnchor": {
+                        "lineId": "l3",
+                        "at": 0
+                      }
+                    },
+                    {
+                      "chords": [
+                        {
+                          "chordId": "c5",
+                          "beat": 1
+                        }
+                      ],
+                      "lyricAnchor": {
+                        "lineId": "l3",
+                        "at": 5
+                      }
+                    },
+                    {
+                      "chords": [
+                        {
+                          "chordId": "c6",
+                          "beat": 1
+                        },
+                        {
+                          "chordId": "c7",
+                          "beat": 3
+                        }
+                      ],
+                      "lyricAnchor": {
+                        "lineId": "l3",
+                        "at": 15
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "s3",
+                "type": "bridge",
+                "showLabel": true,
+                "lines": [
+                  {
+                    "id": "l4",
+                    "kind": "lyric",
+                    "text": "Nobody printed this one",
+                    "chords": [
+                      {
+                        "id": "c8",
+                        "at": 0,
+                        "raw": "C"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "lines": 4,
+            "onSheet": 3
+          }
+        },
+        {
+          "name": "a section that has its bars keeps them",
+          "args": [
+            {
+              "defaults": {
+                "key": "G",
+                "timeSignature": {
+                  "numerator": 3,
+                  "denominator": 4
+                }
+              },
+              "sections": [
+                {
+                  "id": "s1",
+                  "type": "verse",
+                  "showLabel": true,
+                  "lines": [
+                    {
+                      "id": "l1",
+                      "kind": "lyric",
+                      "text": "Morning light comes round,",
+                      "chords": [
+                        {
+                          "id": "c1",
+                          "at": 0,
+                          "raw": "G"
+                        },
+                        {
+                          "id": "c2",
+                          "at": 14,
+                          "raw": "D/F#"
+                        },
+                        {
+                          "id": "c3",
+                          "at": 20,
+                          "raw": "Em"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "l2",
+                      "kind": "lyric",
+                      "text": "Birds sing out.",
+                      "chords": [
+                        {
+                          "id": "c4",
+                          "at": 0,
+                          "raw": "C"
+                        }
+                      ]
+                    }
+                  ],
+                  "rhythm": {
+                    "beatsPerBar": null,
+                    "bars": [
+                      {
+                        "chords": [],
+                        "lyricAnchor": {
+                          "lineId": "l1",
+                          "at": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "<?xml version=\"1.0\"?><!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\"><score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Voice</part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><direction><sound tempo=\"96\"/></direction><attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>begin</syllabic><text>Morn</text></lyric><lyric number=\"2\"><syllabic>begin</syllabic><text>Eve</text></lyric></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>end</syllabic><text>ing</text></lyric><lyric number=\"2\"><syllabic>end</syllabic><text>ning</text></lyric></note><note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>light</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>falls</text></lyric></note></measure><measure number=\"2\"><harmony><root><root-step>D</root-step></root><kind>major</kind><bass><bass-step>F</bass-step><bass-alter>1</bass-alter></bass></harmony><note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>comes</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>on</text></lyric></note><harmony><root><root-step>E</root-step></root><kind>minor</kind></harmony><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>round,</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>down,</text></lyric></note></measure><measure number=\"3\"><harmony><root><root-step>C</root-step></root><kind>major</kind></harmony><note><rest/><duration>2</duration><voice>1</voice></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>Birds</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>Stars</text></lyric></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>sing</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>shine</text></lyric></note></measure><measure number=\"4\"><note><pitch><step>A</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>out.</text></lyric><lyric number=\"2\"><syllabic>single</syllabic><text>out.</text></lyric></note></measure><measure number=\"5\"><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>Ring</text></lyric></note><note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>the</text></lyric></note><note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>bells</text></lyric></note></measure><measure number=\"6\"><harmony><root><root-step>D</root-step></root><kind>major</kind></harmony><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>begin</syllabic><text>a</text></lyric></note><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><lyric number=\"1\"><syllabic>end</syllabic><text>gain,</text></lyric></note></measure><measure number=\"7\"><harmony><root><root-step>C</root-step></root><kind>major</kind></harmony><note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>Ring</text></lyric></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>them</text></lyric></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>loud</text></lyric></note></measure><measure number=\"8\"><harmony><root><root-step>D</root-step></root><kind>major</kind></harmony><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>and</text></lyric></note><harmony><root><root-step>G</root-step></root><kind>major</kind></harmony><note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><lyric number=\"1\"><syllabic>single</syllabic><text>long!</text></lyric></note><barline location=\"right\"><repeat direction=\"backward\"/></barline></measure></part></score-partwise>"
+          ],
+          "expected": {
+            "sections": [
+              {
+                "id": "s1",
+                "type": "verse",
+                "showLabel": true,
+                "lines": [
+                  {
+                    "id": "l1",
+                    "kind": "lyric",
+                    "text": "Morning light comes round,",
+                    "chords": [
+                      {
+                        "id": "c1",
+                        "at": 0,
+                        "raw": "G"
+                      },
+                      {
+                        "id": "c2",
+                        "at": 14,
+                        "raw": "D/F#"
+                      },
+                      {
+                        "id": "c3",
+                        "at": 20,
+                        "raw": "Em"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "l2",
+                    "kind": "lyric",
+                    "text": "Birds sing out.",
+                    "chords": [
+                      {
+                        "id": "c4",
+                        "at": 0,
+                        "raw": "C"
+                      }
+                    ]
+                  }
+                ],
+                "rhythm": {
+                  "beatsPerBar": null,
+                  "bars": [
+                    {
+                      "chords": [],
+                      "lyricAnchor": {
+                        "lineId": "l1",
+                        "at": 0
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "lines": 2,
+            "onSheet": 2
+          }
+        }
+      ]
+    },
     "sheetSections": {
       "about": "Where a chart's sections start on the sheet, by their first words, for each time it comes: places in the order played, from 0. A few letters may differ; a section without words, or not on the sheet, is left out.",
       "params": [

@@ -377,6 +377,7 @@ model User {
   ownedTags                 Tag[]
   stemSeparations           StemSeparation[]
   sheetConversions          SheetConversion[]
+  sheetChartRuns            SheetChartRun[]
   roleAssignments           RoleAssignment[]
   // Their own screens (issue #186), and those they put a set on (issue #222).
   screens                   Screen[]
@@ -1429,6 +1430,7 @@ model SongVersion {
   attachments       Attachment[]
   stemSeparations   StemSeparation[]
   sheetConversions  SheetConversion[]
+  sheetCharts       SheetChart[]
   arrangements      Arrangement[]
   chartPreferences  ChartPreference[]
   chordShapeChoices ChordShapeChoice[]
@@ -2794,6 +2796,7 @@ model Songbook {
   songInfoRefreshes SongInfoRefresh[]
   // Its PDFs being made into sheet music (issue #1086).
   sheetConversions  SheetConversion[]
+  sheetChartRuns    SheetChartRun[]
 
   @@index([ownerUserId])
   @@index([ownerOrganizationId])
@@ -2900,7 +2903,7 @@ model SongbookEntry {
 // from it yet. See docs/songbooks-and-catalog.md.
 
 model SongbookCatalog {
-  id            String   @id @default(cuid())
+  id            String         @id @default(cuid())
   name          String
   abbreviation  String?
   publisher     String?
@@ -2912,14 +2915,14 @@ model SongbookCatalog {
   // True once Songverse has secured rights to distribute this songbook's
   // actual content - reserved for a future import path that would populate
   // real content instead of blank stubs. Not used by anything yet.
-  licensed      Boolean  @default(false)
+  licensed      Boolean        @default(false)
   // The printed volumes' number ranges, as a songbook's sections (issue #55):
   // [{ label: "JEM1", start: 1, end: 371 }, ...]. A songbook imported
   // from the catalogue follows them until it has its own (issue #1069).
   sections      Json?
   sectionImages SectionImage[]
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   entries           SongbookCatalogEntry[]
   importedSongbooks Songbook[]
@@ -3089,7 +3092,7 @@ model Attachment {
   askedTeamId            String?
   createdAt              DateTime             @default(now())
 
-  sheetReport SheetReport?
+  sheetReport   SheetReport?
   sheetVersions SheetVersion[]
 
   songVersion       SongVersion @relation(fields: [songVersionId], references: [id], onDelete: Cascade)
@@ -3877,6 +3880,46 @@ model SheetConversion {
   @@index([songbookId, status])
   @@index([requestedByUserId])
   @@index([sonicServerId])
+}
+
+/// A whole songbook's charts made or completed from its songs' sheet music
+/// (issue #1099), by the Worker, and taken back the same way.
+model SheetChartRun {
+  id            String    @id @default(cuid())
+  songbookId    String
+  requestedById String?
+  // "queued", "running", "done", "stopped", "failed"; taken back: "undoing", "undone".
+  status        String    @default("queued")
+  createdAt     DateTime  @default(now())
+  finishedAt    DateTime?
+
+  songbook    Songbook     @relation(fields: [songbookId], references: [id], onDelete: Cascade)
+  requestedBy User?        @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+  songs       SheetChart[]
+
+  @@index([songbookId, createdAt])
+  @@index([requestedById])
+}
+
+/// A song of such a run, and what came of it.
+model SheetChart {
+  id            String  @id @default(cuid())
+  runId         String
+  songVersionId String
+  // The sheet (no foreign key: what was made of it stays if it goes).
+  attachmentId  String
+  // Null until its turn; "chart", "chords" or "bars" taken; "different", "empty", "unreadable", "changed" or "failed" not; "undone", or "kept" when it had changed since.
+  outcome       String?
+  // The song's revision: after what it took, or the one nothing could be taken for.
+  revision      Int?
+  // Its chart before, to take it back.
+  before        Json?
+
+  run         SheetChartRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  songVersion SongVersion   @relation(fields: [songVersionId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, songVersionId])
+  @@index([songVersionId])
 }
 
 // A feature not ready for everyone (FEATURES in core): who has it, set in

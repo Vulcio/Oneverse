@@ -211,8 +211,8 @@ function aligned(line: string, sheet: string): { letter: number; none: boolean }
   return to;
 }
 
-/** The line with the marks of its place on the sheet, from `from`: after the line before's when they're close. */
-function marked(line: LyricLine, place: Place, from: number, sheet: SheetLetters): string {
+/** What the sheet has over a line's place on it, by the character of the line it stands before, from `from`: after the line before's when they're close. */
+function marksOver(line: LyricLine, place: Place, from: number, sheet: SheetLetters): [character: number, marks: string][] {
   const to = aligned(line.letters, sheet.letters.slice(place.from, place.to));
   const inside = [
     // A line of the sheet ending inside this one, or bars without words: before the next word, and what it's sung on.
@@ -232,15 +232,47 @@ function marked(line: LyricLine, place: Place, from: number, sheet: SheetLetters
     // The bar line that closes a rest is the next word's.
     marks.set(character, had.endsWith(BAR_MARK) && text.startsWith(BAR_MARK) ? had + text.slice(BAR_MARK.length) : had + text);
   }
+  return [...marks].sort((a, b) => a[0] - b[0]);
+}
+
+/** The line with the marks of its place on the sheet. */
+function marked(line: LyricLine, place: Place, from: number, sheet: SheetLetters): string {
   let text = "";
   let cursor = 0;
-  for (const [character, mark] of [...marks].sort((a, b) => a[0] - b[0])) {
+  for (const [character, mark] of marksOver(line, place, from, sheet)) {
     text += line.text.slice(cursor, character) + mark;
     cursor = character;
   }
   text += line.text.slice(cursor);
   const end = sheet.ends.find(({ at }) => at === place.to);
   return end ? `${text} ${end.text}` : text;
+}
+
+/** Where a line's place starts: what's left of the line before's, when it's close, is this one's. */
+const startOf = (place: Place, end: number) => (place.from > end && place.from - end <= CLOSE ? end : place.from);
+
+/** A line of a song's words on a sheet's chart: what the sheet has over it, by the character it's on, and around it. */
+export interface LineOnSheet {
+  /** Lines of chords without words before it, when they open its section. */
+  before: string[];
+  over: [character: number, marks: string][];
+  /** After its last word, its bars of rest and those without words that follow it. */
+  after: string;
+}
+
+/** Where each of a song's lines is on a sheet's chart (see chartWithLyrics); null for one that isn't there. */
+export function linesOnSheet(chart: string, texts: string[]): (LineOnSheet | null)[] {
+  const sheet = readChart(chart);
+  const lines = texts.map(lyricLine);
+  let end = 0;
+  return placeLines(lines, sheet.letters).map((place, index) => {
+    if (!place || !lines[index]!.letters) return null;
+    const from = startOf(place, end);
+    end = place.to;
+    const before = sheet.alone.filter(({ at, opens }) => opens && at >= from && at <= place.from).map(({ text }) => text);
+    const after = [...sheet.ends, ...sheet.alone.filter(({ opens }) => !opens)].filter(({ at }) => at === place.to).map(({ text }) => text);
+    return { before, over: marksOver(lines[index]!, place, from, sheet), after: after.join(" ") };
+  });
 }
 
 /** The names of blocks that have none, as the sheet has them; the chorus again where the sheet sings it and the lyrics don't say so. */
@@ -282,7 +314,7 @@ export function chartWithLyrics(chart: string, lyrics: string): ChartWithLyrics 
   const written = lines.map((line, index): string[] => {
     const place = places[index];
     if (!place) return [line.text];
-    const from = place.from > end && place.from - end <= CLOSE ? end : place.from;
+    const from = startOf(place, end);
     sung.fill(1, from, place.to);
     end = place.to;
     const before = sheet.alone.filter(({ at, opens }) => opens && at >= from && at <= place.from);

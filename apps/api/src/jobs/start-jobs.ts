@@ -21,6 +21,7 @@ import { ChartReadingProcessor } from "../chart-reading/chart-reading.processor.
 import { RegistrationsProcessor } from "../registrations/registrations.processor.js";
 import { DecksProcessor } from "../decks/decks.processor.js";
 import { MediaProcessor } from "../media/media.processor.js";
+import { SheetChartsProcessor } from "../sheet-charts/sheet-charts.processor.js";
 import { SheetConversionProcessor } from "../sheet-conversion/sheet-conversion.processor.js";
 import { UnusedFilesProcessor } from "../storage/unused-files.processor.js";
 import { HEARTBEAT_KEY, settingsKeyCheck } from "./jobs.constants.js";
@@ -29,7 +30,7 @@ import { serverVersion } from "../common/version.js";
 import { reportError } from "../error-reporting/error-reporter.js";
 
 /** Every job processor: a new one needs adding here, or no process runs its jobs. */
-const PROCESSORS = [BulkUploadProcessor, TransferExpiryProcessor, LookupsProcessor, BackfillsProcessor, RecordingsProcessor, StemSeparationProcessor, TeamEventsProcessor, NotificationsProcessor, BibleImportProcessor, LiveSessionsProcessor, BackupsProcessor, ArchivesProcessor, OwnStorageProcessor, SongInfoProcessor, WaveformsProcessor, ChartReadingProcessor, RegistrationsProcessor, DecksProcessor, MediaProcessor, UnusedFilesProcessor, SheetConversionProcessor];
+const PROCESSORS = [BulkUploadProcessor, TransferExpiryProcessor, LookupsProcessor, BackfillsProcessor, RecordingsProcessor, StemSeparationProcessor, TeamEventsProcessor, NotificationsProcessor, BibleImportProcessor, LiveSessionsProcessor, BackupsProcessor, ArchivesProcessor, OwnStorageProcessor, SongInfoProcessor, WaveformsProcessor, ChartReadingProcessor, RegistrationsProcessor, DecksProcessor, MediaProcessor, UnusedFilesProcessor, SheetConversionProcessor, SheetChartsProcessor];
 
 const logger = new Logger("Jobs");
 

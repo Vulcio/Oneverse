@@ -162,3 +162,21 @@ Press a song in **Converted sheet music**, or **Check against the PDF** under th
 A sheet you corrected or marked as checked is never replaced by a newer conversion. For anything bigger, download the file, change it in a music editor such as MuseScore, and add it to the song again.
 
 </div>
+
+### Charts from a songbook's sheet music
+
+<div data-audience="admin">
+
+When a songbook's songs have sheet music (MusicXML), its page has **Charts from sheet music**. It says what the songs you can edit would take from theirs:
+
+- a song with its own words and chords keeps both exactly as they are, and takes only its **bars**;
+- a song with words alone keeps them, and takes the **chords and bars**;
+- a song without a chart takes its sheet music's.
+
+A song that has bars already isn't touched. The key, the tempo and the time signature are filled in where the song says none.
+
+Press **Fill in … songs**. You can leave the page, and **Stop** leaves the songs it hasn't come to as they are. A song whose words are too different from its sheet's is left as it was, and listed with the reason.
+
+**Take it back** puts all of them back as they were before, except those you've changed since. Only the last time can be taken back; after that, each song still has its **History**.
+
+</div>
