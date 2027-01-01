@@ -84,6 +84,8 @@ page = await phone.newPage();
 await step("Live on a phone: two fingers spread, words and chords a step bigger together, the page itself not zoomed", async () => {
   await page.goto(`${WEB}/library/${song.id}/live`);
   await page.getByTestId("live-view").waitFor();
+  // The chart listens to fingers once the page has come alive, a moment after it shows.
+  await page.waitForFunction(() => document.querySelector('[data-testid="live-scroll"]')?.style.touchAction === "pan-x pan-y");
   const area = await page.getByTestId("live-scroll").boundingBox();
   const cdp = await page.context().newCDPSession(page);
   const x = area.x + area.width / 2;
